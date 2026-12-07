@@ -55,15 +55,31 @@ var R3 = null;
     }
   }
   // ---------- color grading: each place gets its own mood (lift / gamma / gain, saturation, contrast, a little film grain) ----------
-  const GRADE_SHADER = { uniforms: { tDiffuse: { value: null }, uLift: { value: new V3() }, uGamma: { value: new V3(1, 1, 1) }, uGain: { value: new V3(1, 1, 1) }, uSat: { value: 1 }, uCon: { value: 1 }, uExpo: { value: 1 }, uTime: { value: 0 }, uGrain: { value: 0.03 } },
+  // ---------- the final pass: shockwave ripples, lens fringing, god rays, anamorphic streaks, then each place's color grade ----------
+  const GRADE_SHADER = { uniforms: { tDiffuse: { value: null }, uLift: { value: new V3() }, uGamma: { value: new V3(1, 1, 1) }, uGain: { value: new V3(1, 1, 1) }, uSat: { value: 1 }, uCon: { value: 1 }, uExpo: { value: 1 }, uTime: { value: 0 }, uGrain: { value: 0.03 },
+      uR: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uAspect: { value: 16 / 9 }, uCA: { value: 0 },
+      uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uStreak: { value: 0 }, uRed: { value: 0 } },
     vertexShader: FSQ_VS,
-    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain; uniform float uSat, uCon, uExpo, uTime, uGrain; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain; uniform float uSat, uCon, uExpo, uTime, uGrain, uAspect, uCA, uRays, uStreak, uRed; uniform vec4 uR[6]; uniform vec2 uSunUV; varying vec2 vUv;
       float gh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-      void main(){ vec4 t = texture2D(tDiffuse, vUv); vec3 c = t.rgb * uExpo;
-        c = c * uGain + uLift * (1.0 - c); c = pow(max(c, 0.0), 1.0 / uGamma);
+      vec3 tap(vec2 uv){ return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
+      void main(){
+        vec2 uv = vUv, off = vec2(0.0);
+        for (int i = 0; i < 6; i++) { vec4 r = uR[i]; if (r.w <= 0.0) continue; vec2 d = uv - r.xy; d.x *= uAspect; float L = length(d) + 1e-5; float band = smoothstep(0.07, 0.0, abs(L - r.z)); off += d / L * band * r.w * vec2(1.0 / uAspect, 1.0); } // shockwaves bend the image
+        uv -= off;
+        vec2 cd = uv - 0.5; float ca = uCA * 0.01 + length(off) * 2.0;
+        vec3 c = vec3(tap(uv + cd * ca).r, tap(uv).g, tap(uv - cd * ca).b);
+        if (uRays > 0.001) { vec2 dir = (uSunUV - uv) / 18.0; vec2 p = uv + dir * gh(uv * 997.0 + uTime); float dec = 1.0; vec3 acc = vec3(0.0);
+          for (int i = 0; i < 18; i++) { p += dir; vec3 sm = tap(p); float b = max(max(sm.r, sm.g), sm.b); acc += sm * smoothstep(0.5, 1.0, b) * dec; dec *= 0.888; }
+          c += acc * uRays * 0.108; }                                                            // light shafts toward the moon / sun
+        if (uStreak > 0.001) { vec3 st = vec3(0.0);
+          for (int i = 1; i <= 7; i++) { float o = float(i) * 0.011, w = 1.0 - float(i) / 8.0; vec3 a = tap(uv + vec2(o, 0.0)), b2 = tap(uv - vec2(o, 0.0)); st += (a * smoothstep(0.78, 1.0, max(max(a.r, a.g), a.b)) + b2 * smoothstep(0.78, 1.0, max(max(b2.r, b2.g), b2.b))) * w; }
+          c += st * vec3(0.42, 0.68, 1.0) * uStreak * 0.16; }                                    // anamorphic lens streaks on bright lights
+        c *= uExpo; c = c * uGain + uLift * (1.0 - c); c = pow(max(c, 0.0), 1.0 / uGamma);
         float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, uSat); c = (c - 0.5) * uCon + 0.5;
+        c = mix(c, c * vec3(1.15, 0.55, 0.5) + vec3(0.06, 0.0, 0.0), uRed * (0.55 + 0.45 * smoothstep(0.2, 0.8, length(cd) * 1.4))); // alarm red at the edges
         c += (gh(vUv * 913.7 + fract(uTime * 7.31)) - 0.5) * uGrain;
-        gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a); }` };
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` };
   const GRADE0 = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 1, expo: 1 };
   R3 = {
     on: false, t: 0, lastT: 0, view: { x: 1200, y: 220, d: 1100, yaw: 0.2, pitch: 0.1 }, want: null, parseCol,
@@ -92,6 +108,15 @@ var R3 = null;
       this.on = true; document.body.classList.add('r3'); resize();
       this.setEnv(World.envName || 'harbor'); this.setQuality();
       return true;
+    },
+    tuneRes(ms) { // keeps fights smooth on slower computers: drop the render resolution a notch when frames run long, raise it again when there is room
+      if (document.hidden || !this.r) return; const D = this.dyn || (this.dyn = { lvl: 0, slow: 0, fast: 0, avg: 16.7 });
+      D.avg = lerp(D.avg, Math.min(ms, 100), 0.04);
+      if (D.avg > 21) { D.slow += ms; D.fast = 0; } else if (D.avg < 14) { D.fast += ms; D.slow = 0; } else D.slow = D.fast = 0;
+      const max = Math.min(window.devicePixelRatio || 1, 1.5), steps = [1, 0.84, 0.7, 0.58].map(k => Math.max(0.55, max * k));
+      let want = D.lvl; if (D.slow > 1500 && D.lvl < steps.length - 1) want++; else if (D.fast > 8000 && D.lvl > 0) want--;
+      if (want === D.lvl) return; D.lvl = want; D.slow = D.fast = 0; D.avg = 16.7;
+      this.pr = steps[want]; this.r.setPixelRatio(this.pr); if (this.composer) this.composer.setPixelRatio(this.pr); resize();
     },
     resize(cw, ch) {
       this.r.setSize(cw, ch, true); this.cam.aspect = W / H; this.cam.updateProjectionMatrix();
@@ -150,7 +175,7 @@ var R3 = null;
       this.seaMat = new THREE.ShaderMaterial({
         transparent: true, fog: false, extensions: { derivatives: true },
         uniforms: { uTime: { value: 0 }, uSpec: { value: 1.1 }, uMode: { value: 0 }, uC: { value: new THREE.Vector2(1200, -300) }, uDeep: { value: C('#0b1a2a') }, uFar: { value: C('#1d3550') }, uSky: { value: C('#2a4060') }, uFog: { value: C('#1b2b44') }, uLight: { value: new V3(0.5, 0.42, -1).normalize() }, uLightCol: { value: C('#9fb4ff') }, uFlash: { value: 0 }, uCam: { value: new V3() }, uGlowPos: { value: new V3() }, uGlowCol: { value: C('#000000') },
-          uSkyTop: { value: C('#05070f') }, uSkyBot: { value: C('#1b2b44') }, uCityCol: { value: C('#ff9a50') }, uCityAmt: { value: 0.6 }, uNight: { value: 1 } },
+          uSkyTop: { value: C('#05070f') }, uSkyBot: { value: C('#1b2b44') }, uCityCol: { value: C('#ff9a50') }, uCityAmt: { value: 0.6 }, uNight: { value: 1 }, uRain: { value: 0 } },
         vertexShader: `uniform float uTime, uMode; uniform vec2 uC; varying vec3 vPos; varying float vH;
           float waves(vec3 p){ float x = p.x, z = p.z, t = uTime;
             float w = sin(x * 0.012 + t * 1.5) * 4.0 + sin(x * 0.029 - t * 2.2) * 2.5 + sin(x * 0.005 + t * 0.6) * 3.0;
@@ -158,14 +183,17 @@ var R3 = null;
             w += far * (sin(x * 0.004 + z * 0.009 + t * 0.9) * 7.0 + sin(z * 0.021 - t * 1.6 + x * 0.002) * 4.0 + sin((x + z) * 0.013 + t * 1.3) * 2.5);
             return w; }
           void main(){ vec3 p = position; float w = waves(p); p.y = 60.0 - w; vH = -w; vec4 wp = modelMatrix * vec4(p, 1.0); vPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-        fragmentShader: `uniform vec3 uDeep, uFar, uSky, uFog, uLight, uLightCol, uCam, uGlowPos, uGlowCol, uSkyTop, uSkyBot, uCityCol; uniform float uFlash, uSpec, uTime, uCityAmt, uNight; varying vec3 vPos; varying float vH;
+        fragmentShader: `uniform vec3 uDeep, uFar, uSky, uFog, uLight, uLightCol, uCam, uGlowPos, uGlowCol, uSkyTop, uSkyBot, uCityCol; uniform float uFlash, uSpec, uTime, uCityAmt, uNight, uRain; varying vec3 vPos; varying float vH;
           float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float nn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
           void main(){
             vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos))); if (n.y < 0.0) n = -n;
             vec2 rip = vec2(nn(vPos.xz * 0.045 + uTime * 0.6) - 0.5, nn(vPos.zx * 0.045 - uTime * 0.5) - 0.5); n = normalize(n + vec3(rip.x, 0.0, rip.y) * 0.16); // small ripples
+            float dist = length(uCam.xz - vPos.xz), drops = 0.0;
+            if (uRain > 0.01 && dist < 3200.0) { // raindrops ringing out on the surface
+              for (int k = 0; k < 2; k++) { vec2 q = vPos.xz * (0.016 + float(k) * 0.011) + float(k) * 17.0; vec2 id = floor(q), f = fract(q) - 0.5; float ph = fract(uTime * (1.1 + float(k) * 0.4) + hh(id) * 7.0);
+                float ring = smoothstep(0.05, 0.0, abs(length(f) - ph * 0.42)) * (1.0 - ph) * step(hh(id + 3.7), uRain * 0.7); n = normalize(n + vec3(f.x, 0.0, f.y) * ring * 1.6); drops += ring; } }
             vec3 v = normalize(uCam - vPos); float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-            float dist = length(uCam.xz - vPos.xz);
             vec3 r = reflect(-v, n);
             vec3 skyR = mix(uSkyBot, uSkyTop, pow(clamp(r.y * 2.4 + 0.06, 0.0, 1.0), 0.75));
             float cityR = exp(-max(r.y, 0.0) * 12.0) * smoothstep(-0.3, 0.55, -r.z) * uCityAmt;
@@ -178,7 +206,7 @@ var R3 = null;
             c += uLightCol * (pow(sp, 160.0) * uSpec + pow(sp, 22.0) * uSpec * 0.07);   // the moon's (or sun's) glittering path
             float g = 1.0 / (1.0 + pow(length(vPos.xz - uGlowPos.xz) / 240.0, 2.0)); c += uGlowCol * g;
             c = mix(c, vec3(0.62, 0.68, 0.74), smoothstep(5.5, 9.0, vH) * smoothstep(0.45, 0.8, nn(vPos.xz * 0.02 + uTime * 0.15)) * 0.22 * (1.0 - smoothstep(2500.0, 6000.0, dist))); // foamy crests
-            c += vec3(0.45, 0.5, 0.62) * uFlash * 0.35;
+            c += vec3(0.45, 0.5, 0.62) * uFlash * 0.35 + vec3(0.1, 0.12, 0.14) * drops * (1.0 - smoothstep(1200.0, 3200.0, dist));
             c = mix(c, uFog, smoothstep(3000.0, 10500.0, dist));
             gl_FragColor = vec4(c, mix(0.84, 1.0, smoothstep(300.0, 1400.0, dist))); }`,
       });
@@ -298,6 +326,7 @@ var R3 = null;
       s.uSkyTop.value.set(e.skyTop); s.uSkyBot.value.set(e.skyBot); s.uCityCol.value.set(e.cityGlow || '#ff9a50'); s.uCityAmt.value = (e.city || 0) * (e.sun ? 0.15 : 1); s.uNight.value = e.sun ? 0 : 1;
       for (const m of this.mists || []) { m.material.uniforms.uCol.value.set(e.mistCol || mixHex(e.fog, '#ffffff', e.sun ? 0.25 : 0.06)); m.material.uniforms.uAmt.value = e.mist ?? 0.16; }
       if (e.day) { this.key.intensity = 1.45; this.hemi.intensity = 1.1; this.fog.near = 4200; this.fog.far = 17000; }
+      this.keyBase = this.key.intensity; s.uRain.value = Math.min(1, (e.rain || 0) / 1.4);
       if (typeof R3C !== 'undefined' && R3C) R3C.update(World.t, e);
       if (typeof FORGE !== 'undefined' && FORGE) { this.envTex = FORGE.envMap({ dusk: 'dusk', dawn: 'dusk', rift: 'rift', day: 'day' }[name] || 'night'); if (this.mode !== 'room') this.scene.environment = this.envTex; }
     },
@@ -318,10 +347,13 @@ var R3 = null;
       this.sky.position.copy(cam.position); this.skyMat.uniforms.uTime.value = t; this.skyMat.uniforms.uFlash.value = World.flash;
       const s = this.seaMat.uniforms; s.uTime.value = t; s.uCam.value.copy(cam.position); s.uFlash.value = World.flash;
       this.rainMat.uniforms.uTime.value = t; this.rainMat.uniforms.uCenter.value.set(v.x, v.y + 200, 0);
-      this.hemi.intensity = (this.env && this.env.day ? 1.1 : this.env && this.env.sun ? 0.9 : 0.6) + World.flash * 1.4;
+      this.expo = damp(this.expo || 1, this.expoWant || 1, 2.5, dt); const ex = this.expo; // auto exposure: like an eye adapting when a pale monster fills the glass
+      this.hemi.intensity = (this.env && this.env.day ? 1.1 : this.env && this.env.sun ? 0.9 : 0.6) * ex + World.flash * 1.4; this.rim.intensity = 1.2 * ex;
       if (this.grade) this.grade.uniforms.uTime.value = t;
       for (const m of this.mists || []) { m.material.uniforms.uTime.value = t; m.material.uniforms.uCam.value.copy(cam.position); }
       if (typeof R3C !== 'undefined' && R3C) R3C.U.uTime.value = t;
+      this.key.intensity = (this.keyBase || 0.75) * ex + World.flash * 1.8; // lightning lights the whole scene for a moment (and throws hard shadows)
+      this.updateFinal(dt);
       for (let i = 0; i < this.beams.length; i++) { const b = this.beams[i]; b.rotation.z = Math.sin(t * 0.33 + i * 2.1) * 0.55; b.rotation.x = -0.18 + Math.sin(t * 0.21 + i) * 0.12; }
       if (this.citySet) this.citySet.blink(t);
       const tg = this.spotTarget || { x: v.x, y: 250 };
@@ -342,6 +374,25 @@ var R3 = null;
       this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 12);
     },
     project3(x, y, z) { const p = this._pv3 || (this._pv3 = new V3()); p.set(x, y, z).project(this.cam); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, behind: p.z > 1 }; },
+    // ---------- cinematic punch: shockwave ripples, lens fringing, FOV kicks, camera bumps, red alarm ----------
+    ripples: [], ca: 0, fovKick: 0, bump: 0, redAlarm: 0,
+    ripple(x, y, z, strength = 1) { // a refracting shockwave ring on screen, centred on a 3D point
+      if (!this.cam || Save.data.lowfx) return; const p = this._rv || (this._rv = new V3()); p.set(x, y, z).project(this.cam); if (p.z > 1 || Math.abs(p.x) > 1.4 || Math.abs(p.y) > 1.4) return;
+      if (this.ripples.length >= 6) this.ripples.shift(); this.ripples.push({ u: (p.x + 1) / 2, v: (p.y + 1) / 2, t: 0, s: Math.min(1.6, strength) });
+    },
+    punch(ca = 0.4, fov = -3) { this.ca = Math.min(2, this.ca + ca); this.fovKick = clamp(this.fovKick + fov, -9, 12); },
+    updateFinal(dt) {
+      const g = this.grade; this.ca = Math.max(0, this.ca - dt * 3.5); this.fovKick = damp(this.fovKick, 0, 5, dt); this.bump = damp(this.bump, 0, 9, dt); this.redAlarm = Math.max(0, this.redAlarm - dt * 1.2);
+      for (const r of this.ripples) r.t += dt; this.ripples = this.ripples.filter(r => r.t < 0.7);
+      if (!g) return; const u = g.uniforms;
+      for (let i = 0; i < 6; i++) { const r = this.ripples[i]; if (r) u.uR.value[i].set(r.u, r.v, 0.02 + r.t * 0.85, 0.018 * r.s * (1 - r.t / 0.7)); else u.uR.value[i].set(0, 0, 0, 0); }
+      u.uAspect.value = this.cam.aspect; u.uCA.value = this.ca + (this.caBase || 0); u.uRed.value = this.redAlarm;
+      const e = this.env || {}, low = !!Save.data.lowfx, sd = this.skyMat.uniforms.uSunDir.value, p = this._sv || (this._sv = new V3());
+      p.copy(sd).multiplyScalar(15000).add(this.cam.position).project(this.cam);
+      const onScreen = p.z < 1 && Math.abs(p.x) < 1.6 && Math.abs(p.y) < 1.6;
+      u.uSunUV.value.set((p.x + 1) / 2, (p.y + 1) / 2); u.uRays.value = low || !onScreen || this.mode === 'room' ? 0 : (e.rays ?? 0.5) * (this.glare ?? 1) * (1 - clamp((Math.max(Math.abs(p.x), Math.abs(p.y)) - 1) / 0.6, 0, 1));
+      u.uStreak.value = low || this.mode === 'room' ? 0 : (e.streaks ?? 0.6) * (this.glare ?? 1);
+    },
     setQuality() { // GRAPHICS: FANCY (shadows + depth shading) or FAST
       const low = !!Save.data.lowfx; if (!this.r) return; this.r.shadowMap.enabled = !low; this.key.castShadow = !low; if (this.ao) this.ao.enabled = !low;
       this.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });

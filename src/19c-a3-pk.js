@@ -111,7 +111,7 @@ Object.assign(Kaiju3.prototype, {
     const want = yawTo(this.wp.x - this.x, this.wp.z - this.z); this.wanderYaw = want;
     this.yaw = turnTo(this.yaw, want, this.d3.turn * 0.7 * dt);
     const f = a3f(this.yaw), spd = this.d3.speed * (Math.abs(wrapA(want - this.yaw)) > 0.8 ? 0.3 : 0.95); approach2(this, f[0] * spd, f[1] * spd, 400 * dt);
-    const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03;
+    const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03; this.stepFx();
     if (this.aiT <= 0) {
       this.aiT = rand(2.5, 5);
       const b = F.nearBuilding && F.nearBuilding(this, this.rad + 260);

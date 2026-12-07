@@ -70,7 +70,7 @@ class TitleScene {
   enter() { World.init('harbor'); Cam.x = 1100; Cam.z = 1; Cam.trauma = 0; Music.play('title'); this.sel = 0; this.t = 0; this.m = dummyMech('aegis', 760); this.help = false; this.more = false; this.items(); }
   items() {
     this.opts = [];
-    if (this.more) { this.opts.push([() => 'GAME STYLE: ' + (R3 && R3.on ? 'FULL 3D' : 'CLASSIC 2D') + (R3 ? '' : '  (3D NEEDS INTERNET)'), () => { if (!R3) return; if (R3.on) { R3.on = false; document.body.classList.remove('r3'); Save.data.gfx = '2d'; } else { Save.data.gfx = '3d'; if (!R3.r) R3.init(); else { R3.on = true; document.body.classList.add('r3'); resize(); R3.setEnv(World.envName); } } Save.save(); }], [() => 'MUSIC: ' + (Save.data.music ? 'ON' : 'OFF'), () => { Save.data.music = !Save.data.music; Save.save(); Sound.applyVolume(); }], [() => 'SCREEN SHAKE: ' + (Save.data.shake ? 'ON' : 'OFF'), () => { Save.data.shake = !Save.data.shake; Save.save(); }], [() => 'GRAPHICS: ' + (Save.data.lowfx ? 'FAST (no shadows)' : 'FANCY'), () => { Save.data.lowfx = !Save.data.lowfx; Save.save(); if (R3 && R3.setQuality) R3.setQuality(); }], ['HOW TO PLAY', () => { this.more = false; this.help = true; this.items(); }], [() => 'SOUND: ' + (Save.data.mute ? 'OFF' : 'ON') + '   (M)', () => { Save.data.mute = !Save.data.mute; Save.save(); Sound.applyVolume(); }], ['WATCH THE INTRO', () => setScene(new StoryScene(() => setScene(new TitleScene())))], ['BACK', () => { this.more = false; this.sel = 0; this.items(); }]); return; }
+    if (this.more) { this.opts.push([() => 'GAME STYLE: ' + (R3 && R3.on ? 'FULL 3D' : 'CLASSIC 2D') + (R3 ? '' : '  (3D NEEDS INTERNET)'), () => { if (!R3) return; if (R3.on) { R3.on = false; document.body.classList.remove('r3'); Save.data.gfx = '2d'; } else { Save.data.gfx = '3d'; if (!R3.r) R3.init(); else { R3.on = true; document.body.classList.add('r3'); resize(); R3.setEnv(World.envName); } } Save.save(); }], [() => 'MUSIC: ' + (Save.data.music ? 'ON' : 'OFF'), () => { Save.data.music = !Save.data.music; Save.save(); Sound.applyVolume(); }], [() => 'SCREEN SHAKE: ' + (Save.data.shake ? 'ON' : 'OFF'), () => { Save.data.shake = !Save.data.shake; Save.save(); }], [() => 'GRAPHICS: ' + (Save.data.lowfx ? 'FAST (no shadows)' : 'FANCY'), () => { Save.data.lowfx = !Save.data.lowfx; Save.save(); if (R3 && R3.setQuality) R3.setQuality(); }], [() => 'CAMERA: ' + (Save.data.cockpit ? 'COCKPIT VIEW' : 'CHASE VIEW') + '  (V)', () => { Save.data.cockpit = !Save.data.cockpit; Save.save(); }], ['HOW TO PLAY', () => { this.more = false; this.help = true; this.items(); }], [() => 'SOUND: ' + (Save.data.mute ? 'OFF' : 'ON') + '   (M)', () => { Save.data.mute = !Save.data.mute; Save.save(); Sound.applyVolume(); }], ['WATCH THE INTRO', () => setScene(new StoryScene(() => setScene(new TitleScene())))], ['BACK', () => { this.more = false; this.sel = 0; this.items(); }]); return; }
     if (Save.data.run) this.opts.push(['CONTINUE — MISSION ' + (Save.data.run.stage + 1) + '/5', () => Run.resume()]);
     this.opts.push(['NEW GAME', () => setScene(new SelectScene('story'))], ['CO-OP DRIFT  (2 PILOTS)', () => setScene(new SelectScene('coop'))], ['CITY SANDBOX  (ROBOT OR MONSTER)', () => setScene(new RoamPickScene())], ['ONLINE  (PLAY WITH FRIENDS)', () => setScene(new OnlineScene())], ['RIFT RUSH  (ENDLESS)', () => setScene(new SelectScene('rush'))], ['MECH FORGE  (BUILD YOUR OWN)', () => setScene(new ForgeScene())], ['TRAINING  (PRACTICE MOVES)', () => setScene(new SelectScene('training'))], ['MORE OPTIONS', () => { this.more = true; this.sel = 0; this.items(); }]);
   }
@@ -102,18 +102,18 @@ class TitleScene {
   }
 }
 function drawHowTo() {
-  ctx.fillStyle = 'rgba(2,8,14,0.9)'; ctx.fillRect(140, 250, W - 280, 440); ctx.strokeStyle = '#7ff'; ctx.strokeRect(140, 250, W - 280, 440);
+  ctx.fillStyle = 'rgba(2,8,14,0.9)'; ctx.fillRect(140, 250, W - 280, 452); ctx.strokeStyle = '#7ff'; ctx.strokeRect(140, 250, W - 280, 452);
   txtGlow('PILOT TRAINING', W / 2, 284, 30, '#fff', '#7ff', 'center', FONT_D, 1, 4);
   const L = R3 && R3.on ? [
     ['W A S D  or  arrows', 'Walk anywhere (the camera follows)'], ['J  or  left click', 'Punch — tap 3 times for a combo'], ['K  (hold)', 'ROCKET PUNCH — hold to charge, let go to fire'], ['L', 'Weapon — uses energy (blue bar)'],
-    ['SHIFT  or  right click', 'Block. Tap it just before a hit to PARRY'], ['SPACE', 'Dash — sidestep attacks, dash THROUGH shockwaves'], ['E', 'Grab a ship or container (J swing, K throw)'], ['Q', 'OVERDRIVE super move when SYNC is full'], ['P / ESC', 'Pause      ·      M  sound on/off'],
+    ['SHIFT  or  right click', 'Block. Tap it just before a hit to PARRY'], ['SPACE', 'Dash — sidestep attacks, dash THROUGH shockwaves'], ['E', 'Grab a ship or container (J swing, K throw)'], ['Q', 'OVERDRIVE super move when SYNC is full'], ['V', 'COCKPIT VIEW — pilot it from inside the head'], ['P / ESC', 'Pause      ·      M  sound on/off'],
   ] : [
     ['A / D  or  {<} / {>}', 'Walk your mech'], ['J  or  Z', 'Punch — tap 3 times for a combo'], ['K  or  X  (hold)', 'ROCKET PUNCH — hold to charge, let go to fire'], ['L  or  C', 'Weapon — uses energy (blue bar)'],
     ['S  or  {v}', 'Block. Tap it just before a hit to PARRY'], ['SPACE  or  SHIFT', 'Dash — dodge attacks, even slip through the monster'], ['W  or  {^}', 'Grab a ship or container (J swing, K throw)'], ['I  or  V', 'OVERDRIVE super move when SYNC is full'], ['P / ESC', 'Pause      ·      M  sound on/off'],
   ];
-  L.forEach((r, i) => { txt(r[0], W / 2 - 40, 326 + i * 31, 17, '#ffd23a', 'right', FONT_M); txt(r[1], W / 2, 326 + i * 31, 17, '#dfe', 'left', FONT_M); });
-  txt(R3 && R3.on ? 'YELLOW zone on the water = block it.  RED zone = can\'t block, get OUT of it!' : 'YELLOW glow = you can block it.   RED warning = can\'t block, DASH away!', W / 2, 620, 16, '#ff9a9a', 'center', FONT_M);
-  txt('Gamepads work too. Press ENTER to go back.', W / 2, 656, 14, '#789', 'center', FONT_M);
+  L.forEach((r, i) => { txt(r[0], W / 2 - 40, 324 + i * 29, 17, '#ffd23a', 'right', FONT_M); txt(r[1], W / 2, 324 + i * 29, 17, '#dfe', 'left', FONT_M); });
+  txt(R3 && R3.on ? 'YELLOW zone on the water = block it.  RED zone = can\'t block, get OUT of it!' : 'YELLOW glow = you can block it.   RED warning = can\'t block, DASH away!', W / 2, 632, 16, '#ff9a9a', 'center', FONT_M);
+  txt('Gamepads work too. Press ENTER to go back.', W / 2, 668, 14, '#789', 'center', FONT_M);
 }
 // ---------------- SELECT ----------------
 class SelectScene {

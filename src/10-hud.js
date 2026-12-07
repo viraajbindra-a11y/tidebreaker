@@ -77,13 +77,8 @@ function drawPKHUD(f) {
   if (K.state === 'stagger') txtGlow('STUNNED!', W / 2, H * 0.62, 30, '#fff', '#ffd23a', 'center', FONT_D, 0.6 + 0.4 * Math.sin(Game.t * 25), 2);
   if (K.state === 'held') txtGlow('GRABBED!', W / 2, H * 0.62, 30, '#fff', '#ff4444', 'center', FONT_D, 0.6 + 0.4 * Math.sin(Game.t * 25), 2);
 }
-function drawHUD(f) {
-  const M = f.mech, K = f.kaiju, d = M.d;
-  if (f.phase === 'intro' && f.it < 2.5) { txtGlow('DEPLOYING ' + d.name, W / 2, H - 70, 26, '#dff', M.cols.glow, 'center', FONT_D, Math.min(1, f.it * 2), 6); return; }
-  // boss bar(s): one wide bar, or two side by side in a double event (the one you are locked on to is outlined)
-  const ks = (f.kaijus || [K]).filter(k => k.state !== 'hidden' && !k.gone && !k.player && (!f.roam || (k.state !== 'dead' && Math.hypot(k.x - M.x, k.z - M.z) < 3200))).slice(0, 2);
-  ks.forEach((Q, i) => drawBossBar(f, Q, ks.length === 1 ? W / 2 - 320 : W / 2 - 330 + i * 345, ks.length === 1 ? 640 : 315, ks.length > 1 && Q === K));
-  // radio
+function drawAbyssMeter(f) { const A = f.abyss, w = 420; txtGlow('INTERRUPT THE BLAST!', W / 2, 130, 26, '#fff', '#ff3a6e', 'center', FONT_D, 0.8 + 0.2 * Math.sin(Game.t * 15), 3); bar(W / 2 - w / 2, 150, w, 14, A.got / A.need, null, '#ffd23a'); bar(W / 2 - w / 2, 172, w, 6, 1 - A.t / A.max, null, '#ff3a6e'); }
+function drawRadioBox(f, M) { // the co-pilot / harbor control radio
   const r = f.radioCur;
   if (r) {
     const a = Math.min(1, r.age * 5, (r.life - r.age) * 3), lines = wrapLines(r.t, 380, 15);
@@ -92,6 +87,15 @@ function drawHUD(f) {
     lines.forEach((l, i) => txt(l, 32, 108 + i * 19, 15, '#e8f4ff', 'left', FONT_M));
     ctx.restore();
   }
+}
+function drawHUD(f, mini) {
+  const M = f.mech, K = f.kaiju, d = M.d;
+  if (mini) { drawRadioBox(f, M); if (f.abyss) drawAbyssMeter(f); return; } // the cockpit shows the rest on its own screens
+  if (f.phase === 'intro' && f.it < 2.5) { txtGlow('DEPLOYING ' + d.name, W / 2, H - 70, 26, '#dff', M.cols.glow, 'center', FONT_D, Math.min(1, f.it * 2), 6); return; }
+  // boss bar(s): one wide bar, or two side by side in a double event (the one you are locked on to is outlined)
+  const ks = (f.kaijus || [K]).filter(k => k.state !== 'hidden' && !k.gone && !k.player && (!f.roam || (k.state !== 'dead' && Math.hypot(k.x - M.x, k.z - M.z) < 3200))).slice(0, 2);
+  ks.forEach((Q, i) => drawBossBar(f, Q, ks.length === 1 ? W / 2 - 320 : W / 2 - 330 + i * 345, ks.length === 1 ? 640 : 315, ks.length > 1 && Q === K));
+  drawRadioBox(f, M);
   // mech panel
   f.mTrail = f.mTrail === undefined ? 1 : damp(f.mTrail, M.hp / M.maxHp, f.mTrail > M.hp / M.maxHp + 0.002 ? 2.5 : 30, 1 / 60);
   const hp = M.hp / M.maxHp, px = 26, py = H - 92;
@@ -111,15 +115,19 @@ function drawHUD(f) {
   if (full) { ctx.save(); ctx.shadowColor = M.cols.glow; ctx.shadowBlur = 20 + 10 * Math.sin(Game.t * 8); bar(sx, sy, 380, 12, 1, null, M.cols.glow); ctx.restore(); txtGlow('OVERDRIVE READY — PRESS ' + (f.is3 ? '[Q]' : '[I]'), W / 2, sy + 28, 16, '#fff', M.cols.glow, 'center', FONT_D, 0.75 + 0.25 * Math.sin(Game.t * 8), 2); }
   else bar(sx, sy, 380, 12, M.sync / 100, null, mixHex('#2a6e88', M.cols.glow, M.sync / 100));
   circ(sx - 14, sy + 6, 7, M.cols.glow); circ(sx + 394, sy + 6, 7, '#ffb347');
+  if (!Input.touchMode && f.is3 && f.phase !== 'intro') drawPilotCam(f, M, W - 272, H - 186, 252, 150); // the pilots in their harness
   // combo
-  if (M.chain >= 3) { const s = 1 + Math.max(0, 0.3 - (1.2 - M.chainT)) * 1.5; txtGlow(M.chain + ' HITS', W - 40, 220, 34 * s, '#ffd23a', '#ff8a00', 'right', FONT_D, Math.min(1, M.chainT * 2), 2); }
+  if (M.chain >= 3) { const s = 1 + Math.max(0, 0.3 - (1.2 - M.chainT)) * 1.5, col = M.chain >= 20 ? '#ff7ad8' : M.chain >= 10 ? M.cols.glow : '#ffd23a'; txtGlow(M.chain + ' HITS', W - 40, f.is3 ? 300 : 220, 34 * s, col, '#ff8a00', 'right', FONT_D, Math.min(1, M.chainT * 2), 2); } // (below the radar in 3D)
+  if (M.flowT > 0) { // FLOW STATE: the pilots are in perfect rhythm
+    const a = Math.min(1, M.flowT) * (0.75 + 0.25 * Math.sin(Game.t * 8)); txtGlow('FLOW', W - 40, f.is3 ? 342 : 262, 30, '#fff', M.cols.glow, 'right', FONT_D, a, 8); bar(W - 160, f.is3 ? 360 : 280, 120, 5, M.flowT / 6, null, M.cols.glow);
+    ctx.save(); ctx.globalAlpha = 0.16 * a; const g = ctx.createLinearGradient(0, 0, W * 0.12, 0); g.addColorStop(0, M.cols.glow); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W * 0.12, H); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.fillRect(0, 0, W * 0.12, H); ctx.restore(); }
   // abyss interrupt meter
-  if (f.abyss) { const A = f.abyss, w = 420; txtGlow('INTERRUPT THE BLAST!', W / 2, 130, 26, '#fff', '#ff3a6e', 'center', FONT_D, 0.8 + 0.2 * Math.sin(Game.t * 15), 3); bar(W / 2 - w / 2, 150, w, 14, A.got / A.need, null, '#ffd23a'); bar(W / 2 - w / 2, 172, w, 6, 1 - A.t / A.max, null, '#ff3a6e'); }
+  if (f.abyss) drawAbyssMeter(f);
   if (M.state === 'grabbed') txtGlow('MASH ANY ATTACK BUTTON!', W / 2, H * 0.62, 30, '#fff', '#ff4444', 'center', FONT_D, 0.6 + 0.4 * Math.sin(Game.t * 25), 2);
   // controls hint
   if (f.hint && f.phase === 'fight' && f.is3 && Input.touchMode) { txt('Drag the left side of the screen to move', W - 22, 250, 13, '#cfe', 'right', FONT_M); }
   else if (f.hint && f.phase === 'fight' && f.is3) {
-    const lines = Input.padOn ? ['MOVE  left stick (circle around it!)', 'PUNCH  A  (tap x3 combo)', 'ROCKET  hold X, release', 'WEAPON  Y', 'BLOCK  LB  (tap = PARRY)', 'DASH  B', 'GRAB  d-pad up  (stunned monster = THROW)', 'KICK  d-pad right', 'OVERDRIVE  RB'] : ['MOVE  W A S D  (circle around it!)', 'PUNCH  J or click  (tap x4 = HAMMER SLAM)', 'KICK  R' + (Run.coop ? ' or O' : '') + '  (boot it into buildings)', 'ROCKET PUNCH  hold K', 'WEAPON  L', 'BLOCK  SHIFT  (tap just before = PARRY)', 'COUNTER  J right after a parry', 'DASH  SPACE  (J while dashing = DASH STRIKE)', 'GRAB  E  (cargo, or THROW a stunned monster)', Run.coop ? 'OVERDRIVE  Q + I together (both pilots!)' : 'OVERDRIVE  Q  (when sync is full)', F && F.training ? 'T  monster attacks on/off · P pause' : 'H hides this · P pauses'];
+    const lines = Input.padOn ? ['MOVE  left stick (circle around it!)', 'PUNCH  A  (tap x3 combo)', 'ROCKET  hold X, release', 'WEAPON  Y', 'BLOCK  LB  (tap = PARRY)', 'DASH  B', 'GRAB  d-pad up  (stunned monster = THROW)', 'KICK  d-pad right', 'OVERDRIVE  RB'] : ['MOVE  W A S D  (circle around it!)', 'PUNCH  J or click  (tap x4 = HAMMER SLAM)', 'KICK  R' + (Run.coop ? ' or O' : '') + '  (boot it into buildings)', 'ROCKET PUNCH  hold K', 'WEAPON  L', 'BLOCK  SHIFT  (tap just before = PARRY)', 'COUNTER  J right after a parry', 'DASH  SPACE  (J while dashing = DASH STRIKE)', 'GRAB  E  (cargo, or THROW a stunned monster)', Run.coop ? 'OVERDRIVE  Q + I together (both pilots!)' : 'OVERDRIVE  Q  (when sync is full)', 'COCKPIT VIEW  V   ·   10-hit chain = FLOW', F && F.training ? 'T  monster attacks on/off · P pause' : 'H hides this · P pauses'];
     if (f.kaijus && f.kaijus.length > 1 && !f.roam) lines.splice(lines.length - 1, 0, Input.padOn ? 'SWITCH TARGET  view / back button' : 'SWITCH TARGET  TAB  (two monsters!)');
     if (f.extraHints) lines.splice(lines.length - 1, 0, ...f.extraHints);
     const bx = W - 340, by = 262;
@@ -160,7 +168,7 @@ function drawFightOverlay(f) {
   const M = f.mech, K = f.kaiju;
   if (f.ult && (!f.ult.M || f.ult.M === f.me)) { const UM = f.ult.M || M, a = 0.85; ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, 56); ctx.fillRect(0, H - 56, W, 56); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(UM.cols.glow, 0.25); ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 26; i++) { const y = rand(60, H - 60), x = rand(W); ctx.moveTo(x, y); ctx.lineTo(x - UM.face * rand(80, 240), y); } ctx.stroke(); ctx.restore(); }
   for (const k of (f.kaijus || [K])) if (k !== f.me && k.drawWarn) k.drawWarn();
-  if (f.phase !== 'won' && f.phase !== 'lost' || f.outT < 1) (f.me && f.me.team === 'kaiju' ? drawPKHUD : drawHUD)(f);
+  if (f.phase !== 'won' && f.phase !== 'lost' || f.outT < 1) (f.me && f.me.team === 'kaiju' ? drawPKHUD : drawHUD)(f, !!f.cockpitNow);
   if (f.nameCard > 0.01) { // intro title card
     const a = f.phase === 'fight' ? Math.max(0, f.nameCard -= 0.05) : f.nameCard, x = W * 0.06 + (1 - easeOut(a)) * -200;
     ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, H * 0.25, W * 0.62 * easeOut(a), 150);
@@ -170,7 +178,7 @@ function drawFightOverlay(f) {
     if (f.waveLabel) txtGlow(f.waveLabel, x, H * 0.25 + 162, 22, '#ffd23a', '#ff8a00', 'left', FONT_D, 1, 3);
     ctx.restore();
   }
-  for (const b of f.banners) { const t = 1 - b.life / b.max, s = t < 0.12 ? lerp(1.8, 1, t / 0.12) : 1, a = Math.min(1, b.life * 3); txtGlow(b.t, W / 2, H * 0.4 - f.banners.indexOf(b) * 50, 54 * s, '#fff', b.col, 'center', FONT_D, a, 4); }
+  for (const b of f.banners) { if (f.cockpitNow && f.mech && f.mech.state === 'grabbed' && b.t === 'MASH TO BREAK FREE!') continue; const t = 1 - b.life / b.max, s = t < 0.12 ? lerp(1.8, 1, t / 0.12) : 1, a = Math.min(1, b.life * 3); txtGlow(b.t, W / 2, H * 0.4 - f.banners.indexOf(b) * 50, 54 * s, '#fff', b.col, 'center', FONT_D, a, 4); }
   if (f.net && (f.phase === 'won' || f.phase === 'lost')) drawNetOutro(f);
   else if (f.phase === 'won' && f.result) drawResults(f);
   if (f.phase === 'lost' && f.outT > 3.6 && !f.net) {

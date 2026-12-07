@@ -53,12 +53,13 @@ class Mech3 {
   gapTo(K) { return Math.hypot(K.x - this.x, K.z - this.z) - K.rad - this.rad; }
   startDash(mx, mz, mag) {
     let dx = mx, dz = mz; if (mag < 0.2) { const f = a3f(this.yaw); dx = -f[0]; dz = -f[1]; } else { dx /= mag; dz /= mag; }
-    this.dashX = dx; this.dashZ = dz; this.set('dash'); Sound.play('dashSfx'); this.inv = 0.26;
+    this.dashX = dx; this.dashZ = dz; this.set('dash'); Sound.play('dashSfx'); this.inv = 0.26; if (this === F.me && R3) R3.punch(0.12, 7);
     this.dashCd = (this.d.fast ? 0.45 : 0.75) * this.mods.dashCd; FX3.splash(this.x, this.z, 14, 0.7);
   }
   update(dt) {
     const C = this.ctl || LocalCtl, s = this.d.scale;
-    this.st += dt; this.counterT = (this.counterT || 0) - dt; this.flashT -= dt; this.inv -= dt; this.dashCd -= dt; this.blockT += dt; this.bufT -= dt; this.chainT -= dt; this.engageT = (this.engageT || 0) - dt;
+    this.st += dt; this.counterT = (this.counterT || 0) - dt; this.flashT -= dt; this.pdCd = (this.pdCd || 0) - dt;
+    if (this.flowT > 0) { this.flowT -= dt; if (chance(0.5)) { const [hx, hz] = this.local(60 * this.d.scale, (chance(0.5) ? 1 : -1) * 60 * this.d.scale); FX3.puff(hx, this.y + rand(150, 280) * this.d.scale, hz, this.cols.glow, 10, 0.35); } if (this.flowT <= 0 && this === F.me && R3) R3.caBase = 0; } this.inv -= dt; this.dashCd -= dt; this.blockT += dt; this.bufT -= dt; this.chainT -= dt; this.engageT = (this.engageT || 0) - dt;
     if (this.chainT <= 0) this.chain = 0;
     if (this.bufT <= 0) this.buf = null;
     if (this.state !== 'ko') this.energy = Math.min(100, this.energy + dt * 7 * this.mods.regen);
@@ -77,7 +78,7 @@ class Mech3 {
     const mx = Math.cos(cy) * ifw + Math.sin(cy) * ir, mz = -Math.sin(cy) * ifw + Math.cos(cy) * ir, mag = Math.min(1, Math.hypot(mx, mz));
     this.mx = mx; this.mz = mz;
     const want = kLive ? this.kYaw() : mag > 0.2 ? yawTo(mx, mz) : this.yaw;
-    let target = this.tpose; const ts = this.tspd;
+    let target = this.tpose; const ts = this.tspd * (this.flowT > 0 ? 0.8 : 1); // FLOW: everything comes out faster
     switch (this.state) {
       case 'idle': case 'walk': {
         this.yaw = turnTo(this.yaw, want, 9 * dt);
@@ -142,7 +143,7 @@ class Mech3 {
         approach2(this, mx * 70, mz * 70, 900 * dt);
         target = P({ aN: -0.55, eN: 2.35, lean: -0.14, crouch: 26, aF: 0.95, eF: 1.9, thrust: this.charge * 0.7, glow: this.charge, hN: 0.4, kN: 0.6, hF: -0.45, kF: 0.3 });
         if (this.charge >= 1 && Math.floor(Game.t * 10) % 2 === 0) { const [hx, hz] = this.local(-20 * s, 64 * s); FX3.sparks(hx, this.y + 240 * s, hz, 1, this.cols.glow, 3); }
-        if (!ctl.rocketH || ctl.rocketR) { this.set('rocket'); Sound.play('whoosh', 0.7); Sound.play('dashSfx'); const f = a3f(this.yaw), v = 500 + 600 * this.charge; this.vx = f[0] * v; this.vz = f[1] * v; }
+        if (!ctl.rocketH || ctl.rocketR) { this.set('rocket'); Sound.play('whoosh', 0.7); Sound.play('dashSfx'); const f = a3f(this.yaw), v = 500 + 600 * this.charge; this.vx = f[0] * v; this.vz = f[1] * v; if (this === F.me && R3) R3.punch(0.2 + this.charge * 0.4, 4 + this.charge * 6); }
         if (ctl.block) this.set('block');
         break;
       }
@@ -279,7 +280,7 @@ class Mech3 {
   coopUlt(ctl) { // co-op drift: overdrive fires only when BOTH pilots press their key together
     if (!Run.coop || F.training || this.ctl) return ctl.ult;
     this.ultL = Math.max(0, (this.ultL || 0) - STEP); this.ultR = Math.max(0, (this.ultR || 0) - STEP);
-    if (Input.pressed.has('KeyQ') || Input.pressed.has('KeyV')) this.ultL = 0.45; if (Input.pressed.has('KeyI') || Input.pressed.has('KeyU') || Input.pressed.has('PadRB') || Input.pressed.has('PadRT')) this.ultR = 0.45;
+    if (Input.pressed.has('KeyQ')) this.ultL = 0.45; if (Input.pressed.has('KeyI') || Input.pressed.has('KeyU') || Input.pressed.has('PadRB') || Input.pressed.has('PadRT')) this.ultR = 0.45;
     if (this.sync >= 100 && (this.ultL > 0) !== (this.ultR > 0) && !this.waitSaid) { this.waitSaid = true; F.banner('DRIFT SYNC: BOTH PILOTS PRESS!', '#7ff', 1.2); }
     if (this.ultL > 0 && this.ultR > 0) { this.ultL = this.ultR = 0; this.waitSaid = false; F.banner('DRIFT SYNC!', '#7ff'); return true; } return false;
   }
@@ -318,13 +319,13 @@ class Mech3 {
   }
   dropHeld() { const it = this.held; if (!it) return; this.held = null; it.held = null; it.state = 'fall'; const [x, z] = this.local(100); it.x = x; it.z = z; it.y = 300; it.vy = 150; it.yaw = this.yaw + Math.PI / 2; }
   startCombo(name) { this.set(name); this.combo = name; Sound.play('whoosh', name === 'upper' ? 0.7 : 1); Sound.play('servo'); }
-  footstep() { Sound.play('step', this.d.heavy ? 1.2 : 0.8); const [fx, fz] = this.local(10, (Math.floor(this.walkPh / Math.PI) % 2 ? 30 : -30) * this.d.scale); FX3.splash(fx, fz, 6, 0.4); FX3.ring(fx, fz, 110 * this.d.scale, 'rgba(220,240,255,0.45)'); Cam.shake(this.d.heavy ? 0.08 : 0.04); }
+  footstep() { if (this === F.me && R3) { R3.bump = Math.min(16, R3.bump + (this.d.heavy ? 9 : 6)); if (typeof COCKPIT !== 'undefined') COCKPIT.shake = Math.min(1, COCKPIT.shake + 0.12); } if (chance(0.25)) Sound.play('hiss'); Sound.play('step', this.d.heavy ? 1.2 : 0.8); const [fx, fz] = this.local(10, (Math.floor(this.walkPh / Math.PI) % 2 ? 30 : -30) * this.d.scale); FX3.splash(fx, fz, 6, 0.4); FX3.ring(fx, fz, 110 * this.d.scale, 'rgba(220,240,255,0.45)'); Cam.shake(this.d.heavy ? 0.08 : 0.04); }
   meleeCheck(fw, up, r, dmg, kb, poise, kind, breaker) {
     const s = this.d.scale, [ax, az] = this.local(fw * s), f = a3f(this.yaw), sph = { x: ax, y: this.y + up * s, z: az, r: r * s };
-    const atk = { dmg: dmg * this.d.power * this.mods.dmg, kb, poise, dx: f[0], dz: f[1], kind, breaker, by: this };
+    const atk = { dmg: dmg * this.d.power * this.mods.dmg * (this.flowT > 0 ? 1.15 : 1), kb, poise, dx: f[0], dz: f[1], kind, breaker, by: this };
     let res = F.hitKaiju(sph, atk);
     if (F.hitWorld) { const w = F.hitWorld(sph, atk); if (!res && w) { this.hasHit = true; return null; } } // smashing buildings in the city
-    if (res) { this.hasHit = true; this.energy = Math.min(100, this.energy + 2.5); this.chain++; this.chainT = 1.2; this.stats.maxCombo = Math.max(this.stats.maxCombo, this.chain); if (this.mods.shock) F.shockArc(res); if (kind === 'swing') this.useHeld(); }
+    if (res) { this.hasHit = true; this.energy = Math.min(100, this.energy + 2.5); this.chain++; this.chainT = 1.2; this.stats.maxCombo = Math.max(this.stats.maxCombo, this.chain); if (this.mods.shock) F.shockArc(res); if (kind === 'swing') this.useHeld(); this.comboTier(); }
     return res;
   }
   // ---------- weapons ----------
@@ -430,6 +431,7 @@ class Mech3 {
   endUlt() { this.set('idle'); this.inv = 0.4; this.y = 0; F.endUlt(this); }
   // ---------- taking hits ----------
   receive(a) { // a: { dmg, kb, sx, sz (where the hit came from), blockable, down, stun, grab }
+    if (this.state === 'dash' && this.inv > 0 && this.pdCd <= 0 && this.hp > 0) { this.perfectDodge(); return 'miss'; } // dashed through it at the last moment
     if (this.hp <= 0 || this.inv > 0 || ['ult', 'ko', 'drop', 'win', 'down'].includes(this.state)) return 'miss';
     const facingIt = Math.abs(wrapA(yawTo(a.sx - this.x, a.sz - this.z) - this.yaw)) < 1.75;
     let px = this.x - a.sx, pz = this.z - a.sz, pl = Math.hypot(px, pz); if (pl < 1) { const f = a3f(this.yaw); px = -f[0]; pz = -f[1]; pl = 1; } const ux = px / pl, uz = pz / pl;
@@ -441,12 +443,27 @@ class Mech3 {
       Sound.play('clang', 1); this.addSync(1); if (this.hp <= 0) this.hp = 1; return 'block';
     }
     const dmg = a.dmg * this.mods.armor; this.hp -= dmg; this.stats.taken += dmg; this.sync = Math.max(0, this.sync - 5); this.flashT = 0.08;
+    if (this.flowT > 0) { this.flowT = 0; if (this === F.me && R3) R3.caBase = 0; F.banner('FLOW BROKEN', '#ff9a9a', 0.8, this.seat); }
+    if (this === F.me && R3) R3.punch(0.5 + dmg / 30, -2);
     Sound.play('hurt'); this.chain = 0;
     if (chance(0.6) && this.scars.length < 12) this.scars.push({ x: rand(-44, 54), y: rand(-142, -62), r: rand(TAU), s: rand(7, 15) });
     if (this.hp <= 0) { this.hp = 0; this.dropHeld(); this.set('ko'); this.vx = ux * 120; this.vz = uz * 120; return 'ko'; }
     if (a.kb >= 330 || a.down) { this.dropHeld(); this.set('down'); this.vx = ux * a.kb * 0.9; this.vz = uz * a.kb * 0.9; this.yaw = yawTo(-ux, -uz); }
     else { this.set('hurt'); this.stun = a.stun || 0.38; this.vx = ux * a.kb; this.vz = uz * a.kb; }
     return 'hit';
+  }
+  comboTier() { // combo milestones; ten hits in a row puts the pilots in FLOW
+    const c = this.chain, me = this.seat;
+    if (c === 5) F.banner('NICE!', '#9ef', 0.7, me);
+    if (c >= 10 && !(this.flowT > 0)) { this.flowT = 6; this.addSync(15); F.banner('FLOW STATE!', this.cols.glow, 1.6, me); Sound.play('ultStart'); if (this === F.me && R3) { R3.punch(0.7, 6); R3.caBase = 0.22; } Music.intensity = Math.max(Music.intensity, 2); }
+    else if (this.flowT > 0) this.flowT = Math.max(this.flowT, 4.5);
+    if (c === 20) F.banner('UNSTOPPABLE!', '#ffd23a', 1.2, me); if (c === 30) F.banner('LEGENDARY!', '#ff7ad8', 1.4, me);
+  }
+  perfectDodge() {
+    this.pdCd = 1.1; this.dashCd = 0; this.counterT = 0.7; this.addSync(10); this.stats.parries++;
+    F.banner('PERFECT DODGE!  J TO COUNTER', '#7ff', 1, this.seat); Sound.play('whoosh', 1.6); Sound.play('parry');
+    for (let i = 0; i < 6; i++) FX3.puff(this.x - this.dashX * i * 26, this.y + 200 * this.d.scale, this.z - this.dashZ * i * 26, this.cols.glow, 26 - i * 3, 0.5); // after-images
+    if (!F.net) { F.slow = 0.3; F.slowT = 0.45; } if (this === F.me && R3) R3.punch(0.6, 4);
   }
   addSync(v) { const was = this.sync; this.sync = Math.min(100, this.sync + v * this.mods.sync); if (was < 100 && this.sync >= 100) F.onSyncFull(this); }
 }

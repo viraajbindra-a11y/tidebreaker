@@ -194,6 +194,7 @@ var R3A = null;
   function cameraWant(f) {
     const me = f.me || f.mech;
     if (f.photo) return f.photo;
+    if (COCKPIT.active(f)) { const c = COCKPIT.cam(f); if (c) return c; } // inside the robot's head
     if (me && me.team === 'kaiju') return kaijuCam(f, me);
     const M = me, K = f.kaiju;
     const behind0 = (yaw, dist, h, side, lookF, lookH) => { const fw = a3f(yaw), r = [Math.sin(yaw), Math.cos(yaw)]; return { px: M.x - fw[0] * dist + r[0] * side, py: Math.max(M.y, 0) + h, pz: M.z - fw[1] * dist + r[1] * side, lx: M.x + fw[0] * lookF + r[0] * side * 0.2, ly: lookH, lz: M.z + fw[1] * lookF + r[1] * side * 0.2 }; };
@@ -211,15 +212,18 @@ var R3A = null;
     if (f.phase === 'won' && f.outT > 2.2) return orbit(M.x, 230, M.z, f.camYaw + Math.PI * 0.85 + (f.outT - 2.2) * 0.18, 860, 280, 1.6);
     if (f.phase === 'won' || f.koT > 0) { const LK = f.lastK || K; return orbit(LK.x, 200 + LK.def.height * LK.scale * 0.25, LK.z, f.camYaw + Math.PI * 0.75 - f.outT * 0.12, 1150 + LK.def.height * LK.scale * 0.7, 360, 2); }
     if (f.phase === 'lost') { const w = behind(f.camYaw + 0.8, 1150, 620, 0, 0, 160); w.k = 1.4; return w; }
-    const d = Math.hypot(K.x - M.x, K.z - M.z), fly = Math.max(0, K.y);
-    const w = behind(f.camYaw, clamp(690 + d * 0.22 + big * 0.35, 750, 1170), 258 + big * 0.38 + fly * 0.4, 255, Math.min(d * 0.45, 700), 205 + big * 0.28 + fly * 0.55); w.k = 7; return w;
+    const d = Math.hypot(K.x - M.x, K.z - M.z), fly = Math.max(0, K.y), cl = 1 - clamp((d - K.rad - M.rad - 80) / 900, 0, 1); // close = the camera drops low and looks UP at it
+    const w = behind(f.camYaw, clamp(690 + d * 0.22 + big * 0.35, 750, 1170), lerp(258 + big * 0.38, 168 + big * 0.2, cl * 0.85) + fly * 0.4, 255 + cl * 55, Math.min(d * 0.45, 700), lerp(205 + big * 0.28, 235 + big * 0.62, cl) + fly * 0.55); w.k = 7; return w;
   }
   function updateCamera(f, rdt) {
     const w = (window.TB && TB.cam) || cameraWant(f), v = f.view || (f.view = Object.assign({}, w)), k = w.k || 5; // TB.cam = test camera override
-    for (const key of ['px', 'py', 'pz', 'lx', 'ly', 'lz']) v[key] = damp(v[key], w[key], k, rdt);
-    const cam = R3.cam, dx = v.lx - v.px, dz = v.lz - v.pz, L = Math.hypot(dx, dz) || 1, rx = -dz / L, rz = dx / L;
-    cam.position.set(v.px + rx * Cam.sx * 1.4, Math.max(95, v.py - Cam.sy * 1.4), v.pz + rz * Cam.sx * 1.4);
+    if (w.snap || v.wasCockpit !== !!w.cockpit) { for (const key of ['px', 'py', 'pz', 'lx', 'ly', 'lz']) v[key] = w[key]; v.wasCockpit = !!w.cockpit; } // the cockpit camera is bolted to the head
+    else for (const key of ['px', 'py', 'pz', 'lx', 'ly', 'lz']) v[key] = damp(v[key], w[key], k, rdt);
+    const cam = R3.cam, dx = v.lx - v.px, dz = v.lz - v.pz, L = Math.hypot(dx, dz) || 1, rx = -dz / L, rz = dx / L, sk = w.cockpit ? 0.45 : 1.4;
+    cam.position.set(v.px + rx * Cam.sx * sk, Math.max(w.cockpit ? 20 : 95, v.py - Cam.sy * sk - (w.cockpit ? 0 : R3.bump)), v.pz + rz * Cam.sx * sk);
     cam.lookAt(v.lx + rx * Cam.sx * 0.5, v.ly - Cam.sy * 0.5, v.lz + rz * Cam.sx * 0.5);
+    if (w.roll) cam.rotateZ(w.roll);
+    R3.setFov((w.fov || 52) + R3.fovKick);
     R3.view.x = v.lx; R3.view.y = v.ly;
   }
   // ---------- per-frame drawing of fight objects ----------
@@ -329,7 +333,8 @@ var R3A = null;
       const W3 = R3W; W3.begin(); if (R3.mode !== 'arena') W3.setMode('arena'); if (!R3.warmed) W3.warm(); this.setRoam(!!f.roam);
       const now = performance.now(), rdt = Math.min(0.05, (now - (R3.lastT || now)) / 1000); R3.lastT = now;
       const me = f.me || f.mech, K = f.kaiju;
-      for (const m of f.mechs) if (!m.gone) W3.own(m, R3M.sync(m).root);
+      COCKPIT.holdT -= rdt; const ck = COCKPIT.active(f); f.cockpitNow = ck;
+      for (const m of f.mechs) if (!m.gone) { const R = R3M.sync(m); W3.own(m, R.root); if (R.head) R.head.visible = !(ck && m === f.mech); if (ck && m === f.mech && m.state === 'grabbed') R.root.visible = false; } // hide our own head from the inside (and the whole body while a monster has us: first person)
       for (const k of f.kaijus) if (k.state !== 'hidden' && !k.gone) W3.own(k, R3K.sync(k).root);
       if (f.drawWorld) f.drawWorld(rdt);
       drawProps(f, rdt); drawItems(f); drawProjs(f); drawHazards(f); drawWaves(f); drawBeam(f); drawDecals(f);
@@ -343,7 +348,9 @@ var R3A = null;
       let kc; // the helicopter spotlights find the monster you are fighting (or, when you ARE the monster, the robot you are fighting)
       if (me && me.team === 'kaiju') { const T = me.lockOn && mechLive(me.tgt) ? me.tgt : nearestOf(f.mechs.filter(mechLive), me.x, me.z, 2600); kc = T ? T.center() : { x: me.x + a3f(f.camYaw)[0] * 900, y: 150, z: me.z + a3f(f.camYaw)[1] * 900 }; }
       else kc = K && K.state !== 'hidden' && kaijuLive(K) ? K.aimPoint() : { x: me.x, y: 250, z: me.z };
-      R3.focusSpots3(kc.x, kc.y, kc.z);
+      R3.focusSpots3(kc.x, kc.y, kc.z); for (const h of R3.helis) if (h.spot) h.spot.intensity = (ck ? 0.55 : 1.8) * (R3.expo || 1); // up close (cockpit) the searchlights would wash the monster out
+      if (ck) R3.glare = 0.45; // the visor filters glare: the moon or sun low ahead would wash out the glass
+      if (ck && f.mech.state === 'grabbed') R3.expoWant = 0.7; // its face fills the glass: the exposure drops so the jaws don't blow out to white
       const gk = K && kaijuLive(K) ? K : null, bc = R3.parseCol(gk ? gk.def.blood : '#000000'); R3.seaMat.uniforms.uGlowPos.value.set(gk ? gk.x : 0, 0, gk ? gk.z : 0); R3.seaMat.uniforms.uGlowCol.value.setRGB(bc[0] * 0.08, bc[1] * 0.08, bc[2] * 0.08);
       const env = R3.env || ENVS.harbor, sd = R3.skyMat.uniforms.uSunDir.value; if (env.sunDir) sd.set(...env.sunDir).normalize(); else sd.set(env.sun ? 0.2 : 0.3, env.sun ? 0.06 : 0.16, -1).normalize(); R3.seaMat.uniforms.uLight.value.copy(sd); R3.seaMat.uniforms.uSpec.value = env.day ? 0.8 : 0.55; R3.skyMat.uniforms.uSun.value = env.sun ? 1.1 : 0.3; // the moon hangs low over the skyline
       updateCamera(f, rdt); W3.sweep();
@@ -381,6 +388,7 @@ function drawFight3(f) {
   ctx.clearRect(0, 0, W, H);
   R3A.render(f);
   Cam.screen();
+  if (!f.cockpitNow && !f.photo) drawLensRain(f, false);
   for (const p of f.pops) { const q = R3.project3(p.x, p.y, p.z); if (!q.behind) txt(p.t, q.x, q.y, p.size, p.col, 'center', FONT_D, Math.min(1, p.life * 2.5)); }
   const M = f.mech;
   if (M && M === f.me && f.phase === 'fight' && M.free && !M.held && !f.photo) {
@@ -389,7 +397,7 @@ function drawFight3(f) {
   }
   if (f.photo) { if (f.drawPhoto) f.drawPhoto(); return; }
   if (f.drawTags) f.drawTags();
-  R3W.vignette();
-  if (f.phase === 'fight') drawRadar(f);
+  if (R3.impactT > 0) { R3.impactT -= 1 / 60; const a = R3.impactT / 0.09; ctx.save(); ctx.globalAlpha = 0.22 * a; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 0.5 * a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 28; i++) { const an = i / 28 * TAU + Game.t, r0 = 260 + Math.random() * 120; ctx.moveTo(W / 2 + Math.cos(an) * r0, H / 2 + Math.sin(an) * r0 * 0.6); ctx.lineTo(W / 2 + Math.cos(an) * 900, H / 2 + Math.sin(an) * 540); } ctx.stroke(); ctx.restore(); } // impact frame
+  if (f.cockpitNow) COCKPIT.draw(f, f.mech); else { R3W.vignette(); if (f.phase === 'fight') drawRadar(f); }
   (f.overlay || drawFightOverlay)(f);
 }

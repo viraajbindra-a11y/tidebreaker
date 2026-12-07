@@ -138,7 +138,7 @@ const TOUCH_BTNS = [
 const TOUCH_BTNS3 = [ // full-3D fights: a thumb joystick on the left, buttons on the right
   { code: 'TPunch', x: 1020, y: 630, r: 56, label: 'PUNCH' }, { code: 'TRocket', x: 1150, y: 565, r: 54, label: 'ROCKET' }, { code: 'TWeapon', x: 1050, y: 500, r: 44, label: 'WEAPON' },
   { code: 'TDash', x: 1185, y: 445, r: 42, label: 'DASH' }, { code: 'TBlock', x: 890, y: 640, r: 46, label: 'BLOCK' }, { code: 'TUlt', x: 900, y: 530, r: 38, label: 'ULT' },
-  { code: 'TGrab', x: 1185, y: 345, r: 38, label: 'GRAB' }, { code: 'TPause', x: 1236, y: 40, r: 30, label: 'II' }, { code: 'TTarget', x: 1060, y: 395, r: 34, label: 'TARGET' },
+  { code: 'TGrab', x: 1185, y: 345, r: 38, label: 'GRAB' }, { code: 'TPause', x: 1236, y: 40, r: 30, label: 'II' }, { code: 'TTarget', x: 1060, y: 395, r: 34, label: 'TARGET' }, { code: 'TView', x: 1236, y: 262, r: 28, label: 'VIEW' },
 ];
 Input.joy = { on: false, x: 0, y: 0, bx: 0, by: 0, id: undefined };
 const touchOwner = new Map();
@@ -232,7 +232,9 @@ function advance(now) { // run the fixed 60-per-second game steps that are due
   if (steps >= 5) acc = 0;
 }
 let lastFrameT = 0;
+let prevNow = 0;
 function frame(now) {
+  if (prevNow && typeof R3 !== 'undefined' && R3 && R3.on && R3.tuneRes) R3.tuneRes(now - prevNow); prevNow = now;
   lastFrameT = performance.now(); pollGamepad(); advance(now);
   try { drawGame(); } catch (err) { reportError(err); }
   requestAnimationFrame(frame);

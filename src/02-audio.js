@@ -111,6 +111,10 @@ const SFX = {
   alarm(t) { Sound.osc('square', 740, null, t, 0.12, 0.05); Sound.osc('square', 560, null, t + 0.14, 0.12, 0.05); },
   ultStart(t) { Sound.osc('sawtooth', 60, 600, t, 0.9, 0.15, null, 0.1); Sound.osc('sine', 120, 1200, t, 0.9, 0.2, null, 0.1); Sound.noise(t, 0.9, 0.2, 'bandpass', 200, 4000, 1, null, 0.2); },
   grab(t) { Sound.noise(t, 0.4, 0.3, 'lowpass', 900, 200, 1); SFX.clang(t, 0.6); },
+  hiss(t) { Sound.noise(t, 0.45, 0.05, 'highpass', 3500, 5200, 0.7, null, 0.02); },                       // hydraulics venting
+  thud(t, k = 1) { Sound.osc('sine', 46, 22, t, 0.7, 0.75 * k); Sound.noise(t, 0.5, 0.22 * k, 'lowpass', 420, 70, 0.8); }, // a monster's footfall
+  glass(t) { for (let i = 0; i < 8; i++) Sound.osc('triangle', rand(2400, 5200), rand(1800, 3000), t + i * 0.015, 0.25, 0.05); Sound.noise(t, 0.4, 0.32, 'highpass', 2500, 1200, 0.8); },
+  heartbeat(t) { Sound.osc('sine', 62, 40, t, 0.14, 0.42); Sound.osc('sine', 56, 38, t + 0.21, 0.17, 0.34); },
 };
 
 // ---------------- music (original compositions) ----------------

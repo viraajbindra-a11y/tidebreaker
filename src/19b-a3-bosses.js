@@ -36,7 +36,7 @@ const BOSS3 = {
           if (!m.go) { m.go = 1; m.x0 = K.x; m.z0 = K.z; Sound.play('roar', 0.6, 1.1); }
           if (t < tl + 1.2 && !K.struck && Math.hypot(K.x - m.x0, K.z - m.z0) < 1500) { K.fwdV(780); if (chance(0.6)) FX3.splash(K.x, K.z, 4, 0.8); const [fx, fz] = K.local(K.rad * 0.6); K.strikeArea({ s: 'circle', x: fx, z: fz, r: K.rad * 0.8 }, { dmg: 12, kb: 330, blockable: true }); return; }
           approach2(K, 0, 0, 2400 * dt); D(K, 'lean', 0, 6, dt); D(K, 'clawN', 0, 6, dt); return t > tl + 1.7; } },
-      std3({ id: 'grab', range: [-80, 200], w: 2, cd: 6, phase: 3, tele: 0.75, act: 0.2, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 16, grabLen: 2.0 },
+      std3({ id: 'grab', range: [-80, 200], w: 2, cd: 6, phase: 2, tele: 0.75, act: 0.2, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 16, grabLen: 2.0 },
         area: K => A3S.sec(K, 240, 0.55),
         pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'clawN', -0.3, 8, dt); D(K, 'pinch', 0, 10, dt); } else if (ph === 'act') { D(K, 'clawN', 1.3, 30, dt); K.fwdV(260); } else { D(K, 'clawN', 0, 5, dt); D(K, 'pinch', 1, 5, dt); } } }),
     ],
@@ -114,7 +114,7 @@ const BOSS3 = {
         when: (K, g, rel) => Math.abs(rel) > 1.3, area: K => A3S.around(K, 200),
         pose(K, ph, u, dt) { D(K, 'lean', ph === 'act' ? 0.3 : -0.1, 12, dt); if (ph === 'act') K.yaw += dt * 12; },
         onAct(K) { FX3.splash(K.x, K.z, 30, 1.4); } }),
-      std3({ id: 'bitegrab', range: [-80, 190], w: 2, cd: 6, phase: 3, tele: 0.7, act: 0.22, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 18, grabLen: 2.2 },
+      std3({ id: 'bitegrab', range: [-80, 190], w: 2, cd: 6, phase: 2, tele: 0.7, act: 0.22, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 18, grabLen: 2.2 },
         area: K => A3S.sec(K, 230, 0.5),
         pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'jaw', 1, 8, dt); D(K, 'lean', -0.2, 6, dt); } else if (ph === 'act') { D(K, 'lean', 0.5, 30, dt); K.fwdV(300); } else { D(K, 'lean', 0.1, 5, dt); D(K, 'jaw', 0.2, 5, dt); } } }),
     ],
@@ -205,7 +205,7 @@ const BOSS3 = {
         pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'upN', 1.4, 5, dt); D(K, 'upF', 1.4, 5, dt); D(K, 'jaw', 1, 5, dt); } else if (ph === 'act') { D(K, 'upN', -0.4, 30, dt); D(K, 'upF', -0.4, 30, dt); D(K, 'armN', 1.2, 30, dt); D(K, 'armF', 1.2, 30, dt); } else { D(K, 'upN', 0, 3, dt); D(K, 'upF', 0, 3, dt); D(K, 'armN', 0, 3, dt); D(K, 'armF', 0, 3, dt); } },
         onAct(K) { const a = A3S.at(K, 290, 250); FX3.splash(a.x, a.z, 100, 2.6); Sound.play('boom', 1.5); Cam.shake(0.9); F.spawnRing(a.x, a.z, { by: K, col: K.def.blood }); if (K.phase >= 3) F.spawnRing(a.x, a.z, { by: K, col: K.def.blood, delay: 0.45 }); },
         onRec(K) { K.mem.exposed = true; }, onEnd(K) { K.mem.exposed = false; } }),
-      std3({ id: 'hgrab', range: [-80, 240], w: 1.5, cd: 7, phase: 3, tele: 0.8, act: 0.22, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 22, grabLen: 2.3 },
+      std3({ id: 'hgrab', range: [-80, 240], w: 1.5, cd: 7, phase: 2, tele: 0.8, act: 0.22, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 22, grabLen: 2.3 },
         area: K => A3S.sec(K, 260, 0.5),
         pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'armN', -0.4, 8, dt); D(K, 'upN', 0.5, 8, dt); } else if (ph === 'act') { D(K, 'armN', 1.4, 30, dt); D(K, 'upN', 0, 30, dt); } else D(K, 'armN', 0, 5, dt); } }),
       { id: 'abyss', range: [-80, 2000], w: 6, cd: 18, phase: 3, front: 9, when: K => !K.mem.didAbyss || chance(0.25),

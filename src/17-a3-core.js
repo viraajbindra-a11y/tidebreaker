@@ -43,7 +43,7 @@ const BIND3 = {
   fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   punch: ['KeyJ', 'KeyZ', 'MouseL', 'PadA', 'TPunch'], rocket: ['KeyK', 'KeyX', 'PadX', 'TRocket'], weapon: ['KeyL', 'KeyC', 'PadY', 'TWeapon'],
   dash: ['Space', 'PadB', 'TDash'], block: ['ShiftLeft', 'ShiftRight', 'MouseR', 'PadLB', 'PadLT', 'TBlock'],
-  grab: ['KeyE', 'KeyF', 'PadUp', 'PadR3', 'TGrab'], ult: ['KeyQ', 'KeyI', 'KeyU', 'KeyV', 'PadRB', 'PadRT', 'TUlt'],
+  grab: ['KeyE', 'KeyF', 'PadUp', 'PadR3', 'TGrab'], ult: ['KeyQ', 'KeyI', 'KeyU', 'PadRB', 'PadRT', 'TUlt'],
 };
 const held3 = a => BIND3[a].some(c => Input.down.has(c));
 const hit3 = a => BIND3[a].some(c => Input.pressed.has(c));
@@ -77,11 +77,12 @@ const FX3 = {
   },
   smoke(x, y, z, n = 6, col = 'rgba(40,44,52,0.6)', big = 1) { for (let i = 0; i < n; i++) sp3({ type: 'smoke', x: x + rand(-14, 14), y: y + rand(-10, 10), z: z + rand(-14, 14), vx: rand(-40, 40), vy: rand(30, 110), vz: rand(-40, 40), life: rand(0.8, 1.8), size: rand(14, 32) * big, grow: 40 * big, col }); },
   ring(x, z, r, col) { sp3({ type: 'ring', x, y: 0, z, life: 0.7, size: r, col }); },
-  shock(x, y, z, r, col = '#9ef') { sp3({ type: 'shock', x, y, z, life: 0.45, size: r, col }); },
+  shock(x, y, z, r, col = '#9ef') { sp3({ type: 'shock', x, y, z, life: 0.45, size: r, col }); if (r >= 280 && R3 && R3.on) R3.ripple(x, y, z, Math.min(1.4, r / 450)); }, // big shockwaves ripple the screen
   flash(x, y, z, r, col = '#fff', life = 0.18) { sp3({ type: 'flash', x, y, z, life, size: r, col }); if (R3 && R3.flashAt3) R3.flashAt3(x, y, z, col, Math.min(2.5, r / 120)); },
   embers(x, y, z, n, col = '#ff9a3a') { for (let i = 0; i < n; i++) sp3({ type: 'ember', x: x + rand(-20, 20), y: y + rand(-20, 20), z: z + rand(-20, 20), vx: rand(-80, 80), vy: rand(40, 200), vz: rand(-80, 80), g: 40, drag: 0.5, life: rand(0.6, 1.6), size: rand(1.5, 3.5), col }); },
   debris(x, y, z, n, col = '#3a3f48') { for (let i = 0; i < n; i++) sp3({ type: 'debris', x, y, z, vx: rand(-420, 420), vy: rand(200, 700), vz: rand(-420, 420), g: -1400, life: rand(0.7, 1.4), size: rand(4, 12), col, rot: rand(TAU), vr: rand(-12, 12) }); },
   puff(x, y, z, col, size = 10, life = 0.35) { sp3({ type: 'glow', x, y, z, life, size, col }); },
+  breath(x, y, z, dx, dz, n = 3) { for (let i = 0; i < n; i++) sp3({ type: 'smoke', x: x + rand(-10, 10), y: y + rand(-10, 10), z: z + rand(-10, 10), vx: dx * rand(90, 170) + rand(-20, 20), vy: rand(10, 50), vz: dz * rand(90, 170) + rand(-20, 20), life: rand(1.2, 2), size: rand(14, 24), grow: 46, col: 'rgba(205,215,228,0.32)' }); }, // steaming monster breath
 };
 function updateP3(dt) {
   const t = World.t;

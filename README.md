@@ -18,6 +18,12 @@ Everything in the game (robots, monsters, the city, effects, icons, music and so
 - **Mech Forge**: build your own robot from parts (frame, head, chest core, shoulders, back, weapon, overdrive, paint, number, name), then play with it anywhere, including online.
 - **Training**: practise every move against a monster that only fights back when you press T.
 
+## Piloting
+- **Cockpit view**: press **V** (or pick CAMERA in More Options) to fight from inside the robot's head, with cracked glass, the pilots' arms and the cockpit screens. When a monster grabs you, the view cuts into the cockpit on its own, right in front of its jaws.
+- **Flow state**: land a 10-hit chain and the pilots hit FLOW: the robot moves faster and hits harder. Every hit keeps it going; taking a hit breaks it.
+- **Perfect dodge**: dash at the very last moment before a hit lands for a slow-motion dodge, a burst of sync and a counter-attack window.
+- **Grabs**: when a monster catches you, mash any button (punch, kick, block, dash...) to break free before it breaches the cockpit.
+
 ## Controls (keyboard)
 | Action | Robot | Monster |
 | --- | --- | --- |
@@ -29,6 +35,7 @@ Everything in the game (robots, monsters, the city, effects, icons, music and so
 | Grab / throw | E (cargo, or a stunned monster; finisher when it is nearly dead) | |
 | Lock on / switch target | Tab | Tab |
 | Emotes | 1-4 wave, cheer, dance, flex | 1-4 roar, stomp, spin, rest |
+| Camera view | V switches chase view / cockpit view | |
 | Camera (city) | arrow keys, or click the game and use the mouse | same |
 | Time of day (city) | T | T |
 | Chat (online) | Enter | Enter |

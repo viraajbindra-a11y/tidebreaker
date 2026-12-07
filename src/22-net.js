@@ -208,7 +208,7 @@ const NET = {
   // ---------------- host: the world in one message ----------------
   buildSnap(f) {
     const S = { t: 's', n: Game.frame, ph: f.phase, it: nr1(f.it || 0), ot: nr1(f.outT || 0), ko: nr1(f.koT || 0), sl: nr2(f.slow), wf: nr2(World.flash), env: World.envName, ti: nr1(f.time || 0) };
-    S.m = f.mechs.filter(M => !M.gone).map(M => { const T = M.tgt(); return [M.seat, M.id, nri(M.x), nri(M.y), nri(M.z), nr2(M.yaw), nr2(M.legYaw), M.state, nr2(M.st), nr1(M.hp), nri(M.maxHp), nri(M.energy), nri(M.sync), M.flashT > 0 ? 1 : 0, M.held ? [M.held.kind, M.held.dur] : 0, M.chain, nr1(M.chainT), POSE_KEYS.map(k => nr2(M.pose[k])), T ? T.nid : 0, M.ai ? 1 : 0, M.name || '', M.emote || 0]; });
+    S.m = f.mechs.filter(M => !M.gone).map(M => { const T = M.tgt(); return [M.seat, M.id, nri(M.x), nri(M.y), nri(M.z), nr2(M.yaw), nr2(M.legYaw), M.state, nr2(M.st), nr1(M.hp), nri(M.maxHp), nri(M.energy), nri(M.sync), M.flashT > 0 ? 1 : 0, M.held ? [M.held.kind, M.held.dur] : 0, M.chain, nr1(M.chainT), POSE_KEYS.map(k => nr2(M.pose[k])), T ? T.nid : 0, M.ai ? 1 : 0, M.name || '', M.emote || 0, nr1(Math.max(0, M.flowT || 0))]; });
     S.k = f.kaijus.filter(K => !K.gone).map(K => { const a = {}; for (const k in K.a) if (typeof K.a[k] === 'number') a[k] = nr2(K.a[k]);
       return [K.nid, K.def.id, K.seat, nri(K.x), nri(K.y), nri(K.z), nr2(K.yaw), nr2(K.pitch || 0), K.state, nr2(K.st), nr1(K.hp), nri(K.maxHp), K.phase, nr2(K.tele), K.teleCol, K.warn || '', K.flash > 0 ? 1 : 0, nri(K.rage || 0), K.guard ? 1 : 0, K.lockOn ? 1 : 0, K.player && K.tgt && K.tgt.seat !== undefined ? K.tgt.seat : -1, a,
         K.player ? PK_BTN.map(([b]) => { const mv = K.pkMove(b); return mv ? nr1(Math.max(0, K.cool[mv.id] || 0)) : 0; }).concat([nr1(Math.max(0, K.cool.lunge || 0))]) : 0, (K.mem.shell ? 1 : 0) | (K.mem.exposed ? 2 : 0), K.pilot || '', nr2(K.scale || 1)]; });
@@ -308,6 +308,7 @@ const NETVIEW = {
   viewUpdate(rdt) {
     NETPLAY.chatKeys.call(this);
     if (this.paused) this.updateOptsMenu(); else if (hit('pause') && !this.chatting) this.openPause();
+    if (hit3('view') && !this.chatting && !this.paused) viewKey(this);
     if (this.photo) { this.updatePhoto(rdt); World.update(rdt * 0.25); return; }
     if (this.roam && Input.mouse.click && !this.paused && !MouseLook.on && !Input.touchMode && !this.chatting) wantMouseLook();
     while (NET.snaps.length) this.netApply(NET.snaps.shift());
@@ -355,7 +356,8 @@ const NETVIEW = {
       const first = M._tx === undefined; M._tx = r[2]; M._ty = r[3]; M._tz = r[4]; M._tyaw = r[5]; M._tleg = r[6]; M._tpose = r[17];
       if (first || Math.hypot(M.x - r[2], M.z - r[4]) > 900) { M.x = r[2]; M.y = r[3]; M.z = r[4]; M.yaw = r[5]; }
       if (M.state !== r[7]) { M.state = r[7]; M.st = r[8]; } M.hp = r[9]; M.maxHp = r[10]; M.energy = r[11]; M.sync = r[12]; if (r[13]) M.flashT = 0.06;
-      M.held = r[14] ? this.heldItem(M, r[14][0], r[14][1]) : null; M.chain = r[15]; M.chainT = r[16]; M.ai = !!r[19]; M.emote = r[21] || null;
+      M.held = r[14] ? this.heldItem(M, r[14][0], r[14][1]) : null; M.chain = r[15]; M.chainT = r[16]; M.ai = !!r[19]; M.emote = r[21] || null; M.flowT = r[22] || 0;
+      if (M.isLocal && M.state !== M._lastSt) { if (M.state === 'dash' && R3) R3.punch(0.12, 7); M._lastSt = M.state; } // our own dash on a friend's screen
       M.mlockNid = r[18];
     }
     for (const M of this.mechs) if (!seenM.has(M)) M.gone = true;

@@ -115,7 +115,8 @@ class Kaiju3 {
         if (M.state === 'down' && gap < 280) { fwd = -0.8; this.aiT = Math.max(this.aiT, 0.35); }
         const spd = this.d3.speed * (this.phase > 1 ? 1.2 : 1), f = a3f(this.yaw), r = [Math.sin(this.yaw), Math.cos(this.yaw)];
         approach2(this, (f[0] * fwd + r[0] * side) * spd, (f[1] * fwd + r[1] * side) * spd, 500 * dt);
-        const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03;
+        const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03; this.stepFx();
+        this.breathT = (this.breathT || rand(1, 3)) - dt; if (this.breathT <= 0) { this.breathT = rand(2.2, 3.8); const m = this.mouth(), fw = a3f(this.yaw); FX3.breath(m.x, m.y, m.z, fw[0], fw[1], 3); } // steaming breath
         if (this.behindT > 1.1) { this.behindT = 0; this.startMove(PIVOT3); break; }
         if (this.aiT <= 0 && M.state !== 'ko' && M.state !== 'down') this.think(gap, rel);
         break;
@@ -145,13 +146,14 @@ class Kaiju3 {
         const M = this.grabbed; if (!M || M.state !== 'grabbed') { this.grabbed = null; this.set('idle'); this.aiT = 0.6; break; }
         this.grabT -= dt; this.mt += dt;
         if (this.d3.grabAnim) this.d3.grabAnim(this, dt);
+        D(this, 'jaw', 0.5 + Math.sin(this.mt * 11) * 0.5, 22, dt); D(this, 'lean', 0.2, 6, dt); // leaning in, jaws snapping at the glass
         const [hx, hz] = this.local(this.rad + M.rad + 40); M.x = hx; M.z = hz; M.vx = M.vz = 0; M.yaw = yawTo(this.x - M.x, this.z - M.z);
         if (Math.floor(this.mt * 3) > (this.mem.gticks || 0)) { this.mem.gticks = Math.floor(this.mt * 3); M.hp -= this.mem.grabDmg * 0.18; M.flashT = 0.06; Sound.play('clang', 0.6); const c = M.center(); FX3.sparks(c.x, c.y + 40, c.z, 6, '#ffd27a'); Cam.shake(0.12); if (M.hp <= 1) { M.hp = 1; this.grabT = 0; } }
         if (this.grabT <= 0) {
           this.mem.gticks = 0; const escaped = this.mt < this.mem.grabLen - 0.05, f = a3f(this.yaw);
           this.grabbed = null; M.grabber = null;
           if (escaped) { M.set('idle'); M.vx = f[0] * 500; M.vz = f[1] * 500; M.inv = 0.5; this.set('stagger'); this.stunT = 0.9; F.radio('escape', M); Sound.play('parry'); }
-          else { M.set('idle'); M.receive({ dmg: this.mem.grabDmg, kb: 420, sx: this.x, sz: this.z, down: true }); Cam.shake(0.8); this.set('idle'); this.aiT = 0.8; }
+          else { M.set('idle'); M.receive({ dmg: this.mem.grabDmg, kb: 420, sx: this.x, sz: this.z, down: true }); Cam.shake(0.8); this.set('idle'); this.aiT = 0.8; F.banner('COCKPIT BREACH!', '#ff4a4a', 1.6, M.seat); Sound.play('glass'); }
         }
         break;
       }
@@ -263,7 +265,17 @@ class Kaiju3 {
     if (chance(dt * 12)) { const c = this.aimPoint(); FX3.blood(c.x + rand(-80, 80), c.y, c.z + rand(-80, 80), 3, this.def.blood); }
     if (this.st > 1.3 && !this.mem.dsplash) { this.mem.dsplash = 1; FX3.splash(this.x, this.z, 90, 2.5); Sound.play('splash', 2.5); Cam.shake(0.7); }
   }
-  roar(size = 1, pitch) { Sound.play('roar', size, pitch || this.def.pitch || 1); Cam.shake(0.35 * size); this.a.jaw = 1; F.roarT = 1.2; }
+  roar(size = 1, pitch) { // the air itself shudders
+    Sound.play('roar', size, pitch || this.def.pitch || 1); Cam.shake(0.35 * size); this.a.jaw = 1; F.roarT = 1.2;
+    const m = this.mouth(), me = F.me; FX3.shock(m.x, m.y, m.z, 300 + 140 * size, 'rgba(255,255,255,0.55)'); FX3.breath(m.x, m.y, m.z, a3f(this.yaw)[0], a3f(this.yaw)[1], 8);
+    if (me && me !== this && Math.hypot(me.x - this.x, me.z - this.z) < 1600 && typeof COCKPIT !== 'undefined') { COCKPIT.shake = Math.min(1, COCKPIT.shake + 0.5 * size); if (R3) R3.punch(0.4 * size, 3); }
+  }
+  mouth() { const hs = this.hurtSpheres(), h = hs[hs.length - 1] || this.aimPoint(), f = a3f(this.yaw); return { x: h.x + f[0] * h.r * 0.8, y: h.y, z: h.z + f[1] * h.r * 0.8 }; }
+  stepFx() { // heavy footfalls: a thud, a splash, and the ground shakes under nearby robots
+    if (this.walkD - (this.lastStepD || 0) < 230 + this.rad * 0.4) return; this.lastStepD = this.walkD;
+    const [fx, fz] = this.local(rand(-20, 40) * this.scale, (this.mem.sf = -(this.mem.sf || 1)) * this.rad * 0.5); FX3.splash(fx, fz, 8, 0.8 + this.def.height / 900); FX3.ring(fx, fz, this.rad * 1.1, 'rgba(220,240,255,0.4)');
+    const me = F.me, k = this.def.height / 420; Sound.play('thud', 0.6 * k); if (me && me !== this) { const d = Math.hypot(me.x - this.x, me.z - this.z); if (d < 1800) Cam.shake(0.1 * (1 - d / 1800) * k); }
+  }
   drawWarn() {
     if (!this.warn || this.tele < 0.1 || !R3 || !R3.project3) return;
     const q = R3.project3(this.x, this.y + this.def.height * this.scale + 70, this.z); if (q.behind) return;

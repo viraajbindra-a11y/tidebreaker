@@ -65,6 +65,7 @@ function mechBrain(M, sk = 1, fr = Game.frame, grab = true) {
   }
   return { w, mv, cy };
 }
+function viewKey(f) { if (f.me && f.me.team === 'kaiju') f.banner('MONSTERS DO NOT HAVE COCKPITS!', '#ff9a6a', 1); else COCKPIT.toggle(); } // V
 class Fight3 extends Fight {
   enter() {
     F = this; const def = this.def; this.is3 = true;
@@ -87,6 +88,7 @@ class Fight3 extends Fight {
     Music.play(def.id === 'hadal' || this.double ? 'boss' : 'fight');
     if (this.retry) { this.it = 0.9; for (const M of this.mechs) M.dropT = 0.9; }
     this.knid = 0; for (const K of this.kaijus) K.nid = ++this.knid;
+    COCKPIT.reset();
   }
   // ---------------- who is fighting ----------------
   setupRoster() {
@@ -166,6 +168,7 @@ class Fight3 extends Fight {
     FX3.sparks(pt.x, pt.y, pt.z, Math.round(8 * pow), '#ffe6a0', 8, -dx, -dz);
     FX3.flash(pt.x, pt.y, pt.z, 70 * pow, '#ffffff', 0.12);
     Sound.play('hit', pow); Cam.shake(0.18 * pow * (mine ? 1 : 0.4)); if (mine) Cam.kick(0, -4 * pow);
+    if (mine && R3 && R3.on) { if (pow >= 1.15) R3.ripple(pt.x, pt.y, pt.z, pow * 0.8); R3.punch(pow * 0.3, -pow * 1.8); if (atk.breaker || pow >= 1.6) R3.impactT = 0.09; } // heavy hits warp the air
     if (atk.breaker) { this.banner('BREAKER!', '#ffd23a'); FX3.shock(pt.x, pt.y, pt.z, 220, '#ffd23a'); }
   }
   shockArc(pt) { if (!pt) return; FX3.sparks(pt.x, pt.y, pt.z, 6, '#9ff', 10); const K = pt.K || this.kaiju; if (kaijuLive(K) && chance(0.35)) { K.hp -= 3; this.popup('ZAP', pt.x + 20, pt.y + 60, pt.z, '#9ff', 18); if (K.hp <= 0) { K.hp = 0; K.die(); } } }
@@ -248,7 +251,8 @@ class Fight3 extends Fight {
     if (this.bots) this.bots(dt);
     updateP3(dt);
     if (this.phase === 'intro') this.updateIntro(dt);
-    if (this.phase === 'fight') { this.time += dt; if (Input.pressed.has('KeyH')) this.hint = this.hint ? 0 : 1; if (this.edgeT > 0 && !this.saidEdge) { this.saidEdge = true; this.radio('edge'); } }
+    if (this.phase === 'fight') { this.time += dt; if (Input.pressed.has('KeyH') && !this.chatting) this.hint = this.hint ? 0 : 1; if (this.edgeT > 0 && !this.saidEdge) { this.saidEdge = true; this.radio('edge'); } }
+    if (hit3('view') && !this.chatting && !this.paused) viewKey(this);
     this.edgeT = Math.max(0, this.edgeT - dt);
     for (const M of this.mechs) { if (M.gone) continue; if (M.state === 'drop') this.updateDrop(M, dt); else M.update(dt); }
     for (const K of this.kaijus) if (K.state !== 'hidden' && !K.gone) K.update(dt);

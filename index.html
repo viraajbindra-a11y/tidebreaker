@@ -166,7 +166,7 @@ const TOUCH_BTNS = [
 const TOUCH_BTNS3 = [ // full-3D fights: a thumb joystick on the left, buttons on the right
   { code: 'TPunch', x: 1020, y: 630, r: 56, label: 'PUNCH' }, { code: 'TRocket', x: 1150, y: 565, r: 54, label: 'ROCKET' }, { code: 'TWeapon', x: 1050, y: 500, r: 44, label: 'WEAPON' },
   { code: 'TDash', x: 1185, y: 445, r: 42, label: 'DASH' }, { code: 'TBlock', x: 890, y: 640, r: 46, label: 'BLOCK' }, { code: 'TUlt', x: 900, y: 530, r: 38, label: 'ULT' },
-  { code: 'TGrab', x: 1185, y: 345, r: 38, label: 'GRAB' }, { code: 'TPause', x: 1236, y: 40, r: 30, label: 'II' }, { code: 'TTarget', x: 1060, y: 395, r: 34, label: 'TARGET' },
+  { code: 'TGrab', x: 1185, y: 345, r: 38, label: 'GRAB' }, { code: 'TPause', x: 1236, y: 40, r: 30, label: 'II' }, { code: 'TTarget', x: 1060, y: 395, r: 34, label: 'TARGET' }, { code: 'TView', x: 1236, y: 262, r: 28, label: 'VIEW' },
 ];
 Input.joy = { on: false, x: 0, y: 0, bx: 0, by: 0, id: undefined };
 const touchOwner = new Map();
@@ -260,7 +260,9 @@ function advance(now) { // run the fixed 60-per-second game steps that are due
   if (steps >= 5) acc = 0;
 }
 let lastFrameT = 0;
+let prevNow = 0;
 function frame(now) {
+  if (prevNow && typeof R3 !== 'undefined' && R3 && R3.on && R3.tuneRes) R3.tuneRes(now - prevNow); prevNow = now;
   lastFrameT = performance.now(); pollGamepad(); advance(now);
   try { drawGame(); } catch (err) { reportError(err); }
   requestAnimationFrame(frame);
@@ -424,6 +426,10 @@ const SFX = {
   alarm(t) { Sound.osc('square', 740, null, t, 0.12, 0.05); Sound.osc('square', 560, null, t + 0.14, 0.12, 0.05); },
   ultStart(t) { Sound.osc('sawtooth', 60, 600, t, 0.9, 0.15, null, 0.1); Sound.osc('sine', 120, 1200, t, 0.9, 0.2, null, 0.1); Sound.noise(t, 0.9, 0.2, 'bandpass', 200, 4000, 1, null, 0.2); },
   grab(t) { Sound.noise(t, 0.4, 0.3, 'lowpass', 900, 200, 1); SFX.clang(t, 0.6); },
+  hiss(t) { Sound.noise(t, 0.45, 0.05, 'highpass', 3500, 5200, 0.7, null, 0.02); },                       // hydraulics venting
+  thud(t, k = 1) { Sound.osc('sine', 46, 22, t, 0.7, 0.75 * k); Sound.noise(t, 0.5, 0.22 * k, 'lowpass', 420, 70, 0.8); }, // a monster's footfall
+  glass(t) { for (let i = 0; i < 8; i++) Sound.osc('triangle', rand(2400, 5200), rand(1800, 3000), t + i * 0.015, 0.25, 0.05); Sound.noise(t, 0.4, 0.32, 'highpass', 2500, 1200, 0.8); },
+  heartbeat(t) { Sound.osc('sine', 62, 40, t, 0.14, 0.42); Sound.osc('sine', 56, 38, t + 0.21, 0.17, 0.34); },
 };
 
 // ---------------- music (original compositions) ----------------
@@ -552,19 +558,19 @@ const Music = {
 const HORIZON = 432;
 const ENVS = {
   harbor: { skyTop: '#05070f', skyBot: '#1b2b44', sea: '#0b1a2a', seaFar: '#1d3550', fog: '#2a4060', rain: 1, bolts: 1, city: 1, tint: null, glow: '#ffb347', label: 'PORT HARLAN — 23:40',
-    grade: { lift: [0, 0.018, 0.035], gamma: [1, 1.02, 1.05], gain: [1.07, 1, 0.93], sat: 1.12, con: 1.06 }, mist: 0.15, stars: 0.35, moon: 0.75, clouds: 0.8, cityGlow: '#ff9a50' },
+    grade: { lift: [0, 0.018, 0.035], gamma: [1, 1.02, 1.05], gain: [1.07, 1, 0.93], sat: 1.12, con: 1.06 }, mist: 0.15, stars: 0.35, moon: 0.75, clouds: 0.8, cityGlow: '#ff9a50' , rays: 0.55, streaks: 0.65 },
   storm: { skyTop: '#07041a', skyBot: '#2c2350', sea: '#0d1026', seaFar: '#2a2a55', fog: '#3a3368', rain: 1.6, bolts: 2.4, city: 1, tint: 'rgba(80,40,140,0.08)', glow: '#9ef', label: 'KESSLER BAY — 02:15',
-    grade: { lift: [0.02, 0, 0.045], gamma: [1, 1, 1.08], gain: [0.98, 0.97, 1.07], sat: 0.95, con: 1.12 }, mist: 0.2, stars: 0, moon: 0, clouds: 1, cityGlow: '#b080ff' },
+    grade: { lift: [0.02, 0, 0.045], gamma: [1, 1, 1.08], gain: [0.98, 0.97, 1.07], sat: 0.95, con: 1.12 }, mist: 0.2, stars: 0, moon: 0, clouds: 1, cityGlow: '#b080ff' , rays: 0.25, streaks: 0.7 },
   fog: { skyTop: '#0b1416', skyBot: '#46605e', sea: '#10201f', seaFar: '#3f5a57', fog: '#5d7a74', rain: 0.5, bolts: 0.3, city: 0.6, tint: 'rgba(120,160,150,0.10)', glow: '#cfe', label: 'NORTH SHOALS — 05:50',
-    grade: { lift: [0.035, 0.045, 0.045], gamma: [1.04, 1.05, 1], gain: [0.96, 1, 0.98], sat: 0.78, con: 0.94 }, mist: 0.5, stars: 0, moon: 0.25, clouds: 0.9, cityGlow: '#cfe8d8' },
+    grade: { lift: [0.035, 0.045, 0.045], gamma: [1.04, 1.05, 1], gain: [0.96, 1, 0.98], sat: 0.78, con: 0.94 }, mist: 0.5, stars: 0, moon: 0.25, clouds: 0.9, cityGlow: '#cfe8d8' , rays: 0.35, streaks: 0.35 },
   dusk: { skyTop: '#1c0a1e', skyBot: '#d0542a', sea: '#1e1018', seaFar: '#7c3a2e', fog: '#9a4c36', rain: 0.7, bolts: 0.8, city: 0.8, tint: 'rgba(255,120,40,0.06)', glow: '#ffd27a', label: 'CAPE SOLANO — 19:05',
-    grade: { lift: [0.015, 0, 0.045], gamma: [1, 0.99, 0.98], gain: [1.05, 0.99, 0.94], sat: 1.02, con: 1.06 }, mist: 0.12, stars: 0.1, moon: 1, clouds: 0.6, cityGlow: '#ffb070' },
+    grade: { lift: [0.015, 0, 0.045], gamma: [1, 0.99, 0.98], gain: [1.05, 0.99, 0.94], sat: 1.02, con: 1.06 }, mist: 0.12, stars: 0.1, moon: 1, clouds: 0.6, cityGlow: '#ffb070' , rays: 0.95, streaks: 0.5 },
   rift: { skyTop: '#0d0208', skyBot: '#4a0f2a', sea: '#12040c', seaFar: '#5a1430', fog: '#7a1d40', rain: 1.2, bolts: 1.6, city: 0.35, tint: 'rgba(255,0,80,0.07)', glow: '#ff3a6e', label: 'THE RIFT — DEPTH 0', rift: true,
-    grade: { lift: [0.04, 0, 0.02], gamma: [1, 0.95, 1], gain: [1.1, 0.92, 1], sat: 1.15, con: 1.1 }, mist: 0.28, stars: 0.2, moon: 0, clouds: 0.85, cityGlow: '#ff3a6e' },
+    grade: { lift: [0.04, 0, 0.02], gamma: [1, 0.95, 1], gain: [1.1, 0.92, 1], sat: 1.15, con: 1.1 }, mist: 0.28, stars: 0.2, moon: 0, clouds: 0.85, cityGlow: '#ff3a6e' , rays: 0.6, streaks: 0.8 },
   dawn: { skyTop: '#2a3e6e', skyBot: '#ffb36b', sea: '#28405a', seaFar: '#f0a070', fog: '#ffcf9a', rain: 0, bolts: 0, city: 0.25, tint: null, glow: '#fff3c0', label: 'DAWN', sun: true,
-    grade: { lift: [0.02, 0.01, 0.03], gamma: [1.02, 1, 0.98], gain: [1.06, 1, 0.95], sat: 1.05, con: 1 }, mist: 0.22, stars: 0, moon: 1, clouds: 0.55, cityGlow: '#ffcf9a' },
+    grade: { lift: [0.02, 0.01, 0.03], gamma: [1.02, 1, 0.98], gain: [1.06, 1, 0.95], sat: 1.05, con: 1 }, mist: 0.22, stars: 0, moon: 1, clouds: 0.55, cityGlow: '#ffcf9a' , rays: 0.9, streaks: 0.4 },
   day: { skyTop: '#2f64b0', skyBot: '#a4c8e8', sea: '#1f4a66', seaFar: '#5583aa', fog: '#a9c2d8', rain: 0, bolts: 0, city: 0.3, tint: null, glow: '#fff6dc', label: 'PORT HARLAN — 13:00', sun: true, day: true, sunDir: [0.45, 0.8, -0.55],
-    grade: { lift: [0, 0, 0.012], gamma: [1, 1, 1], gain: [1.04, 1.02, 0.98], sat: 1.08, con: 1.04 }, mist: 0.05, stars: 0, moon: 1, clouds: 0.42, cityGlow: '#ffffff' },
+    grade: { lift: [0, 0, 0.012], gamma: [1, 1, 1], gain: [1.04, 1.02, 0.98], sat: 1.08, con: 1.04 }, mist: 0.05, stars: 0, moon: 1, clouds: 0.42, cityGlow: '#ffffff' , rays: 0.45, streaks: 0.2 },
 };
 
 // ---------- camera ----------
@@ -2480,13 +2486,8 @@ function drawPKHUD(f) {
   if (K.state === 'stagger') txtGlow('STUNNED!', W / 2, H * 0.62, 30, '#fff', '#ffd23a', 'center', FONT_D, 0.6 + 0.4 * Math.sin(Game.t * 25), 2);
   if (K.state === 'held') txtGlow('GRABBED!', W / 2, H * 0.62, 30, '#fff', '#ff4444', 'center', FONT_D, 0.6 + 0.4 * Math.sin(Game.t * 25), 2);
 }
-function drawHUD(f) {
-  const M = f.mech, K = f.kaiju, d = M.d;
-  if (f.phase === 'intro' && f.it < 2.5) { txtGlow('DEPLOYING ' + d.name, W / 2, H - 70, 26, '#dff', M.cols.glow, 'center', FONT_D, Math.min(1, f.it * 2), 6); return; }
-  // boss bar(s): one wide bar, or two side by side in a double event (the one you are locked on to is outlined)
-  const ks = (f.kaijus || [K]).filter(k => k.state !== 'hidden' && !k.gone && !k.player && (!f.roam || (k.state !== 'dead' && Math.hypot(k.x - M.x, k.z - M.z) < 3200))).slice(0, 2);
-  ks.forEach((Q, i) => drawBossBar(f, Q, ks.length === 1 ? W / 2 - 320 : W / 2 - 330 + i * 345, ks.length === 1 ? 640 : 315, ks.length > 1 && Q === K));
-  // radio
+function drawAbyssMeter(f) { const A = f.abyss, w = 420; txtGlow('INTERRUPT THE BLAST!', W / 2, 130, 26, '#fff', '#ff3a6e', 'center', FONT_D, 0.8 + 0.2 * Math.sin(Game.t * 15), 3); bar(W / 2 - w / 2, 150, w, 14, A.got / A.need, null, '#ffd23a'); bar(W / 2 - w / 2, 172, w, 6, 1 - A.t / A.max, null, '#ff3a6e'); }
+function drawRadioBox(f, M) { // the co-pilot / harbor control radio
   const r = f.radioCur;
   if (r) {
     const a = Math.min(1, r.age * 5, (r.life - r.age) * 3), lines = wrapLines(r.t, 380, 15);
@@ -2495,6 +2496,15 @@ function drawHUD(f) {
     lines.forEach((l, i) => txt(l, 32, 108 + i * 19, 15, '#e8f4ff', 'left', FONT_M));
     ctx.restore();
   }
+}
+function drawHUD(f, mini) {
+  const M = f.mech, K = f.kaiju, d = M.d;
+  if (mini) { drawRadioBox(f, M); if (f.abyss) drawAbyssMeter(f); return; } // the cockpit shows the rest on its own screens
+  if (f.phase === 'intro' && f.it < 2.5) { txtGlow('DEPLOYING ' + d.name, W / 2, H - 70, 26, '#dff', M.cols.glow, 'center', FONT_D, Math.min(1, f.it * 2), 6); return; }
+  // boss bar(s): one wide bar, or two side by side in a double event (the one you are locked on to is outlined)
+  const ks = (f.kaijus || [K]).filter(k => k.state !== 'hidden' && !k.gone && !k.player && (!f.roam || (k.state !== 'dead' && Math.hypot(k.x - M.x, k.z - M.z) < 3200))).slice(0, 2);
+  ks.forEach((Q, i) => drawBossBar(f, Q, ks.length === 1 ? W / 2 - 320 : W / 2 - 330 + i * 345, ks.length === 1 ? 640 : 315, ks.length > 1 && Q === K));
+  drawRadioBox(f, M);
   // mech panel
   f.mTrail = f.mTrail === undefined ? 1 : damp(f.mTrail, M.hp / M.maxHp, f.mTrail > M.hp / M.maxHp + 0.002 ? 2.5 : 30, 1 / 60);
   const hp = M.hp / M.maxHp, px = 26, py = H - 92;
@@ -2514,15 +2524,19 @@ function drawHUD(f) {
   if (full) { ctx.save(); ctx.shadowColor = M.cols.glow; ctx.shadowBlur = 20 + 10 * Math.sin(Game.t * 8); bar(sx, sy, 380, 12, 1, null, M.cols.glow); ctx.restore(); txtGlow('OVERDRIVE READY — PRESS ' + (f.is3 ? '[Q]' : '[I]'), W / 2, sy + 28, 16, '#fff', M.cols.glow, 'center', FONT_D, 0.75 + 0.25 * Math.sin(Game.t * 8), 2); }
   else bar(sx, sy, 380, 12, M.sync / 100, null, mixHex('#2a6e88', M.cols.glow, M.sync / 100));
   circ(sx - 14, sy + 6, 7, M.cols.glow); circ(sx + 394, sy + 6, 7, '#ffb347');
+  if (!Input.touchMode && f.is3 && f.phase !== 'intro') drawPilotCam(f, M, W - 272, H - 186, 252, 150); // the pilots in their harness
   // combo
-  if (M.chain >= 3) { const s = 1 + Math.max(0, 0.3 - (1.2 - M.chainT)) * 1.5; txtGlow(M.chain + ' HITS', W - 40, 220, 34 * s, '#ffd23a', '#ff8a00', 'right', FONT_D, Math.min(1, M.chainT * 2), 2); }
+  if (M.chain >= 3) { const s = 1 + Math.max(0, 0.3 - (1.2 - M.chainT)) * 1.5, col = M.chain >= 20 ? '#ff7ad8' : M.chain >= 10 ? M.cols.glow : '#ffd23a'; txtGlow(M.chain + ' HITS', W - 40, f.is3 ? 300 : 220, 34 * s, col, '#ff8a00', 'right', FONT_D, Math.min(1, M.chainT * 2), 2); } // (below the radar in 3D)
+  if (M.flowT > 0) { // FLOW STATE: the pilots are in perfect rhythm
+    const a = Math.min(1, M.flowT) * (0.75 + 0.25 * Math.sin(Game.t * 8)); txtGlow('FLOW', W - 40, f.is3 ? 342 : 262, 30, '#fff', M.cols.glow, 'right', FONT_D, a, 8); bar(W - 160, f.is3 ? 360 : 280, 120, 5, M.flowT / 6, null, M.cols.glow);
+    ctx.save(); ctx.globalAlpha = 0.16 * a; const g = ctx.createLinearGradient(0, 0, W * 0.12, 0); g.addColorStop(0, M.cols.glow); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W * 0.12, H); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.fillRect(0, 0, W * 0.12, H); ctx.restore(); }
   // abyss interrupt meter
-  if (f.abyss) { const A = f.abyss, w = 420; txtGlow('INTERRUPT THE BLAST!', W / 2, 130, 26, '#fff', '#ff3a6e', 'center', FONT_D, 0.8 + 0.2 * Math.sin(Game.t * 15), 3); bar(W / 2 - w / 2, 150, w, 14, A.got / A.need, null, '#ffd23a'); bar(W / 2 - w / 2, 172, w, 6, 1 - A.t / A.max, null, '#ff3a6e'); }
+  if (f.abyss) drawAbyssMeter(f);
   if (M.state === 'grabbed') txtGlow('MASH ANY ATTACK BUTTON!', W / 2, H * 0.62, 30, '#fff', '#ff4444', 'center', FONT_D, 0.6 + 0.4 * Math.sin(Game.t * 25), 2);
   // controls hint
   if (f.hint && f.phase === 'fight' && f.is3 && Input.touchMode) { txt('Drag the left side of the screen to move', W - 22, 250, 13, '#cfe', 'right', FONT_M); }
   else if (f.hint && f.phase === 'fight' && f.is3) {
-    const lines = Input.padOn ? ['MOVE  left stick (circle around it!)', 'PUNCH  A  (tap x3 combo)', 'ROCKET  hold X, release', 'WEAPON  Y', 'BLOCK  LB  (tap = PARRY)', 'DASH  B', 'GRAB  d-pad up  (stunned monster = THROW)', 'KICK  d-pad right', 'OVERDRIVE  RB'] : ['MOVE  W A S D  (circle around it!)', 'PUNCH  J or click  (tap x4 = HAMMER SLAM)', 'KICK  R' + (Run.coop ? ' or O' : '') + '  (boot it into buildings)', 'ROCKET PUNCH  hold K', 'WEAPON  L', 'BLOCK  SHIFT  (tap just before = PARRY)', 'COUNTER  J right after a parry', 'DASH  SPACE  (J while dashing = DASH STRIKE)', 'GRAB  E  (cargo, or THROW a stunned monster)', Run.coop ? 'OVERDRIVE  Q + I together (both pilots!)' : 'OVERDRIVE  Q  (when sync is full)', F && F.training ? 'T  monster attacks on/off · P pause' : 'H hides this · P pauses'];
+    const lines = Input.padOn ? ['MOVE  left stick (circle around it!)', 'PUNCH  A  (tap x3 combo)', 'ROCKET  hold X, release', 'WEAPON  Y', 'BLOCK  LB  (tap = PARRY)', 'DASH  B', 'GRAB  d-pad up  (stunned monster = THROW)', 'KICK  d-pad right', 'OVERDRIVE  RB'] : ['MOVE  W A S D  (circle around it!)', 'PUNCH  J or click  (tap x4 = HAMMER SLAM)', 'KICK  R' + (Run.coop ? ' or O' : '') + '  (boot it into buildings)', 'ROCKET PUNCH  hold K', 'WEAPON  L', 'BLOCK  SHIFT  (tap just before = PARRY)', 'COUNTER  J right after a parry', 'DASH  SPACE  (J while dashing = DASH STRIKE)', 'GRAB  E  (cargo, or THROW a stunned monster)', Run.coop ? 'OVERDRIVE  Q + I together (both pilots!)' : 'OVERDRIVE  Q  (when sync is full)', 'COCKPIT VIEW  V   ·   10-hit chain = FLOW', F && F.training ? 'T  monster attacks on/off · P pause' : 'H hides this · P pauses'];
     if (f.kaijus && f.kaijus.length > 1 && !f.roam) lines.splice(lines.length - 1, 0, Input.padOn ? 'SWITCH TARGET  view / back button' : 'SWITCH TARGET  TAB  (two monsters!)');
     if (f.extraHints) lines.splice(lines.length - 1, 0, ...f.extraHints);
     const bx = W - 340, by = 262;
@@ -2563,7 +2577,7 @@ function drawFightOverlay(f) {
   const M = f.mech, K = f.kaiju;
   if (f.ult && (!f.ult.M || f.ult.M === f.me)) { const UM = f.ult.M || M, a = 0.85; ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, 56); ctx.fillRect(0, H - 56, W, 56); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(UM.cols.glow, 0.25); ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 26; i++) { const y = rand(60, H - 60), x = rand(W); ctx.moveTo(x, y); ctx.lineTo(x - UM.face * rand(80, 240), y); } ctx.stroke(); ctx.restore(); }
   for (const k of (f.kaijus || [K])) if (k !== f.me && k.drawWarn) k.drawWarn();
-  if (f.phase !== 'won' && f.phase !== 'lost' || f.outT < 1) (f.me && f.me.team === 'kaiju' ? drawPKHUD : drawHUD)(f);
+  if (f.phase !== 'won' && f.phase !== 'lost' || f.outT < 1) (f.me && f.me.team === 'kaiju' ? drawPKHUD : drawHUD)(f, !!f.cockpitNow);
   if (f.nameCard > 0.01) { // intro title card
     const a = f.phase === 'fight' ? Math.max(0, f.nameCard -= 0.05) : f.nameCard, x = W * 0.06 + (1 - easeOut(a)) * -200;
     ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, H * 0.25, W * 0.62 * easeOut(a), 150);
@@ -2573,7 +2587,7 @@ function drawFightOverlay(f) {
     if (f.waveLabel) txtGlow(f.waveLabel, x, H * 0.25 + 162, 22, '#ffd23a', '#ff8a00', 'left', FONT_D, 1, 3);
     ctx.restore();
   }
-  for (const b of f.banners) { const t = 1 - b.life / b.max, s = t < 0.12 ? lerp(1.8, 1, t / 0.12) : 1, a = Math.min(1, b.life * 3); txtGlow(b.t, W / 2, H * 0.4 - f.banners.indexOf(b) * 50, 54 * s, '#fff', b.col, 'center', FONT_D, a, 4); }
+  for (const b of f.banners) { if (f.cockpitNow && f.mech && f.mech.state === 'grabbed' && b.t === 'MASH TO BREAK FREE!') continue; const t = 1 - b.life / b.max, s = t < 0.12 ? lerp(1.8, 1, t / 0.12) : 1, a = Math.min(1, b.life * 3); txtGlow(b.t, W / 2, H * 0.4 - f.banners.indexOf(b) * 50, 54 * s, '#fff', b.col, 'center', FONT_D, a, 4); }
   if (f.net && (f.phase === 'won' || f.phase === 'lost')) drawNetOutro(f);
   else if (f.phase === 'won' && f.result) drawResults(f);
   if (f.phase === 'lost' && f.outT > 3.6 && !f.net) {
@@ -2721,7 +2735,7 @@ class TitleScene {
   enter() { World.init('harbor'); Cam.x = 1100; Cam.z = 1; Cam.trauma = 0; Music.play('title'); this.sel = 0; this.t = 0; this.m = dummyMech('aegis', 760); this.help = false; this.more = false; this.items(); }
   items() {
     this.opts = [];
-    if (this.more) { this.opts.push([() => 'GAME STYLE: ' + (R3 && R3.on ? 'FULL 3D' : 'CLASSIC 2D') + (R3 ? '' : '  (3D NEEDS INTERNET)'), () => { if (!R3) return; if (R3.on) { R3.on = false; document.body.classList.remove('r3'); Save.data.gfx = '2d'; } else { Save.data.gfx = '3d'; if (!R3.r) R3.init(); else { R3.on = true; document.body.classList.add('r3'); resize(); R3.setEnv(World.envName); } } Save.save(); }], [() => 'MUSIC: ' + (Save.data.music ? 'ON' : 'OFF'), () => { Save.data.music = !Save.data.music; Save.save(); Sound.applyVolume(); }], [() => 'SCREEN SHAKE: ' + (Save.data.shake ? 'ON' : 'OFF'), () => { Save.data.shake = !Save.data.shake; Save.save(); }], [() => 'GRAPHICS: ' + (Save.data.lowfx ? 'FAST (no shadows)' : 'FANCY'), () => { Save.data.lowfx = !Save.data.lowfx; Save.save(); if (R3 && R3.setQuality) R3.setQuality(); }], ['HOW TO PLAY', () => { this.more = false; this.help = true; this.items(); }], [() => 'SOUND: ' + (Save.data.mute ? 'OFF' : 'ON') + '   (M)', () => { Save.data.mute = !Save.data.mute; Save.save(); Sound.applyVolume(); }], ['WATCH THE INTRO', () => setScene(new StoryScene(() => setScene(new TitleScene())))], ['BACK', () => { this.more = false; this.sel = 0; this.items(); }]); return; }
+    if (this.more) { this.opts.push([() => 'GAME STYLE: ' + (R3 && R3.on ? 'FULL 3D' : 'CLASSIC 2D') + (R3 ? '' : '  (3D NEEDS INTERNET)'), () => { if (!R3) return; if (R3.on) { R3.on = false; document.body.classList.remove('r3'); Save.data.gfx = '2d'; } else { Save.data.gfx = '3d'; if (!R3.r) R3.init(); else { R3.on = true; document.body.classList.add('r3'); resize(); R3.setEnv(World.envName); } } Save.save(); }], [() => 'MUSIC: ' + (Save.data.music ? 'ON' : 'OFF'), () => { Save.data.music = !Save.data.music; Save.save(); Sound.applyVolume(); }], [() => 'SCREEN SHAKE: ' + (Save.data.shake ? 'ON' : 'OFF'), () => { Save.data.shake = !Save.data.shake; Save.save(); }], [() => 'GRAPHICS: ' + (Save.data.lowfx ? 'FAST (no shadows)' : 'FANCY'), () => { Save.data.lowfx = !Save.data.lowfx; Save.save(); if (R3 && R3.setQuality) R3.setQuality(); }], [() => 'CAMERA: ' + (Save.data.cockpit ? 'COCKPIT VIEW' : 'CHASE VIEW') + '  (V)', () => { Save.data.cockpit = !Save.data.cockpit; Save.save(); }], ['HOW TO PLAY', () => { this.more = false; this.help = true; this.items(); }], [() => 'SOUND: ' + (Save.data.mute ? 'OFF' : 'ON') + '   (M)', () => { Save.data.mute = !Save.data.mute; Save.save(); Sound.applyVolume(); }], ['WATCH THE INTRO', () => setScene(new StoryScene(() => setScene(new TitleScene())))], ['BACK', () => { this.more = false; this.sel = 0; this.items(); }]); return; }
     if (Save.data.run) this.opts.push(['CONTINUE — MISSION ' + (Save.data.run.stage + 1) + '/5', () => Run.resume()]);
     this.opts.push(['NEW GAME', () => setScene(new SelectScene('story'))], ['CO-OP DRIFT  (2 PILOTS)', () => setScene(new SelectScene('coop'))], ['CITY SANDBOX  (ROBOT OR MONSTER)', () => setScene(new RoamPickScene())], ['ONLINE  (PLAY WITH FRIENDS)', () => setScene(new OnlineScene())], ['RIFT RUSH  (ENDLESS)', () => setScene(new SelectScene('rush'))], ['MECH FORGE  (BUILD YOUR OWN)', () => setScene(new ForgeScene())], ['TRAINING  (PRACTICE MOVES)', () => setScene(new SelectScene('training'))], ['MORE OPTIONS', () => { this.more = true; this.sel = 0; this.items(); }]);
   }
@@ -2753,18 +2767,18 @@ class TitleScene {
   }
 }
 function drawHowTo() {
-  ctx.fillStyle = 'rgba(2,8,14,0.9)'; ctx.fillRect(140, 250, W - 280, 440); ctx.strokeStyle = '#7ff'; ctx.strokeRect(140, 250, W - 280, 440);
+  ctx.fillStyle = 'rgba(2,8,14,0.9)'; ctx.fillRect(140, 250, W - 280, 452); ctx.strokeStyle = '#7ff'; ctx.strokeRect(140, 250, W - 280, 452);
   txtGlow('PILOT TRAINING', W / 2, 284, 30, '#fff', '#7ff', 'center', FONT_D, 1, 4);
   const L = R3 && R3.on ? [
     ['W A S D  or  arrows', 'Walk anywhere (the camera follows)'], ['J  or  left click', 'Punch — tap 3 times for a combo'], ['K  (hold)', 'ROCKET PUNCH — hold to charge, let go to fire'], ['L', 'Weapon — uses energy (blue bar)'],
-    ['SHIFT  or  right click', 'Block. Tap it just before a hit to PARRY'], ['SPACE', 'Dash — sidestep attacks, dash THROUGH shockwaves'], ['E', 'Grab a ship or container (J swing, K throw)'], ['Q', 'OVERDRIVE super move when SYNC is full'], ['P / ESC', 'Pause      ·      M  sound on/off'],
+    ['SHIFT  or  right click', 'Block. Tap it just before a hit to PARRY'], ['SPACE', 'Dash — sidestep attacks, dash THROUGH shockwaves'], ['E', 'Grab a ship or container (J swing, K throw)'], ['Q', 'OVERDRIVE super move when SYNC is full'], ['V', 'COCKPIT VIEW — pilot it from inside the head'], ['P / ESC', 'Pause      ·      M  sound on/off'],
   ] : [
     ['A / D  or  {<} / {>}', 'Walk your mech'], ['J  or  Z', 'Punch — tap 3 times for a combo'], ['K  or  X  (hold)', 'ROCKET PUNCH — hold to charge, let go to fire'], ['L  or  C', 'Weapon — uses energy (blue bar)'],
     ['S  or  {v}', 'Block. Tap it just before a hit to PARRY'], ['SPACE  or  SHIFT', 'Dash — dodge attacks, even slip through the monster'], ['W  or  {^}', 'Grab a ship or container (J swing, K throw)'], ['I  or  V', 'OVERDRIVE super move when SYNC is full'], ['P / ESC', 'Pause      ·      M  sound on/off'],
   ];
-  L.forEach((r, i) => { txt(r[0], W / 2 - 40, 326 + i * 31, 17, '#ffd23a', 'right', FONT_M); txt(r[1], W / 2, 326 + i * 31, 17, '#dfe', 'left', FONT_M); });
-  txt(R3 && R3.on ? 'YELLOW zone on the water = block it.  RED zone = can\'t block, get OUT of it!' : 'YELLOW glow = you can block it.   RED warning = can\'t block, DASH away!', W / 2, 620, 16, '#ff9a9a', 'center', FONT_M);
-  txt('Gamepads work too. Press ENTER to go back.', W / 2, 656, 14, '#789', 'center', FONT_M);
+  L.forEach((r, i) => { txt(r[0], W / 2 - 40, 324 + i * 29, 17, '#ffd23a', 'right', FONT_M); txt(r[1], W / 2, 324 + i * 29, 17, '#dfe', 'left', FONT_M); });
+  txt(R3 && R3.on ? 'YELLOW zone on the water = block it.  RED zone = can\'t block, get OUT of it!' : 'YELLOW glow = you can block it.   RED warning = can\'t block, DASH away!', W / 2, 632, 16, '#ff9a9a', 'center', FONT_M);
+  txt('Gamepads work too. Press ENTER to go back.', W / 2, 668, 14, '#789', 'center', FONT_M);
 }
 // ---------------- SELECT ----------------
 class SelectScene {
@@ -3133,15 +3147,31 @@ var R3 = null;
     }
   }
   // ---------- color grading: each place gets its own mood (lift / gamma / gain, saturation, contrast, a little film grain) ----------
-  const GRADE_SHADER = { uniforms: { tDiffuse: { value: null }, uLift: { value: new V3() }, uGamma: { value: new V3(1, 1, 1) }, uGain: { value: new V3(1, 1, 1) }, uSat: { value: 1 }, uCon: { value: 1 }, uExpo: { value: 1 }, uTime: { value: 0 }, uGrain: { value: 0.03 } },
+  // ---------- the final pass: shockwave ripples, lens fringing, god rays, anamorphic streaks, then each place's color grade ----------
+  const GRADE_SHADER = { uniforms: { tDiffuse: { value: null }, uLift: { value: new V3() }, uGamma: { value: new V3(1, 1, 1) }, uGain: { value: new V3(1, 1, 1) }, uSat: { value: 1 }, uCon: { value: 1 }, uExpo: { value: 1 }, uTime: { value: 0 }, uGrain: { value: 0.03 },
+      uR: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uAspect: { value: 16 / 9 }, uCA: { value: 0 },
+      uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uStreak: { value: 0 }, uRed: { value: 0 } },
     vertexShader: FSQ_VS,
-    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain; uniform float uSat, uCon, uExpo, uTime, uGrain; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain; uniform float uSat, uCon, uExpo, uTime, uGrain, uAspect, uCA, uRays, uStreak, uRed; uniform vec4 uR[6]; uniform vec2 uSunUV; varying vec2 vUv;
       float gh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-      void main(){ vec4 t = texture2D(tDiffuse, vUv); vec3 c = t.rgb * uExpo;
-        c = c * uGain + uLift * (1.0 - c); c = pow(max(c, 0.0), 1.0 / uGamma);
+      vec3 tap(vec2 uv){ return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
+      void main(){
+        vec2 uv = vUv, off = vec2(0.0);
+        for (int i = 0; i < 6; i++) { vec4 r = uR[i]; if (r.w <= 0.0) continue; vec2 d = uv - r.xy; d.x *= uAspect; float L = length(d) + 1e-5; float band = smoothstep(0.07, 0.0, abs(L - r.z)); off += d / L * band * r.w * vec2(1.0 / uAspect, 1.0); } // shockwaves bend the image
+        uv -= off;
+        vec2 cd = uv - 0.5; float ca = uCA * 0.01 + length(off) * 2.0;
+        vec3 c = vec3(tap(uv + cd * ca).r, tap(uv).g, tap(uv - cd * ca).b);
+        if (uRays > 0.001) { vec2 dir = (uSunUV - uv) / 18.0; vec2 p = uv + dir * gh(uv * 997.0 + uTime); float dec = 1.0; vec3 acc = vec3(0.0);
+          for (int i = 0; i < 18; i++) { p += dir; vec3 sm = tap(p); float b = max(max(sm.r, sm.g), sm.b); acc += sm * smoothstep(0.5, 1.0, b) * dec; dec *= 0.888; }
+          c += acc * uRays * 0.108; }                                                            // light shafts toward the moon / sun
+        if (uStreak > 0.001) { vec3 st = vec3(0.0);
+          for (int i = 1; i <= 7; i++) { float o = float(i) * 0.011, w = 1.0 - float(i) / 8.0; vec3 a = tap(uv + vec2(o, 0.0)), b2 = tap(uv - vec2(o, 0.0)); st += (a * smoothstep(0.78, 1.0, max(max(a.r, a.g), a.b)) + b2 * smoothstep(0.78, 1.0, max(max(b2.r, b2.g), b2.b))) * w; }
+          c += st * vec3(0.42, 0.68, 1.0) * uStreak * 0.16; }                                    // anamorphic lens streaks on bright lights
+        c *= uExpo; c = c * uGain + uLift * (1.0 - c); c = pow(max(c, 0.0), 1.0 / uGamma);
         float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, uSat); c = (c - 0.5) * uCon + 0.5;
+        c = mix(c, c * vec3(1.15, 0.55, 0.5) + vec3(0.06, 0.0, 0.0), uRed * (0.55 + 0.45 * smoothstep(0.2, 0.8, length(cd) * 1.4))); // alarm red at the edges
         c += (gh(vUv * 913.7 + fract(uTime * 7.31)) - 0.5) * uGrain;
-        gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a); }` };
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` };
   const GRADE0 = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 1, expo: 1 };
   R3 = {
     on: false, t: 0, lastT: 0, view: { x: 1200, y: 220, d: 1100, yaw: 0.2, pitch: 0.1 }, want: null, parseCol,
@@ -3170,6 +3200,15 @@ var R3 = null;
       this.on = true; document.body.classList.add('r3'); resize();
       this.setEnv(World.envName || 'harbor'); this.setQuality();
       return true;
+    },
+    tuneRes(ms) { // keeps fights smooth on slower computers: drop the render resolution a notch when frames run long, raise it again when there is room
+      if (document.hidden || !this.r) return; const D = this.dyn || (this.dyn = { lvl: 0, slow: 0, fast: 0, avg: 16.7 });
+      D.avg = lerp(D.avg, Math.min(ms, 100), 0.04);
+      if (D.avg > 21) { D.slow += ms; D.fast = 0; } else if (D.avg < 14) { D.fast += ms; D.slow = 0; } else D.slow = D.fast = 0;
+      const max = Math.min(window.devicePixelRatio || 1, 1.5), steps = [1, 0.84, 0.7, 0.58].map(k => Math.max(0.55, max * k));
+      let want = D.lvl; if (D.slow > 1500 && D.lvl < steps.length - 1) want++; else if (D.fast > 8000 && D.lvl > 0) want--;
+      if (want === D.lvl) return; D.lvl = want; D.slow = D.fast = 0; D.avg = 16.7;
+      this.pr = steps[want]; this.r.setPixelRatio(this.pr); if (this.composer) this.composer.setPixelRatio(this.pr); resize();
     },
     resize(cw, ch) {
       this.r.setSize(cw, ch, true); this.cam.aspect = W / H; this.cam.updateProjectionMatrix();
@@ -3228,7 +3267,7 @@ var R3 = null;
       this.seaMat = new THREE.ShaderMaterial({
         transparent: true, fog: false, extensions: { derivatives: true },
         uniforms: { uTime: { value: 0 }, uSpec: { value: 1.1 }, uMode: { value: 0 }, uC: { value: new THREE.Vector2(1200, -300) }, uDeep: { value: C('#0b1a2a') }, uFar: { value: C('#1d3550') }, uSky: { value: C('#2a4060') }, uFog: { value: C('#1b2b44') }, uLight: { value: new V3(0.5, 0.42, -1).normalize() }, uLightCol: { value: C('#9fb4ff') }, uFlash: { value: 0 }, uCam: { value: new V3() }, uGlowPos: { value: new V3() }, uGlowCol: { value: C('#000000') },
-          uSkyTop: { value: C('#05070f') }, uSkyBot: { value: C('#1b2b44') }, uCityCol: { value: C('#ff9a50') }, uCityAmt: { value: 0.6 }, uNight: { value: 1 } },
+          uSkyTop: { value: C('#05070f') }, uSkyBot: { value: C('#1b2b44') }, uCityCol: { value: C('#ff9a50') }, uCityAmt: { value: 0.6 }, uNight: { value: 1 }, uRain: { value: 0 } },
         vertexShader: `uniform float uTime, uMode; uniform vec2 uC; varying vec3 vPos; varying float vH;
           float waves(vec3 p){ float x = p.x, z = p.z, t = uTime;
             float w = sin(x * 0.012 + t * 1.5) * 4.0 + sin(x * 0.029 - t * 2.2) * 2.5 + sin(x * 0.005 + t * 0.6) * 3.0;
@@ -3236,14 +3275,17 @@ var R3 = null;
             w += far * (sin(x * 0.004 + z * 0.009 + t * 0.9) * 7.0 + sin(z * 0.021 - t * 1.6 + x * 0.002) * 4.0 + sin((x + z) * 0.013 + t * 1.3) * 2.5);
             return w; }
           void main(){ vec3 p = position; float w = waves(p); p.y = 60.0 - w; vH = -w; vec4 wp = modelMatrix * vec4(p, 1.0); vPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-        fragmentShader: `uniform vec3 uDeep, uFar, uSky, uFog, uLight, uLightCol, uCam, uGlowPos, uGlowCol, uSkyTop, uSkyBot, uCityCol; uniform float uFlash, uSpec, uTime, uCityAmt, uNight; varying vec3 vPos; varying float vH;
+        fragmentShader: `uniform vec3 uDeep, uFar, uSky, uFog, uLight, uLightCol, uCam, uGlowPos, uGlowCol, uSkyTop, uSkyBot, uCityCol; uniform float uFlash, uSpec, uTime, uCityAmt, uNight, uRain; varying vec3 vPos; varying float vH;
           float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float nn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
           void main(){
             vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos))); if (n.y < 0.0) n = -n;
             vec2 rip = vec2(nn(vPos.xz * 0.045 + uTime * 0.6) - 0.5, nn(vPos.zx * 0.045 - uTime * 0.5) - 0.5); n = normalize(n + vec3(rip.x, 0.0, rip.y) * 0.16); // small ripples
+            float dist = length(uCam.xz - vPos.xz), drops = 0.0;
+            if (uRain > 0.01 && dist < 3200.0) { // raindrops ringing out on the surface
+              for (int k = 0; k < 2; k++) { vec2 q = vPos.xz * (0.016 + float(k) * 0.011) + float(k) * 17.0; vec2 id = floor(q), f = fract(q) - 0.5; float ph = fract(uTime * (1.1 + float(k) * 0.4) + hh(id) * 7.0);
+                float ring = smoothstep(0.05, 0.0, abs(length(f) - ph * 0.42)) * (1.0 - ph) * step(hh(id + 3.7), uRain * 0.7); n = normalize(n + vec3(f.x, 0.0, f.y) * ring * 1.6); drops += ring; } }
             vec3 v = normalize(uCam - vPos); float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-            float dist = length(uCam.xz - vPos.xz);
             vec3 r = reflect(-v, n);
             vec3 skyR = mix(uSkyBot, uSkyTop, pow(clamp(r.y * 2.4 + 0.06, 0.0, 1.0), 0.75));
             float cityR = exp(-max(r.y, 0.0) * 12.0) * smoothstep(-0.3, 0.55, -r.z) * uCityAmt;
@@ -3256,7 +3298,7 @@ var R3 = null;
             c += uLightCol * (pow(sp, 160.0) * uSpec + pow(sp, 22.0) * uSpec * 0.07);   // the moon's (or sun's) glittering path
             float g = 1.0 / (1.0 + pow(length(vPos.xz - uGlowPos.xz) / 240.0, 2.0)); c += uGlowCol * g;
             c = mix(c, vec3(0.62, 0.68, 0.74), smoothstep(5.5, 9.0, vH) * smoothstep(0.45, 0.8, nn(vPos.xz * 0.02 + uTime * 0.15)) * 0.22 * (1.0 - smoothstep(2500.0, 6000.0, dist))); // foamy crests
-            c += vec3(0.45, 0.5, 0.62) * uFlash * 0.35;
+            c += vec3(0.45, 0.5, 0.62) * uFlash * 0.35 + vec3(0.1, 0.12, 0.14) * drops * (1.0 - smoothstep(1200.0, 3200.0, dist));
             c = mix(c, uFog, smoothstep(3000.0, 10500.0, dist));
             gl_FragColor = vec4(c, mix(0.84, 1.0, smoothstep(300.0, 1400.0, dist))); }`,
       });
@@ -3376,6 +3418,7 @@ var R3 = null;
       s.uSkyTop.value.set(e.skyTop); s.uSkyBot.value.set(e.skyBot); s.uCityCol.value.set(e.cityGlow || '#ff9a50'); s.uCityAmt.value = (e.city || 0) * (e.sun ? 0.15 : 1); s.uNight.value = e.sun ? 0 : 1;
       for (const m of this.mists || []) { m.material.uniforms.uCol.value.set(e.mistCol || mixHex(e.fog, '#ffffff', e.sun ? 0.25 : 0.06)); m.material.uniforms.uAmt.value = e.mist ?? 0.16; }
       if (e.day) { this.key.intensity = 1.45; this.hemi.intensity = 1.1; this.fog.near = 4200; this.fog.far = 17000; }
+      this.keyBase = this.key.intensity; s.uRain.value = Math.min(1, (e.rain || 0) / 1.4);
       if (typeof R3C !== 'undefined' && R3C) R3C.update(World.t, e);
       if (typeof FORGE !== 'undefined' && FORGE) { this.envTex = FORGE.envMap({ dusk: 'dusk', dawn: 'dusk', rift: 'rift', day: 'day' }[name] || 'night'); if (this.mode !== 'room') this.scene.environment = this.envTex; }
     },
@@ -3396,10 +3439,13 @@ var R3 = null;
       this.sky.position.copy(cam.position); this.skyMat.uniforms.uTime.value = t; this.skyMat.uniforms.uFlash.value = World.flash;
       const s = this.seaMat.uniforms; s.uTime.value = t; s.uCam.value.copy(cam.position); s.uFlash.value = World.flash;
       this.rainMat.uniforms.uTime.value = t; this.rainMat.uniforms.uCenter.value.set(v.x, v.y + 200, 0);
-      this.hemi.intensity = (this.env && this.env.day ? 1.1 : this.env && this.env.sun ? 0.9 : 0.6) + World.flash * 1.4;
+      this.expo = damp(this.expo || 1, this.expoWant || 1, 2.5, dt); const ex = this.expo; // auto exposure: like an eye adapting when a pale monster fills the glass
+      this.hemi.intensity = (this.env && this.env.day ? 1.1 : this.env && this.env.sun ? 0.9 : 0.6) * ex + World.flash * 1.4; this.rim.intensity = 1.2 * ex;
       if (this.grade) this.grade.uniforms.uTime.value = t;
       for (const m of this.mists || []) { m.material.uniforms.uTime.value = t; m.material.uniforms.uCam.value.copy(cam.position); }
       if (typeof R3C !== 'undefined' && R3C) R3C.U.uTime.value = t;
+      this.key.intensity = (this.keyBase || 0.75) * ex + World.flash * 1.8; // lightning lights the whole scene for a moment (and throws hard shadows)
+      this.updateFinal(dt);
       for (let i = 0; i < this.beams.length; i++) { const b = this.beams[i]; b.rotation.z = Math.sin(t * 0.33 + i * 2.1) * 0.55; b.rotation.x = -0.18 + Math.sin(t * 0.21 + i) * 0.12; }
       if (this.citySet) this.citySet.blink(t);
       const tg = this.spotTarget || { x: v.x, y: 250 };
@@ -3420,6 +3466,25 @@ var R3 = null;
       this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 12);
     },
     project3(x, y, z) { const p = this._pv3 || (this._pv3 = new V3()); p.set(x, y, z).project(this.cam); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, behind: p.z > 1 }; },
+    // ---------- cinematic punch: shockwave ripples, lens fringing, FOV kicks, camera bumps, red alarm ----------
+    ripples: [], ca: 0, fovKick: 0, bump: 0, redAlarm: 0,
+    ripple(x, y, z, strength = 1) { // a refracting shockwave ring on screen, centred on a 3D point
+      if (!this.cam || Save.data.lowfx) return; const p = this._rv || (this._rv = new V3()); p.set(x, y, z).project(this.cam); if (p.z > 1 || Math.abs(p.x) > 1.4 || Math.abs(p.y) > 1.4) return;
+      if (this.ripples.length >= 6) this.ripples.shift(); this.ripples.push({ u: (p.x + 1) / 2, v: (p.y + 1) / 2, t: 0, s: Math.min(1.6, strength) });
+    },
+    punch(ca = 0.4, fov = -3) { this.ca = Math.min(2, this.ca + ca); this.fovKick = clamp(this.fovKick + fov, -9, 12); },
+    updateFinal(dt) {
+      const g = this.grade; this.ca = Math.max(0, this.ca - dt * 3.5); this.fovKick = damp(this.fovKick, 0, 5, dt); this.bump = damp(this.bump, 0, 9, dt); this.redAlarm = Math.max(0, this.redAlarm - dt * 1.2);
+      for (const r of this.ripples) r.t += dt; this.ripples = this.ripples.filter(r => r.t < 0.7);
+      if (!g) return; const u = g.uniforms;
+      for (let i = 0; i < 6; i++) { const r = this.ripples[i]; if (r) u.uR.value[i].set(r.u, r.v, 0.02 + r.t * 0.85, 0.018 * r.s * (1 - r.t / 0.7)); else u.uR.value[i].set(0, 0, 0, 0); }
+      u.uAspect.value = this.cam.aspect; u.uCA.value = this.ca + (this.caBase || 0); u.uRed.value = this.redAlarm;
+      const e = this.env || {}, low = !!Save.data.lowfx, sd = this.skyMat.uniforms.uSunDir.value, p = this._sv || (this._sv = new V3());
+      p.copy(sd).multiplyScalar(15000).add(this.cam.position).project(this.cam);
+      const onScreen = p.z < 1 && Math.abs(p.x) < 1.6 && Math.abs(p.y) < 1.6;
+      u.uSunUV.value.set((p.x + 1) / 2, (p.y + 1) / 2); u.uRays.value = low || !onScreen || this.mode === 'room' ? 0 : (e.rays ?? 0.5) * (this.glare ?? 1) * (1 - clamp((Math.max(Math.abs(p.x), Math.abs(p.y)) - 1) / 0.6, 0, 1));
+      u.uStreak.value = low || this.mode === 'room' ? 0 : (e.streaks ?? 0.6) * (this.glare ?? 1);
+    },
     setQuality() { // GRAPHICS: FANCY (shadows + depth shading) or FAST
       const low = !!Save.data.lowfx; if (!this.r) return; this.r.shadowMap.enabled = !low; this.key.castShadow = !low; if (this.ao) this.ao.enabled = !low;
       this.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
@@ -4555,7 +4620,7 @@ var R3W = null;
   function obj(key, make) { let o = pool.get(key); if (!o) { o = make(); R3.scene.add(o); pool.set(key, o); } o.userData.f = frame; o.visible = true; return o; }
   function own(owner, root) { root.userData.f = frame; pool.set(owner, root); }
   function sweep() { for (const [k, o] of pool) if (o.userData.f !== frame) { R3.scene.remove(o); pool.delete(k); if (k && typeof k === 'object' && k._r3) k._r3 = null; } }
-  function begin() { frame++; }
+  function begin() { frame++; R3.expoWant = 1; R3.glare = 1; }
   // ---------- scenery ----------
   const PROPS3 = {
     crane(g) { const red = STD(0xb8352b, 0.4, 0.5), wh = STD(0xd9d4c8, 0.3, 0.5), gray = STD(0x9aa2ab, 0.5, 0.5);
@@ -4815,7 +4880,7 @@ const BIND3 = {
   fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   punch: ['KeyJ', 'KeyZ', 'MouseL', 'PadA', 'TPunch'], rocket: ['KeyK', 'KeyX', 'PadX', 'TRocket'], weapon: ['KeyL', 'KeyC', 'PadY', 'TWeapon'],
   dash: ['Space', 'PadB', 'TDash'], block: ['ShiftLeft', 'ShiftRight', 'MouseR', 'PadLB', 'PadLT', 'TBlock'],
-  grab: ['KeyE', 'KeyF', 'PadUp', 'PadR3', 'TGrab'], ult: ['KeyQ', 'KeyI', 'KeyU', 'KeyV', 'PadRB', 'PadRT', 'TUlt'],
+  grab: ['KeyE', 'KeyF', 'PadUp', 'PadR3', 'TGrab'], ult: ['KeyQ', 'KeyI', 'KeyU', 'PadRB', 'PadRT', 'TUlt'],
 };
 const held3 = a => BIND3[a].some(c => Input.down.has(c));
 const hit3 = a => BIND3[a].some(c => Input.pressed.has(c));
@@ -4849,11 +4914,12 @@ const FX3 = {
   },
   smoke(x, y, z, n = 6, col = 'rgba(40,44,52,0.6)', big = 1) { for (let i = 0; i < n; i++) sp3({ type: 'smoke', x: x + rand(-14, 14), y: y + rand(-10, 10), z: z + rand(-14, 14), vx: rand(-40, 40), vy: rand(30, 110), vz: rand(-40, 40), life: rand(0.8, 1.8), size: rand(14, 32) * big, grow: 40 * big, col }); },
   ring(x, z, r, col) { sp3({ type: 'ring', x, y: 0, z, life: 0.7, size: r, col }); },
-  shock(x, y, z, r, col = '#9ef') { sp3({ type: 'shock', x, y, z, life: 0.45, size: r, col }); },
+  shock(x, y, z, r, col = '#9ef') { sp3({ type: 'shock', x, y, z, life: 0.45, size: r, col }); if (r >= 280 && R3 && R3.on) R3.ripple(x, y, z, Math.min(1.4, r / 450)); }, // big shockwaves ripple the screen
   flash(x, y, z, r, col = '#fff', life = 0.18) { sp3({ type: 'flash', x, y, z, life, size: r, col }); if (R3 && R3.flashAt3) R3.flashAt3(x, y, z, col, Math.min(2.5, r / 120)); },
   embers(x, y, z, n, col = '#ff9a3a') { for (let i = 0; i < n; i++) sp3({ type: 'ember', x: x + rand(-20, 20), y: y + rand(-20, 20), z: z + rand(-20, 20), vx: rand(-80, 80), vy: rand(40, 200), vz: rand(-80, 80), g: 40, drag: 0.5, life: rand(0.6, 1.6), size: rand(1.5, 3.5), col }); },
   debris(x, y, z, n, col = '#3a3f48') { for (let i = 0; i < n; i++) sp3({ type: 'debris', x, y, z, vx: rand(-420, 420), vy: rand(200, 700), vz: rand(-420, 420), g: -1400, life: rand(0.7, 1.4), size: rand(4, 12), col, rot: rand(TAU), vr: rand(-12, 12) }); },
   puff(x, y, z, col, size = 10, life = 0.35) { sp3({ type: 'glow', x, y, z, life, size, col }); },
+  breath(x, y, z, dx, dz, n = 3) { for (let i = 0; i < n; i++) sp3({ type: 'smoke', x: x + rand(-10, 10), y: y + rand(-10, 10), z: z + rand(-10, 10), vx: dx * rand(90, 170) + rand(-20, 20), vy: rand(10, 50), vz: dz * rand(90, 170) + rand(-20, 20), life: rand(1.2, 2), size: rand(14, 24), grow: 46, col: 'rgba(205,215,228,0.32)' }); }, // steaming monster breath
 };
 function updateP3(dt) {
   const t = World.t;
@@ -4881,6 +4947,7 @@ function updateP3(dt) {
 Object.assign(BIND3, {
   kick: ['KeyR', 'KeyO', 'PadRight'],
   target: ['Tab', 'PadBack', 'TTarget'],          // switch which monster you are locked on to
+  view: ['KeyV', 'PadL3', 'TView'],                // cockpit view on / off
   emote1: ['Digit1'], emote2: ['Digit2'], emote3: ['Digit3'], emote4: ['Digit4'],
 });
 const ACTS3 = ['fwd', 'back', 'left', 'right', 'punch', 'rocket', 'weapon', 'dash', 'block', 'grab', 'ult', 'kick', 'target', 'emote1', 'emote2', 'emote3', 'emote4'];
@@ -4984,12 +5051,13 @@ class Mech3 {
   gapTo(K) { return Math.hypot(K.x - this.x, K.z - this.z) - K.rad - this.rad; }
   startDash(mx, mz, mag) {
     let dx = mx, dz = mz; if (mag < 0.2) { const f = a3f(this.yaw); dx = -f[0]; dz = -f[1]; } else { dx /= mag; dz /= mag; }
-    this.dashX = dx; this.dashZ = dz; this.set('dash'); Sound.play('dashSfx'); this.inv = 0.26;
+    this.dashX = dx; this.dashZ = dz; this.set('dash'); Sound.play('dashSfx'); this.inv = 0.26; if (this === F.me && R3) R3.punch(0.12, 7);
     this.dashCd = (this.d.fast ? 0.45 : 0.75) * this.mods.dashCd; FX3.splash(this.x, this.z, 14, 0.7);
   }
   update(dt) {
     const C = this.ctl || LocalCtl, s = this.d.scale;
-    this.st += dt; this.counterT = (this.counterT || 0) - dt; this.flashT -= dt; this.inv -= dt; this.dashCd -= dt; this.blockT += dt; this.bufT -= dt; this.chainT -= dt; this.engageT = (this.engageT || 0) - dt;
+    this.st += dt; this.counterT = (this.counterT || 0) - dt; this.flashT -= dt; this.pdCd = (this.pdCd || 0) - dt;
+    if (this.flowT > 0) { this.flowT -= dt; if (chance(0.5)) { const [hx, hz] = this.local(60 * this.d.scale, (chance(0.5) ? 1 : -1) * 60 * this.d.scale); FX3.puff(hx, this.y + rand(150, 280) * this.d.scale, hz, this.cols.glow, 10, 0.35); } if (this.flowT <= 0 && this === F.me && R3) R3.caBase = 0; } this.inv -= dt; this.dashCd -= dt; this.blockT += dt; this.bufT -= dt; this.chainT -= dt; this.engageT = (this.engageT || 0) - dt;
     if (this.chainT <= 0) this.chain = 0;
     if (this.bufT <= 0) this.buf = null;
     if (this.state !== 'ko') this.energy = Math.min(100, this.energy + dt * 7 * this.mods.regen);
@@ -5008,7 +5076,7 @@ class Mech3 {
     const mx = Math.cos(cy) * ifw + Math.sin(cy) * ir, mz = -Math.sin(cy) * ifw + Math.cos(cy) * ir, mag = Math.min(1, Math.hypot(mx, mz));
     this.mx = mx; this.mz = mz;
     const want = kLive ? this.kYaw() : mag > 0.2 ? yawTo(mx, mz) : this.yaw;
-    let target = this.tpose; const ts = this.tspd;
+    let target = this.tpose; const ts = this.tspd * (this.flowT > 0 ? 0.8 : 1); // FLOW: everything comes out faster
     switch (this.state) {
       case 'idle': case 'walk': {
         this.yaw = turnTo(this.yaw, want, 9 * dt);
@@ -5073,7 +5141,7 @@ class Mech3 {
         approach2(this, mx * 70, mz * 70, 900 * dt);
         target = P({ aN: -0.55, eN: 2.35, lean: -0.14, crouch: 26, aF: 0.95, eF: 1.9, thrust: this.charge * 0.7, glow: this.charge, hN: 0.4, kN: 0.6, hF: -0.45, kF: 0.3 });
         if (this.charge >= 1 && Math.floor(Game.t * 10) % 2 === 0) { const [hx, hz] = this.local(-20 * s, 64 * s); FX3.sparks(hx, this.y + 240 * s, hz, 1, this.cols.glow, 3); }
-        if (!ctl.rocketH || ctl.rocketR) { this.set('rocket'); Sound.play('whoosh', 0.7); Sound.play('dashSfx'); const f = a3f(this.yaw), v = 500 + 600 * this.charge; this.vx = f[0] * v; this.vz = f[1] * v; }
+        if (!ctl.rocketH || ctl.rocketR) { this.set('rocket'); Sound.play('whoosh', 0.7); Sound.play('dashSfx'); const f = a3f(this.yaw), v = 500 + 600 * this.charge; this.vx = f[0] * v; this.vz = f[1] * v; if (this === F.me && R3) R3.punch(0.2 + this.charge * 0.4, 4 + this.charge * 6); }
         if (ctl.block) this.set('block');
         break;
       }
@@ -5210,7 +5278,7 @@ class Mech3 {
   coopUlt(ctl) { // co-op drift: overdrive fires only when BOTH pilots press their key together
     if (!Run.coop || F.training || this.ctl) return ctl.ult;
     this.ultL = Math.max(0, (this.ultL || 0) - STEP); this.ultR = Math.max(0, (this.ultR || 0) - STEP);
-    if (Input.pressed.has('KeyQ') || Input.pressed.has('KeyV')) this.ultL = 0.45; if (Input.pressed.has('KeyI') || Input.pressed.has('KeyU') || Input.pressed.has('PadRB') || Input.pressed.has('PadRT')) this.ultR = 0.45;
+    if (Input.pressed.has('KeyQ')) this.ultL = 0.45; if (Input.pressed.has('KeyI') || Input.pressed.has('KeyU') || Input.pressed.has('PadRB') || Input.pressed.has('PadRT')) this.ultR = 0.45;
     if (this.sync >= 100 && (this.ultL > 0) !== (this.ultR > 0) && !this.waitSaid) { this.waitSaid = true; F.banner('DRIFT SYNC: BOTH PILOTS PRESS!', '#7ff', 1.2); }
     if (this.ultL > 0 && this.ultR > 0) { this.ultL = this.ultR = 0; this.waitSaid = false; F.banner('DRIFT SYNC!', '#7ff'); return true; } return false;
   }
@@ -5249,13 +5317,13 @@ class Mech3 {
   }
   dropHeld() { const it = this.held; if (!it) return; this.held = null; it.held = null; it.state = 'fall'; const [x, z] = this.local(100); it.x = x; it.z = z; it.y = 300; it.vy = 150; it.yaw = this.yaw + Math.PI / 2; }
   startCombo(name) { this.set(name); this.combo = name; Sound.play('whoosh', name === 'upper' ? 0.7 : 1); Sound.play('servo'); }
-  footstep() { Sound.play('step', this.d.heavy ? 1.2 : 0.8); const [fx, fz] = this.local(10, (Math.floor(this.walkPh / Math.PI) % 2 ? 30 : -30) * this.d.scale); FX3.splash(fx, fz, 6, 0.4); FX3.ring(fx, fz, 110 * this.d.scale, 'rgba(220,240,255,0.45)'); Cam.shake(this.d.heavy ? 0.08 : 0.04); }
+  footstep() { if (this === F.me && R3) { R3.bump = Math.min(16, R3.bump + (this.d.heavy ? 9 : 6)); if (typeof COCKPIT !== 'undefined') COCKPIT.shake = Math.min(1, COCKPIT.shake + 0.12); } if (chance(0.25)) Sound.play('hiss'); Sound.play('step', this.d.heavy ? 1.2 : 0.8); const [fx, fz] = this.local(10, (Math.floor(this.walkPh / Math.PI) % 2 ? 30 : -30) * this.d.scale); FX3.splash(fx, fz, 6, 0.4); FX3.ring(fx, fz, 110 * this.d.scale, 'rgba(220,240,255,0.45)'); Cam.shake(this.d.heavy ? 0.08 : 0.04); }
   meleeCheck(fw, up, r, dmg, kb, poise, kind, breaker) {
     const s = this.d.scale, [ax, az] = this.local(fw * s), f = a3f(this.yaw), sph = { x: ax, y: this.y + up * s, z: az, r: r * s };
-    const atk = { dmg: dmg * this.d.power * this.mods.dmg, kb, poise, dx: f[0], dz: f[1], kind, breaker, by: this };
+    const atk = { dmg: dmg * this.d.power * this.mods.dmg * (this.flowT > 0 ? 1.15 : 1), kb, poise, dx: f[0], dz: f[1], kind, breaker, by: this };
     let res = F.hitKaiju(sph, atk);
     if (F.hitWorld) { const w = F.hitWorld(sph, atk); if (!res && w) { this.hasHit = true; return null; } } // smashing buildings in the city
-    if (res) { this.hasHit = true; this.energy = Math.min(100, this.energy + 2.5); this.chain++; this.chainT = 1.2; this.stats.maxCombo = Math.max(this.stats.maxCombo, this.chain); if (this.mods.shock) F.shockArc(res); if (kind === 'swing') this.useHeld(); }
+    if (res) { this.hasHit = true; this.energy = Math.min(100, this.energy + 2.5); this.chain++; this.chainT = 1.2; this.stats.maxCombo = Math.max(this.stats.maxCombo, this.chain); if (this.mods.shock) F.shockArc(res); if (kind === 'swing') this.useHeld(); this.comboTier(); }
     return res;
   }
   // ---------- weapons ----------
@@ -5361,6 +5429,7 @@ class Mech3 {
   endUlt() { this.set('idle'); this.inv = 0.4; this.y = 0; F.endUlt(this); }
   // ---------- taking hits ----------
   receive(a) { // a: { dmg, kb, sx, sz (where the hit came from), blockable, down, stun, grab }
+    if (this.state === 'dash' && this.inv > 0 && this.pdCd <= 0 && this.hp > 0) { this.perfectDodge(); return 'miss'; } // dashed through it at the last moment
     if (this.hp <= 0 || this.inv > 0 || ['ult', 'ko', 'drop', 'win', 'down'].includes(this.state)) return 'miss';
     const facingIt = Math.abs(wrapA(yawTo(a.sx - this.x, a.sz - this.z) - this.yaw)) < 1.75;
     let px = this.x - a.sx, pz = this.z - a.sz, pl = Math.hypot(px, pz); if (pl < 1) { const f = a3f(this.yaw); px = -f[0]; pz = -f[1]; pl = 1; } const ux = px / pl, uz = pz / pl;
@@ -5372,12 +5441,27 @@ class Mech3 {
       Sound.play('clang', 1); this.addSync(1); if (this.hp <= 0) this.hp = 1; return 'block';
     }
     const dmg = a.dmg * this.mods.armor; this.hp -= dmg; this.stats.taken += dmg; this.sync = Math.max(0, this.sync - 5); this.flashT = 0.08;
+    if (this.flowT > 0) { this.flowT = 0; if (this === F.me && R3) R3.caBase = 0; F.banner('FLOW BROKEN', '#ff9a9a', 0.8, this.seat); }
+    if (this === F.me && R3) R3.punch(0.5 + dmg / 30, -2);
     Sound.play('hurt'); this.chain = 0;
     if (chance(0.6) && this.scars.length < 12) this.scars.push({ x: rand(-44, 54), y: rand(-142, -62), r: rand(TAU), s: rand(7, 15) });
     if (this.hp <= 0) { this.hp = 0; this.dropHeld(); this.set('ko'); this.vx = ux * 120; this.vz = uz * 120; return 'ko'; }
     if (a.kb >= 330 || a.down) { this.dropHeld(); this.set('down'); this.vx = ux * a.kb * 0.9; this.vz = uz * a.kb * 0.9; this.yaw = yawTo(-ux, -uz); }
     else { this.set('hurt'); this.stun = a.stun || 0.38; this.vx = ux * a.kb; this.vz = uz * a.kb; }
     return 'hit';
+  }
+  comboTier() { // combo milestones; ten hits in a row puts the pilots in FLOW
+    const c = this.chain, me = this.seat;
+    if (c === 5) F.banner('NICE!', '#9ef', 0.7, me);
+    if (c >= 10 && !(this.flowT > 0)) { this.flowT = 6; this.addSync(15); F.banner('FLOW STATE!', this.cols.glow, 1.6, me); Sound.play('ultStart'); if (this === F.me && R3) { R3.punch(0.7, 6); R3.caBase = 0.22; } Music.intensity = Math.max(Music.intensity, 2); }
+    else if (this.flowT > 0) this.flowT = Math.max(this.flowT, 4.5);
+    if (c === 20) F.banner('UNSTOPPABLE!', '#ffd23a', 1.2, me); if (c === 30) F.banner('LEGENDARY!', '#ff7ad8', 1.4, me);
+  }
+  perfectDodge() {
+    this.pdCd = 1.1; this.dashCd = 0; this.counterT = 0.7; this.addSync(10); this.stats.parries++;
+    F.banner('PERFECT DODGE!  J TO COUNTER', '#7ff', 1, this.seat); Sound.play('whoosh', 1.6); Sound.play('parry');
+    for (let i = 0; i < 6; i++) FX3.puff(this.x - this.dashX * i * 26, this.y + 200 * this.d.scale, this.z - this.dashZ * i * 26, this.cols.glow, 26 - i * 3, 0.5); // after-images
+    if (!F.net) { F.slow = 0.3; F.slowT = 0.45; } if (this === F.me && R3) R3.punch(0.6, 4);
   }
   addSync(v) { const was = this.sync; this.sync = Math.min(100, this.sync + v * this.mods.sync); if (was < 100 && this.sync >= 100) F.onSyncFull(this); }
 }
@@ -5499,7 +5583,8 @@ class Kaiju3 {
         if (M.state === 'down' && gap < 280) { fwd = -0.8; this.aiT = Math.max(this.aiT, 0.35); }
         const spd = this.d3.speed * (this.phase > 1 ? 1.2 : 1), f = a3f(this.yaw), r = [Math.sin(this.yaw), Math.cos(this.yaw)];
         approach2(this, (f[0] * fwd + r[0] * side) * spd, (f[1] * fwd + r[1] * side) * spd, 500 * dt);
-        const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03;
+        const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03; this.stepFx();
+        this.breathT = (this.breathT || rand(1, 3)) - dt; if (this.breathT <= 0) { this.breathT = rand(2.2, 3.8); const m = this.mouth(), fw = a3f(this.yaw); FX3.breath(m.x, m.y, m.z, fw[0], fw[1], 3); } // steaming breath
         if (this.behindT > 1.1) { this.behindT = 0; this.startMove(PIVOT3); break; }
         if (this.aiT <= 0 && M.state !== 'ko' && M.state !== 'down') this.think(gap, rel);
         break;
@@ -5529,13 +5614,14 @@ class Kaiju3 {
         const M = this.grabbed; if (!M || M.state !== 'grabbed') { this.grabbed = null; this.set('idle'); this.aiT = 0.6; break; }
         this.grabT -= dt; this.mt += dt;
         if (this.d3.grabAnim) this.d3.grabAnim(this, dt);
+        D(this, 'jaw', 0.5 + Math.sin(this.mt * 11) * 0.5, 22, dt); D(this, 'lean', 0.2, 6, dt); // leaning in, jaws snapping at the glass
         const [hx, hz] = this.local(this.rad + M.rad + 40); M.x = hx; M.z = hz; M.vx = M.vz = 0; M.yaw = yawTo(this.x - M.x, this.z - M.z);
         if (Math.floor(this.mt * 3) > (this.mem.gticks || 0)) { this.mem.gticks = Math.floor(this.mt * 3); M.hp -= this.mem.grabDmg * 0.18; M.flashT = 0.06; Sound.play('clang', 0.6); const c = M.center(); FX3.sparks(c.x, c.y + 40, c.z, 6, '#ffd27a'); Cam.shake(0.12); if (M.hp <= 1) { M.hp = 1; this.grabT = 0; } }
         if (this.grabT <= 0) {
           this.mem.gticks = 0; const escaped = this.mt < this.mem.grabLen - 0.05, f = a3f(this.yaw);
           this.grabbed = null; M.grabber = null;
           if (escaped) { M.set('idle'); M.vx = f[0] * 500; M.vz = f[1] * 500; M.inv = 0.5; this.set('stagger'); this.stunT = 0.9; F.radio('escape', M); Sound.play('parry'); }
-          else { M.set('idle'); M.receive({ dmg: this.mem.grabDmg, kb: 420, sx: this.x, sz: this.z, down: true }); Cam.shake(0.8); this.set('idle'); this.aiT = 0.8; }
+          else { M.set('idle'); M.receive({ dmg: this.mem.grabDmg, kb: 420, sx: this.x, sz: this.z, down: true }); Cam.shake(0.8); this.set('idle'); this.aiT = 0.8; F.banner('COCKPIT BREACH!', '#ff4a4a', 1.6, M.seat); Sound.play('glass'); }
         }
         break;
       }
@@ -5647,7 +5733,17 @@ class Kaiju3 {
     if (chance(dt * 12)) { const c = this.aimPoint(); FX3.blood(c.x + rand(-80, 80), c.y, c.z + rand(-80, 80), 3, this.def.blood); }
     if (this.st > 1.3 && !this.mem.dsplash) { this.mem.dsplash = 1; FX3.splash(this.x, this.z, 90, 2.5); Sound.play('splash', 2.5); Cam.shake(0.7); }
   }
-  roar(size = 1, pitch) { Sound.play('roar', size, pitch || this.def.pitch || 1); Cam.shake(0.35 * size); this.a.jaw = 1; F.roarT = 1.2; }
+  roar(size = 1, pitch) { // the air itself shudders
+    Sound.play('roar', size, pitch || this.def.pitch || 1); Cam.shake(0.35 * size); this.a.jaw = 1; F.roarT = 1.2;
+    const m = this.mouth(), me = F.me; FX3.shock(m.x, m.y, m.z, 300 + 140 * size, 'rgba(255,255,255,0.55)'); FX3.breath(m.x, m.y, m.z, a3f(this.yaw)[0], a3f(this.yaw)[1], 8);
+    if (me && me !== this && Math.hypot(me.x - this.x, me.z - this.z) < 1600 && typeof COCKPIT !== 'undefined') { COCKPIT.shake = Math.min(1, COCKPIT.shake + 0.5 * size); if (R3) R3.punch(0.4 * size, 3); }
+  }
+  mouth() { const hs = this.hurtSpheres(), h = hs[hs.length - 1] || this.aimPoint(), f = a3f(this.yaw); return { x: h.x + f[0] * h.r * 0.8, y: h.y, z: h.z + f[1] * h.r * 0.8 }; }
+  stepFx() { // heavy footfalls: a thud, a splash, and the ground shakes under nearby robots
+    if (this.walkD - (this.lastStepD || 0) < 230 + this.rad * 0.4) return; this.lastStepD = this.walkD;
+    const [fx, fz] = this.local(rand(-20, 40) * this.scale, (this.mem.sf = -(this.mem.sf || 1)) * this.rad * 0.5); FX3.splash(fx, fz, 8, 0.8 + this.def.height / 900); FX3.ring(fx, fz, this.rad * 1.1, 'rgba(220,240,255,0.4)');
+    const me = F.me, k = this.def.height / 420; Sound.play('thud', 0.6 * k); if (me && me !== this) { const d = Math.hypot(me.x - this.x, me.z - this.z); if (d < 1800) Cam.shake(0.1 * (1 - d / 1800) * k); }
+  }
   drawWarn() {
     if (!this.warn || this.tele < 0.1 || !R3 || !R3.project3) return;
     const q = R3.project3(this.x, this.y + this.def.height * this.scale + 70, this.z); if (q.behind) return;
@@ -5694,7 +5790,7 @@ const BOSS3 = {
           if (!m.go) { m.go = 1; m.x0 = K.x; m.z0 = K.z; Sound.play('roar', 0.6, 1.1); }
           if (t < tl + 1.2 && !K.struck && Math.hypot(K.x - m.x0, K.z - m.z0) < 1500) { K.fwdV(780); if (chance(0.6)) FX3.splash(K.x, K.z, 4, 0.8); const [fx, fz] = K.local(K.rad * 0.6); K.strikeArea({ s: 'circle', x: fx, z: fz, r: K.rad * 0.8 }, { dmg: 12, kb: 330, blockable: true }); return; }
           approach2(K, 0, 0, 2400 * dt); D(K, 'lean', 0, 6, dt); D(K, 'clawN', 0, 6, dt); return t > tl + 1.7; } },
-      std3({ id: 'grab', range: [-80, 200], w: 2, cd: 6, phase: 3, tele: 0.75, act: 0.2, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 16, grabLen: 2.0 },
+      std3({ id: 'grab', range: [-80, 200], w: 2, cd: 6, phase: 2, tele: 0.75, act: 0.2, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 16, grabLen: 2.0 },
         area: K => A3S.sec(K, 240, 0.55),
         pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'clawN', -0.3, 8, dt); D(K, 'pinch', 0, 10, dt); } else if (ph === 'act') { D(K, 'clawN', 1.3, 30, dt); K.fwdV(260); } else { D(K, 'clawN', 0, 5, dt); D(K, 'pinch', 1, 5, dt); } } }),
     ],
@@ -5772,7 +5868,7 @@ const BOSS3 = {
         when: (K, g, rel) => Math.abs(rel) > 1.3, area: K => A3S.around(K, 200),
         pose(K, ph, u, dt) { D(K, 'lean', ph === 'act' ? 0.3 : -0.1, 12, dt); if (ph === 'act') K.yaw += dt * 12; },
         onAct(K) { FX3.splash(K.x, K.z, 30, 1.4); } }),
-      std3({ id: 'bitegrab', range: [-80, 190], w: 2, cd: 6, phase: 3, tele: 0.7, act: 0.22, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 18, grabLen: 2.2 },
+      std3({ id: 'bitegrab', range: [-80, 190], w: 2, cd: 6, phase: 2, tele: 0.7, act: 0.22, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 18, grabLen: 2.2 },
         area: K => A3S.sec(K, 230, 0.5),
         pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'jaw', 1, 8, dt); D(K, 'lean', -0.2, 6, dt); } else if (ph === 'act') { D(K, 'lean', 0.5, 30, dt); K.fwdV(300); } else { D(K, 'lean', 0.1, 5, dt); D(K, 'jaw', 0.2, 5, dt); } } }),
     ],
@@ -5863,7 +5959,7 @@ const BOSS3 = {
         pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'upN', 1.4, 5, dt); D(K, 'upF', 1.4, 5, dt); D(K, 'jaw', 1, 5, dt); } else if (ph === 'act') { D(K, 'upN', -0.4, 30, dt); D(K, 'upF', -0.4, 30, dt); D(K, 'armN', 1.2, 30, dt); D(K, 'armF', 1.2, 30, dt); } else { D(K, 'upN', 0, 3, dt); D(K, 'upF', 0, 3, dt); D(K, 'armN', 0, 3, dt); D(K, 'armF', 0, 3, dt); } },
         onAct(K) { const a = A3S.at(K, 290, 250); FX3.splash(a.x, a.z, 100, 2.6); Sound.play('boom', 1.5); Cam.shake(0.9); F.spawnRing(a.x, a.z, { by: K, col: K.def.blood }); if (K.phase >= 3) F.spawnRing(a.x, a.z, { by: K, col: K.def.blood, delay: 0.45 }); },
         onRec(K) { K.mem.exposed = true; }, onEnd(K) { K.mem.exposed = false; } }),
-      std3({ id: 'hgrab', range: [-80, 240], w: 1.5, cd: 7, phase: 3, tele: 0.8, act: 0.22, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 22, grabLen: 2.3 },
+      std3({ id: 'hgrab', range: [-80, 240], w: 1.5, cd: 7, phase: 2, tele: 0.8, act: 0.22, rec: 0.6, unblock: true, label: 'DODGE!', atk: { grab: true, dmg: 22, grabLen: 2.3 },
         area: K => A3S.sec(K, 260, 0.5),
         pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'armN', -0.4, 8, dt); D(K, 'upN', 0.5, 8, dt); } else if (ph === 'act') { D(K, 'armN', 1.4, 30, dt); D(K, 'upN', 0, 30, dt); } else D(K, 'armN', 0, 5, dt); } }),
       { id: 'abyss', range: [-80, 2000], w: 6, cd: 18, phase: 3, front: 9, when: K => !K.mem.didAbyss || chance(0.25),
@@ -5994,7 +6090,7 @@ Object.assign(Kaiju3.prototype, {
     const want = yawTo(this.wp.x - this.x, this.wp.z - this.z); this.wanderYaw = want;
     this.yaw = turnTo(this.yaw, want, this.d3.turn * 0.7 * dt);
     const f = a3f(this.yaw), spd = this.d3.speed * (Math.abs(wrapA(want - this.yaw)) > 0.8 ? 0.3 : 0.95); approach2(this, f[0] * spd, f[1] * spd, 400 * dt);
-    const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03;
+    const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03; this.stepFx();
     if (this.aiT <= 0) {
       this.aiT = rand(2.5, 5);
       const b = F.nearBuilding && F.nearBuilding(this, this.rad + 260);
@@ -6071,6 +6167,7 @@ function mechBrain(M, sk = 1, fr = Game.frame, grab = true) {
   }
   return { w, mv, cy };
 }
+function viewKey(f) { if (f.me && f.me.team === 'kaiju') f.banner('MONSTERS DO NOT HAVE COCKPITS!', '#ff9a6a', 1); else COCKPIT.toggle(); } // V
 class Fight3 extends Fight {
   enter() {
     F = this; const def = this.def; this.is3 = true;
@@ -6093,6 +6190,7 @@ class Fight3 extends Fight {
     Music.play(def.id === 'hadal' || this.double ? 'boss' : 'fight');
     if (this.retry) { this.it = 0.9; for (const M of this.mechs) M.dropT = 0.9; }
     this.knid = 0; for (const K of this.kaijus) K.nid = ++this.knid;
+    COCKPIT.reset();
   }
   // ---------------- who is fighting ----------------
   setupRoster() {
@@ -6172,6 +6270,7 @@ class Fight3 extends Fight {
     FX3.sparks(pt.x, pt.y, pt.z, Math.round(8 * pow), '#ffe6a0', 8, -dx, -dz);
     FX3.flash(pt.x, pt.y, pt.z, 70 * pow, '#ffffff', 0.12);
     Sound.play('hit', pow); Cam.shake(0.18 * pow * (mine ? 1 : 0.4)); if (mine) Cam.kick(0, -4 * pow);
+    if (mine && R3 && R3.on) { if (pow >= 1.15) R3.ripple(pt.x, pt.y, pt.z, pow * 0.8); R3.punch(pow * 0.3, -pow * 1.8); if (atk.breaker || pow >= 1.6) R3.impactT = 0.09; } // heavy hits warp the air
     if (atk.breaker) { this.banner('BREAKER!', '#ffd23a'); FX3.shock(pt.x, pt.y, pt.z, 220, '#ffd23a'); }
   }
   shockArc(pt) { if (!pt) return; FX3.sparks(pt.x, pt.y, pt.z, 6, '#9ff', 10); const K = pt.K || this.kaiju; if (kaijuLive(K) && chance(0.35)) { K.hp -= 3; this.popup('ZAP', pt.x + 20, pt.y + 60, pt.z, '#9ff', 18); if (K.hp <= 0) { K.hp = 0; K.die(); } } }
@@ -6254,7 +6353,8 @@ class Fight3 extends Fight {
     if (this.bots) this.bots(dt);
     updateP3(dt);
     if (this.phase === 'intro') this.updateIntro(dt);
-    if (this.phase === 'fight') { this.time += dt; if (Input.pressed.has('KeyH')) this.hint = this.hint ? 0 : 1; if (this.edgeT > 0 && !this.saidEdge) { this.saidEdge = true; this.radio('edge'); } }
+    if (this.phase === 'fight') { this.time += dt; if (Input.pressed.has('KeyH') && !this.chatting) this.hint = this.hint ? 0 : 1; if (this.edgeT > 0 && !this.saidEdge) { this.saidEdge = true; this.radio('edge'); } }
+    if (hit3('view') && !this.chatting && !this.paused) viewKey(this);
     this.edgeT = Math.max(0, this.edgeT - dt);
     for (const M of this.mechs) { if (M.gone) continue; if (M.state === 'drop') this.updateDrop(M, dt); else M.update(dt); }
     for (const K of this.kaijus) if (K.state !== 'hidden' && !K.gone) K.update(dt);
@@ -6583,7 +6683,7 @@ class Roam3 extends Fight3 {
     this.camYaw = Math.PI / 2; this.edgeT = 0; this.saidEdge = true; this.view = null; this.finisher = null; this.moveList = false; this.training = false; this.versus = true;
     this.wildOn = this.o.wild !== false; this.wildT = 22; this.wanted = 0; this.wantedT = 0; this.smashed = 0; this.photo = null; this.overlay = drawRoamOverlay;
     this.extraHints = ['TAB  lock on  ·  1-4  emotes', 'T  time of day  ·  {<} {>}  turn camera'];
-    this.chat = []; this.knid = 0; for (const K of this.kaijus) K.nid = ++this.knid;
+    this.chat = []; this.knid = 0; for (const K of this.kaijus) K.nid = ++this.knid; COCKPIT.reset();
     Cam.trauma = 0; Music.play('title');
     this.banner('CITY SANDBOX — ' + roamTimeName(env), '#7ff', 2.4);
   }
@@ -6806,7 +6906,7 @@ class Roam3 extends Fight3 {
 // ---------------- overlay (HUD, banners, pause menu) ----------------
 function drawRoamOverlay(f) {
   for (const k of f.kaijus) if (k !== f.me && k.drawWarn && !k.gone) k.drawWarn();
-  if (f.me.team === 'kaiju') drawPKHUD(f); else drawHUD(f);
+  if (f.me.team === 'kaiju') drawPKHUD(f); else drawHUD(f, !!f.cockpitNow); // inside the cockpit its own screens show hull, power and sync
   const bars = f.me.team === 'mech' && f.kaijus.some(k => !k.player && !k.gone && kaijuLive(k) && Math.hypot(k.x - f.me.x, k.z - f.me.z) < 3200); // a boss bar takes the top of the screen
   if (!bars) { ctx.save(); ctx.fillStyle = 'rgba(4,12,20,0.55)'; ctx.fillRect(16, 12, 330, 52);
   txt('PORT HARLAN  ·  ' + roamTimeName(f.env) + (f.net ? '  ·  ONLINE' : ''), 28, 28, 14, '#7ff', 'left', FONT_M, 1, 2);
@@ -7077,6 +7177,7 @@ var R3A = null;
   function cameraWant(f) {
     const me = f.me || f.mech;
     if (f.photo) return f.photo;
+    if (COCKPIT.active(f)) { const c = COCKPIT.cam(f); if (c) return c; } // inside the robot's head
     if (me && me.team === 'kaiju') return kaijuCam(f, me);
     const M = me, K = f.kaiju;
     const behind0 = (yaw, dist, h, side, lookF, lookH) => { const fw = a3f(yaw), r = [Math.sin(yaw), Math.cos(yaw)]; return { px: M.x - fw[0] * dist + r[0] * side, py: Math.max(M.y, 0) + h, pz: M.z - fw[1] * dist + r[1] * side, lx: M.x + fw[0] * lookF + r[0] * side * 0.2, ly: lookH, lz: M.z + fw[1] * lookF + r[1] * side * 0.2 }; };
@@ -7094,15 +7195,18 @@ var R3A = null;
     if (f.phase === 'won' && f.outT > 2.2) return orbit(M.x, 230, M.z, f.camYaw + Math.PI * 0.85 + (f.outT - 2.2) * 0.18, 860, 280, 1.6);
     if (f.phase === 'won' || f.koT > 0) { const LK = f.lastK || K; return orbit(LK.x, 200 + LK.def.height * LK.scale * 0.25, LK.z, f.camYaw + Math.PI * 0.75 - f.outT * 0.12, 1150 + LK.def.height * LK.scale * 0.7, 360, 2); }
     if (f.phase === 'lost') { const w = behind(f.camYaw + 0.8, 1150, 620, 0, 0, 160); w.k = 1.4; return w; }
-    const d = Math.hypot(K.x - M.x, K.z - M.z), fly = Math.max(0, K.y);
-    const w = behind(f.camYaw, clamp(690 + d * 0.22 + big * 0.35, 750, 1170), 258 + big * 0.38 + fly * 0.4, 255, Math.min(d * 0.45, 700), 205 + big * 0.28 + fly * 0.55); w.k = 7; return w;
+    const d = Math.hypot(K.x - M.x, K.z - M.z), fly = Math.max(0, K.y), cl = 1 - clamp((d - K.rad - M.rad - 80) / 900, 0, 1); // close = the camera drops low and looks UP at it
+    const w = behind(f.camYaw, clamp(690 + d * 0.22 + big * 0.35, 750, 1170), lerp(258 + big * 0.38, 168 + big * 0.2, cl * 0.85) + fly * 0.4, 255 + cl * 55, Math.min(d * 0.45, 700), lerp(205 + big * 0.28, 235 + big * 0.62, cl) + fly * 0.55); w.k = 7; return w;
   }
   function updateCamera(f, rdt) {
     const w = (window.TB && TB.cam) || cameraWant(f), v = f.view || (f.view = Object.assign({}, w)), k = w.k || 5; // TB.cam = test camera override
-    for (const key of ['px', 'py', 'pz', 'lx', 'ly', 'lz']) v[key] = damp(v[key], w[key], k, rdt);
-    const cam = R3.cam, dx = v.lx - v.px, dz = v.lz - v.pz, L = Math.hypot(dx, dz) || 1, rx = -dz / L, rz = dx / L;
-    cam.position.set(v.px + rx * Cam.sx * 1.4, Math.max(95, v.py - Cam.sy * 1.4), v.pz + rz * Cam.sx * 1.4);
+    if (w.snap || v.wasCockpit !== !!w.cockpit) { for (const key of ['px', 'py', 'pz', 'lx', 'ly', 'lz']) v[key] = w[key]; v.wasCockpit = !!w.cockpit; } // the cockpit camera is bolted to the head
+    else for (const key of ['px', 'py', 'pz', 'lx', 'ly', 'lz']) v[key] = damp(v[key], w[key], k, rdt);
+    const cam = R3.cam, dx = v.lx - v.px, dz = v.lz - v.pz, L = Math.hypot(dx, dz) || 1, rx = -dz / L, rz = dx / L, sk = w.cockpit ? 0.45 : 1.4;
+    cam.position.set(v.px + rx * Cam.sx * sk, Math.max(w.cockpit ? 20 : 95, v.py - Cam.sy * sk - (w.cockpit ? 0 : R3.bump)), v.pz + rz * Cam.sx * sk);
     cam.lookAt(v.lx + rx * Cam.sx * 0.5, v.ly - Cam.sy * 0.5, v.lz + rz * Cam.sx * 0.5);
+    if (w.roll) cam.rotateZ(w.roll);
+    R3.setFov((w.fov || 52) + R3.fovKick);
     R3.view.x = v.lx; R3.view.y = v.ly;
   }
   // ---------- per-frame drawing of fight objects ----------
@@ -7212,7 +7316,8 @@ var R3A = null;
       const W3 = R3W; W3.begin(); if (R3.mode !== 'arena') W3.setMode('arena'); if (!R3.warmed) W3.warm(); this.setRoam(!!f.roam);
       const now = performance.now(), rdt = Math.min(0.05, (now - (R3.lastT || now)) / 1000); R3.lastT = now;
       const me = f.me || f.mech, K = f.kaiju;
-      for (const m of f.mechs) if (!m.gone) W3.own(m, R3M.sync(m).root);
+      COCKPIT.holdT -= rdt; const ck = COCKPIT.active(f); f.cockpitNow = ck;
+      for (const m of f.mechs) if (!m.gone) { const R = R3M.sync(m); W3.own(m, R.root); if (R.head) R.head.visible = !(ck && m === f.mech); if (ck && m === f.mech && m.state === 'grabbed') R.root.visible = false; } // hide our own head from the inside (and the whole body while a monster has us: first person)
       for (const k of f.kaijus) if (k.state !== 'hidden' && !k.gone) W3.own(k, R3K.sync(k).root);
       if (f.drawWorld) f.drawWorld(rdt);
       drawProps(f, rdt); drawItems(f); drawProjs(f); drawHazards(f); drawWaves(f); drawBeam(f); drawDecals(f);
@@ -7226,7 +7331,9 @@ var R3A = null;
       let kc; // the helicopter spotlights find the monster you are fighting (or, when you ARE the monster, the robot you are fighting)
       if (me && me.team === 'kaiju') { const T = me.lockOn && mechLive(me.tgt) ? me.tgt : nearestOf(f.mechs.filter(mechLive), me.x, me.z, 2600); kc = T ? T.center() : { x: me.x + a3f(f.camYaw)[0] * 900, y: 150, z: me.z + a3f(f.camYaw)[1] * 900 }; }
       else kc = K && K.state !== 'hidden' && kaijuLive(K) ? K.aimPoint() : { x: me.x, y: 250, z: me.z };
-      R3.focusSpots3(kc.x, kc.y, kc.z);
+      R3.focusSpots3(kc.x, kc.y, kc.z); for (const h of R3.helis) if (h.spot) h.spot.intensity = (ck ? 0.55 : 1.8) * (R3.expo || 1); // up close (cockpit) the searchlights would wash the monster out
+      if (ck) R3.glare = 0.45; // the visor filters glare: the moon or sun low ahead would wash out the glass
+      if (ck && f.mech.state === 'grabbed') R3.expoWant = 0.7; // its face fills the glass: the exposure drops so the jaws don't blow out to white
       const gk = K && kaijuLive(K) ? K : null, bc = R3.parseCol(gk ? gk.def.blood : '#000000'); R3.seaMat.uniforms.uGlowPos.value.set(gk ? gk.x : 0, 0, gk ? gk.z : 0); R3.seaMat.uniforms.uGlowCol.value.setRGB(bc[0] * 0.08, bc[1] * 0.08, bc[2] * 0.08);
       const env = R3.env || ENVS.harbor, sd = R3.skyMat.uniforms.uSunDir.value; if (env.sunDir) sd.set(...env.sunDir).normalize(); else sd.set(env.sun ? 0.2 : 0.3, env.sun ? 0.06 : 0.16, -1).normalize(); R3.seaMat.uniforms.uLight.value.copy(sd); R3.seaMat.uniforms.uSpec.value = env.day ? 0.8 : 0.55; R3.skyMat.uniforms.uSun.value = env.sun ? 1.1 : 0.3; // the moon hangs low over the skyline
       updateCamera(f, rdt); W3.sweep();
@@ -7264,6 +7371,7 @@ function drawFight3(f) {
   ctx.clearRect(0, 0, W, H);
   R3A.render(f);
   Cam.screen();
+  if (!f.cockpitNow && !f.photo) drawLensRain(f, false);
   for (const p of f.pops) { const q = R3.project3(p.x, p.y, p.z); if (!q.behind) txt(p.t, q.x, q.y, p.size, p.col, 'center', FONT_D, Math.min(1, p.life * 2.5)); }
   const M = f.mech;
   if (M && M === f.me && f.phase === 'fight' && M.free && !M.held && !f.photo) {
@@ -7272,9 +7380,216 @@ function drawFight3(f) {
   }
   if (f.photo) { if (f.drawPhoto) f.drawPhoto(); return; }
   if (f.drawTags) f.drawTags();
-  R3W.vignette();
-  if (f.phase === 'fight') drawRadar(f);
+  if (R3.impactT > 0) { R3.impactT -= 1 / 60; const a = R3.impactT / 0.09; ctx.save(); ctx.globalAlpha = 0.22 * a; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 0.5 * a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 28; i++) { const an = i / 28 * TAU + Game.t, r0 = 260 + Math.random() * 120; ctx.moveTo(W / 2 + Math.cos(an) * r0, H / 2 + Math.sin(an) * r0 * 0.6); ctx.lineTo(W / 2 + Math.cos(an) * 900, H / 2 + Math.sin(an) * 540); } ctx.stroke(); ctx.restore(); } // impact frame
+  if (f.cockpitNow) COCKPIT.draw(f, f.mech); else { R3W.vignette(); if (f.phase === 'fight') drawRadar(f); }
   (f.overlay || drawFightOverlay)(f);
+}
+
+// ===================== 21c A3 COCKPIT: pilot the robot from inside its head =====================
+// V switches between the chase camera and the COCKPIT: the camera rides inside the robot's head, your own giant fists
+// swing into view, a holographic HUD floats on the glass, and two pilot gauntlets mirror every punch. The glass cracks
+// when you take hits, rain streams down it, alarms flash when the hull fails — and when a monster grabs you, the view
+// cuts inside so its jaws fill the windscreen. The drop at the start of every fight is seen from the cockpit too.
+const COCKPIT = {
+  cracks: [], drops: [], lastHp: null, lastSeat: null, staticT: 0, shatterT: 0, holdT: 0, shake: 0, frame: null,
+  get on() { return !!Save.data.cockpit; },
+  toggle() { Save.data.cockpit = !Save.data.cockpit; Save.save(); Sound.play('ui', 2); if (F && F.banner) F.banner(Save.data.cockpit ? 'COCKPIT VIEW' : 'CHASE VIEW', '#7ff', 0.9); if (F) F.view = null; },
+  reset() { this.cracks = []; this.drops = []; this.lastHp = null; this.staticT = 0; this.shatterT = 0; this.holdT = 0; },
+  // ---------- glass cracks ----------
+  crack(power, sx, sy) { // a branching crack from (sx, sy) on the glass
+    const n = Math.round(2 + power * 3);
+    for (let b = 0; b < n; b++) {
+      let x = sx + rand(-20, 20), y = sy + rand(-20, 20), a = rand(TAU); const pts = [[x, y]], L = rand(60, 140) * (0.6 + power);
+      for (let d = 0; d < L; d += 14) { a += rand(-0.7, 0.7); x += Math.cos(a) * 14; y += Math.sin(a) * 14; pts.push([x, y]); }
+      this.cracks.push({ pts, w: rand(0.8, 1.8), a: 1 });
+    }
+    this.cracks.push({ star: [sx, sy], r: 8 + power * 10, a: 1 });
+    if (this.cracks.length > 70) this.cracks.splice(0, this.cracks.length - 70);
+  },
+  hitGlass(dmg) { const side = chance(0.5) ? rand(160, 430) : rand(W - 430, W - 160); this.crack(clamp(dmg / 18, 0.3, 1.6), side, rand(150, H - 260)); this.shake = Math.min(1, this.shake + dmg / 25); },
+  breach() { for (let i = 0; i < 5; i++) this.crack(1.4, rand(260, W - 260), rand(140, H - 280)); this.shatterT = 0.5; this.staticT = 1.6; this.shake = 1; Sound.play('glass'); },
+  // ---------- is the cockpit on screen right now? ----------
+  active(f) {
+    const M = f.mech; if (!M || f.me !== M || f.photo || !R3 || !R3.on) return false;
+    if (M.state === 'grabbed') { this.holdT = 0.45; return true; }                     // a monster has you: look it in the eye
+    if (this.holdT > 0) return true;
+    if (f.phase === 'intro' && M.state === 'drop') return true;                           // the drop is seen from inside
+    if (M.state === 'ko' || f.phase === 'won' || f.phase === 'lost' || f.ult || f.finisher) return false; // cinematics stay outside
+    return this.on;
+  },
+  cam(f) { // camera inside the head, looking where the robot looks (or at the monster gripping it)
+    const M = f.mech, R = M._r3; if (!R || !R.head) return null;
+    R.root.updateMatrixWorld(true);
+    const hp = this._hp || (this._hp = new THREE.Vector3()), fw = this._fw || (this._fw = new THREE.Vector3()), up = this._up || (this._up = new THREE.Vector3()), q = this._q || (this._q = new THREE.Quaternion());
+    R.head.getWorldPosition(hp); R.head.getWorldQuaternion(q);
+    fw.set(1, 0, 0).applyQuaternion(q); up.set(0, 1, 0).applyQuaternion(q);
+    const G = M.state === 'grabbed' && M.grabber, s = MECHS[M.id].scale;
+    let px = hp.x + fw.x * 26 * s + up.x * 30 * s, py = hp.y + fw.y * 26 * s + up.y * 30 * s, pz = hp.z + fw.z * 26 * s + up.z * 30 * s, lx, ly, lz;
+    if (G) { // in a monster's grip: its face fills the glass, jaws snapping right in front (never inside its head)
+      const RK = G._r3, hb = this._hb || (this._hb = new THREE.Box3()), c = this._hc || (this._hc = new THREE.Vector3());
+      let dx = M.x - G.x, dz = M.z - G.z; const dl = Math.hypot(dx, dz);
+      if (dl < 1) { const g = a3f(G.yaw); dx = g[0]; dz = g[1]; } else { dx /= dl; dz /= dl; }
+      let front = -1e9, fs = 0, ys = 0, n = 0, ylo = 1e9, yhi = -1e9; const v = this._v || (this._v = new THREE.Vector3());
+      const add = (x, y, z) => { const fd = (x - G.x) * dx + (z - G.z) * dz; front = Math.max(front, fd); fs += fd; ys += y; n++; ylo = Math.min(ylo, y); yhi = Math.max(yhi, y); };
+      if (RK && RK.head) { hb.setFromObject(RK.head); hb.getCenter(c); add(c.x, c.y, c.z); ylo = Math.min(ylo, hb.min.y); yhi = Math.max(yhi, hb.max.y); for (const X of [hb.min.x, hb.max.x]) for (const Z of [hb.min.z, hb.max.z]) front = Math.max(front, (X - G.x) * dx + (Z - G.z) * dz); } // the tip of the snout
+      if (RK && RK.eyes) for (const e of RK.eyes) if (e && e.isObject3D) { e.getWorldPosition(v); add(v.x, v.y, v.z); } // a crab's eye stalks
+      if (RK && RK.mouth) { RK.mouth.getWorldPosition(v); add(v.x, v.y, v.z); }
+      if (!n) { const a = G.aimPoint(); add(a.x, a.y, a.z); ylo = a.y - 80; yhi = a.y + 80; }
+      const fwd = fs / n, fy = ys / n, span = clamp(yhi - ylo, 80, 260), far = Math.max(front + 40, RK && RK.head ? fwd + span * 0.8 + 30 : fwd + span * 1.1 + 40); // the face fills the glass, the teeth just clear of it
+      const hd = !!(RK && RK.head); px = G.x + dx * far; pz = G.z + dz * far; py = fy + clamp(hp.y - fy, 0, 200) * (hd ? 0.2 : 0.35) + (hd ? 0 : span * 0.1);
+      lx = G.x + dx * fwd; ly = fy - span * (hd ? 0.18 : 0.1); lz = G.z + dz * fwd; // look it in the face, a little down toward the jaws
+    } else {
+      const T = M.tgt(); let pitch = Math.atan2(fw.y, Math.hypot(fw.x, fw.z)) * 0.55;
+      if (T && M.state !== 'dash') { const c = T.aimPoint(), d = Math.hypot(c.x - px, c.z - pz) || 1; pitch = lerp(pitch, Math.atan2(c.y - py, d), 0.55); }
+      const yaw = Math.atan2(-fw.z, fw.x), cp = Math.cos(pitch); lx = px + Math.cos(yaw) * cp * 900; ly = py + Math.sin(pitch) * 900; lz = pz - Math.sin(yaw) * cp * 900;
+    }
+    const roll = clamp(-(M.pose.tilt || 0) * 0.6 + Math.sin(Game.t * 1.3) * 0.004, -0.4, 0.4);
+    return { px, py, pz, lx, ly, lz, k: 60, snap: true, fov: 66, roll, cockpit: true };
+  },
+  // ---------- the frame of the cockpit (drawn once, reused every frame) ----------
+  buildFrame() {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const metal = (y0, y1, a, b) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, a); gr.addColorStop(1, b); return gr; };
+    const poly = (pts, fill, edge) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = 2; g.stroke(); } };
+    const vg = g.createRadialGradient(W / 2, H * 0.45, H * 0.32, W / 2, H * 0.45, W * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,8,14,0.55)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    poly([[0, 0], [W, 0], [W, 40], [W * 0.66, 56], [W * 0.34, 56], [0, 40]], metal(0, 60, '#1c232c', '#0b0f14'), 'rgba(120,200,255,0.18)');
+    poly([[W / 2 - 170, 0], [W / 2 + 170, 0], [W / 2 + 140, 74], [W / 2 - 140, 74]], metal(0, 74, '#232b35', '#0d1218'), 'rgba(120,200,255,0.25)');
+    for (const s of [1, -1]) { const X = x => s > 0 ? x : W - x; poly([[X(0), 36], [X(126), 44], [X(64), H * 0.63], [X(0), H * 0.72]], metal(40, H * 0.7, '#161c24', '#07090d'), 'rgba(120,200,255,0.16)');
+      for (let i = 0; i < 6; i++) { const t = i / 5, x = lerp(110, 62, t), y = lerp(70, H * 0.6, t); g.fillStyle = '#3a4552'; g.beginPath(); g.arc(X(x - 14), y, 3, 0, TAU); g.fill(); }
+      g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(122), 48); g.lineTo(X(62), H * 0.62); g.stroke(); }
+    poly([[0, H - 152], [W * 0.2, H - 124], [W * 0.38, H - 104], [W * 0.62, H - 104], [W * 0.8, H - 124], [W, H - 152], [W, H], [0, H]], metal(H - 152, H, '#1a212a', '#06080b'), 'rgba(120,200,255,0.22)');
+    for (const [x, w] of [[86, 260], [W - 346, 260]]) { g.fillStyle = 'rgba(4,16,24,0.92)'; g.fillRect(x, H - 118, w, 84); g.strokeStyle = 'rgba(95,243,255,0.35)'; g.lineWidth = 1.5; g.strokeRect(x, H - 118, w, 84); }
+    g.fillStyle = 'rgba(4,16,24,0.95)'; g.beginPath(); g.arc(W / 2, H - 52, 54, 0, TAU); g.fill(); g.strokeStyle = 'rgba(95,243,255,0.4)'; g.stroke();
+    for (let i = 0; i < 18; i++) { g.fillStyle = i % 5 === 0 ? 'rgba(255,90,90,0.8)' : 'rgba(95,243,255,0.35)'; g.fillRect(W * 0.38 + 8 + i * 15, H - 96, 8, 3); }
+    const rf = g.createLinearGradient(W * 0.15, 60, W * 0.45, H * 0.6); rf.addColorStop(0, 'rgba(255,255,255,0.035)'); rf.addColorStop(0.5, 'rgba(255,255,255,0)'); g.fillStyle = rf; g.beginPath(); g.moveTo(W * 0.18, 56); g.lineTo(W * 0.34, 56); g.lineTo(W * 0.12, H * 0.62); g.lineTo(W * 0.04, H * 0.62); g.closePath(); g.fill();
+    return (this.frame = c);
+  },
+  // ---------- the pilots' gauntlets (they move with the robot's arms) ----------
+  gauntlet(side, ext, up, glow, hitJolt) {
+    const bx = side > 0 ? W * 0.7 : W * 0.3, by = H + 60, tx = lerp(bx, W / 2 + side * 70, ext * 0.75), ty = lerp(H - 150 - up * 60, H * 0.48, ext * 0.8) + hitJolt, s = lerp(1, 0.62, ext);
+    ctx.save(); ctx.translate(tx, ty); ctx.rotate(-side * lerp(0.35, 0.08, ext)); ctx.scale(s * side, s);
+    ctx.fillStyle = '#1b222b'; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-34, 30); ctx.lineTo(34, 30); ctx.lineTo(50, (by - ty) / s + 40); ctx.lineTo(-50, (by - ty) / s + 40); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2a333e'; rrect(-46, -40, 92, 74, 16); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = '#323d4a'; rrect(-42 + i * 21, -62, 18, 30, 6); ctx.fill(); ctx.stroke(); }
+    ctx.strokeStyle = glow; ctx.lineWidth = 3; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.moveTo(-30, -10); ctx.lineTo(30, -10); ctx.moveTo(0, 30); ctx.lineTo(0, 160); ctx.stroke();
+    ctx.fillStyle = glow; for (const [x, y] of [[-30, -10], [30, -10], [0, 60]]) { ctx.beginPath(); ctx.arc(x, y, 5, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  },
+  // ---------- the whole cockpit overlay ----------
+  draw(f, M) {
+    const t = Game.t, glow = M.cols.glow, fr = clamp(M.hp / M.maxHp, 0, 1);
+    // cracks come from real damage (this works for online friends too: we only watch the hull number)
+    if (this.lastSeat !== M.seat || this.lastHp === null || M.hp > this.lastHp + 25) { this.lastHp = M.hp; this.lastSeat = M.seat; }
+    if (M.hp < this.lastHp - 0.5) { const d = this.lastHp - M.hp; if (this.wasGrabbed && d > 12) this.breach(); else this.hitGlass(d); }
+    this.lastHp = M.hp; this.wasGrabbed = M.state === 'grabbed';
+    if (fr > 0.85) for (const c of this.cracks) c.a = Math.max(0, c.a - 0.004); this.cracks = this.cracks.filter(c => c.a > 0.02);
+    this.shake = Math.max(0, this.shake - 1 / 60 * 2.5);
+    const jx = (Math.random() - 0.5) * this.shake * 14 + (M.state === 'grabbed' ? (Math.random() - 0.5) * 10 : 0), jy = (Math.random() - 0.5) * this.shake * 10;
+    ctx.save(); ctx.translate(jx, jy);
+    drawLensRain(f, true);
+    ctx.save(); ctx.lineCap = 'round';
+    for (const c of this.cracks) {
+      if (c.star) { ctx.globalAlpha = c.a * 0.8; ctx.strokeStyle = 'rgba(230,245,255,0.9)'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, rr = c.r * (0.75 + 0.5 * ((i * 7) % 5) / 5); ctx.moveTo(c.star[0], c.star[1]); ctx.lineTo(c.star[0] + Math.cos(a) * rr, c.star[1] + Math.sin(a) * rr); } ctx.stroke(); continue; }
+      ctx.globalAlpha = c.a * 0.5; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = c.w + 1.5; ctx.beginPath(); c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x + 1, y + 1) : ctx.moveTo(x + 1, y + 1)); ctx.stroke();
+      ctx.globalAlpha = c.a * 0.75; ctx.strokeStyle = 'rgba(225,240,255,0.95)'; ctx.lineWidth = c.w; ctx.beginPath(); c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    }
+    ctx.restore();
+    // holographic target reticle
+    const T = M.state === 'grabbed' ? null : M.tgt(); // no aiming while it has you: nothing between you and the teeth
+    if (T && f.phase !== 'intro') {
+      const c = T.aimPoint(), q = R3.project3(c.x, c.y, c.z);
+      if (!q.behind) { const x = clamp(q.x, 140, W - 140), y = clamp(q.y, 110, H - 200), a = t * 1.5, col = T.warn && T.tele > 0.2 ? T.teleCol : '#7ff';
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.globalAlpha = 0.75; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 46, a, a + 1.2); ctx.moveTo(x + Math.cos(a + Math.PI) * 46, y + Math.sin(a + Math.PI) * 46); ctx.arc(x, y, 46, a + Math.PI, a + Math.PI + 1.2); ctx.stroke();
+        for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.moveTo(x + dx * 64, y + dy * 40); ctx.lineTo(x + dx * 64, y + dy * 58); ctx.lineTo(x + dx * 46, y + dy * 58); ctx.stroke(); }
+        ctx.globalAlpha = 0.9; ctx.lineWidth = 4; ctx.strokeStyle = '#ff5a6a'; ctx.beginPath(); ctx.arc(x, y, 58, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(T.hp / T.maxHp, 0, 1)); ctx.stroke(); ctx.restore();
+        txt(T.name + '  ' + Math.round(Math.hypot(T.x - M.x, T.z - M.z) / 10) + 'M', x, y + 80, 13, col, 'center', FONT_M, 0.85, 2); }
+    } else if (f.phase !== 'intro') { ctx.strokeStyle = 'rgba(120,255,255,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(W / 2 - 14, H * 0.45); ctx.lineTo(W / 2 + 14, H * 0.45); ctx.moveTo(W / 2, H * 0.45 - 14); ctx.lineTo(W / 2, H * 0.45 + 14); ctx.stroke(); }
+    // the pilots' arms, mirroring the robot
+    const reachOf = (a, e) => clamp(((Math.sin(a) * 64 + Math.sin(a + e) * 88) / 152 - 0.66) / 0.34, 0, 1), p = M.pose, jolt = M.flashT > 0 ? 18 : 0;
+    this.gauntlet(1, reachOf(p.aN, p.eN), clamp((p.aN - 0.4) / 2.5, 0, 1), glow, jolt); this.gauntlet(-1, reachOf(p.aF, p.eF), clamp((p.aF - 0.4) / 2.5, 0, 1), glow, jolt);
+    // frame + instruments
+    ctx.drawImage(this.frame || this.buildFrame(), 0, 0, W, H);
+    const hdg = ((-M.yaw * 180 / Math.PI) % 360 + 450) % 360;
+    ctx.save(); ctx.beginPath(); ctx.rect(W / 2 - 130, 8, 260, 30); ctx.clip();
+    for (let d = -60; d <= 60; d += 10) { const v = Math.round(hdg / 10) * 10 + d, x = W / 2 + (v - hdg) * 2.2; ctx.fillStyle = 'rgba(120,255,255,0.7)'; ctx.fillRect(x, 30, 1.5, v % 30 === 0 ? 8 : 4); if (v % 30 === 0) txt(String(((v % 360) + 360) % 360).padStart(3, '0'), x, 20, 11, '#9ff', 'center', FONT_M, 0.85); }
+    ctx.restore();
+    txt(M.d.name + '  ·  ' + (f.net ? 'ONLINE' : f.roam ? 'PORT HARLAN  ·  ' + roamTimeName(f.env) : (World.env && World.env.label) || ''), W / 2, 52, 11, '#9cf', 'center', FONT_M, 0.85, 2);
+    const lx = 98, ly = H - 106; txt('HULL', lx, ly + 4, 11, '#9cf', 'left', FONT_M, 1, 2); bar(lx, ly + 14, 236, 12, fr, null, fr > 0.5 ? '#3fe08a' : fr > 0.25 ? '#ffc43a' : (Math.sin(t * 12) > 0 ? '#ff3b3b' : '#a01818'));
+    const cost = WCOST[M.wk || M.id] * M.mods.cost; txt('POWER  ' + M.d.weapon, lx, ly + 42, 11, '#9cf', 'left', FONT_M, 1, 1); bar(lx, ly + 52, 236, 8, M.energy / 100, null, M.energy >= cost ? '#40d8ff' : '#2a6e88');
+    const rx = W - 334; txt('NEURAL SYNC', rx, ly + 4, 11, '#9cf', 'left', FONT_M, 1, 2); bar(rx, ly + 14, 236, 12, M.sync / 100, null, M.sync >= 100 ? (Math.sin(t * 10) > 0 ? '#fff' : glow) : glow);
+    txt(M.sync >= 100 ? 'OVERDRIVE READY — Q' : M.flowT > 0 ? 'FLOW STATE' : M.chain >= 3 ? M.chain + ' HIT CHAIN' : 'PILOTS ' + (Run.pilot || 'PILOT') + ' + ' + M.d.copilot, rx, ly + 46, 12, M.sync >= 100 || M.flowT > 0 ? '#fff' : '#9cf', 'left', FONT_M, 1, 1);
+    const R = 46, cx = W / 2, cy = H - 52; ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.clip(); const fwv = a3f(M.yaw), rtv = [Math.sin(M.yaw), Math.cos(M.yaw)], sc = R / 2400;
+    const P = (x, z) => { const dx = x - M.x, dz = z - M.z; return [cx + (dx * rtv[0] + dz * rtv[1]) * sc, cy - (dx * fwv[0] + dz * fwv[1]) * sc]; };
+    ctx.strokeStyle = 'rgba(120,255,255,0.18)'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.5, 0, TAU); ctx.stroke();
+    for (const K of f.kaijus) if (kaijuLive(K)) { const [x, y] = P(K.x, K.z); ctx.fillStyle = '#ff3c50'; ctx.beginPath(); ctx.arc(x, y, Math.max(3, K.rad * sc), 0, TAU); ctx.fill(); }
+    for (const o of f.mechs) if (o !== M && mechLive(o)) { const [x, y] = P(o.x, o.z); ctx.fillStyle = o.cols.glow; ctx.fillRect(x - 2, y - 2, 4, 4); }
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.moveTo(cx, cy - 6); ctx.lineTo(cx - 4, cy + 4); ctx.lineTo(cx + 4, cy + 4); ctx.closePath(); ctx.fill(); ctx.restore();
+    // warnings projected on the glass
+    const W8 = f.kaijus.find(k => k.warn && k.tele > 0.2 && kaijuLive(k));
+    if (W8) { const a = 0.55 + 0.45 * Math.sin(t * 24); txtGlow(W8.warn, W / 2, 118, 34, '#fff', W8.teleCol, 'center', FONT_D, a, 6); if (W8.teleCol === '#ff3344') R3.redAlarm = Math.max(R3.redAlarm, 0.25 * a); }
+    if (M.state === 'grabbed') { const G = M.grabber; if (G && G.mem) { // compact alarm along the top of the glass (the monster's eyes stay visible)
+      const y = 158, p = 0.55 + 0.45 * Math.abs(Math.sin(Game.t * 9)); ctx.save(); ctx.fillStyle = 'rgba(46,0,4,0.62)'; ctx.fillRect(W / 2 - 250, y, 500, 58); ctx.strokeStyle = 'rgba(255,70,70,' + p.toFixed(2) + ')'; ctx.lineWidth = 2; ctx.strokeRect(W / 2 - 250, y, 500, 58); ctx.restore();
+      txt('GRAPPLED  -  MASH TO BREAK FREE', W / 2, y + 20, 18, '#ff7070', 'center', FONT_D, 0.6 + 0.4 * p, 1); bar(W / 2 - 220, y + 36, 440, 10, clamp(1 - G.grabT / (G.mem.grabLen || 2), 0, 1), null, '#ffd23a'); } }
+    if (fr < 0.3 && M.state !== 'ko' && Math.floor(t / 0.85) !== this.beat) { this.beat = Math.floor(t / 0.85); Sound.play('heartbeat'); }
+    if (fr < 0.25 && M.state !== 'ko') { R3.redAlarm = Math.max(R3.redAlarm, 0.18 + 0.18 * Math.sin(t * 8)); if (Math.sin(t * 6) > 0) txtGlow('HULL CRITICAL', W / 2, H - 140, 20, '#fff', '#ff3b3b', 'center', FONT_D, 1, 4); }
+    if (f.phase === 'intro' && M.state === 'drop') this.drawBoot(f, M);
+    if (this.staticT > 0) { this.staticT -= 1 / 60; const a = Math.min(1, this.staticT) * 0.5; for (let i = 0; i < 70; i++) { const v = 200 + Math.floor(Math.random() * 55); ctx.fillStyle = `rgba(${v},${v},${v},${a * Math.random()})`; ctx.fillRect(Math.random() * W, Math.random() * H, 20 + Math.random() * 140, 1 + Math.random() * 2); } if (Math.sin(t * 20) > 0) txtGlow('COCKPIT BREACH — SYSTEMS REBOOTING', W / 2, H * 0.3, 24, '#fff', '#ff5a5a', 'center', FONT_D, 1, 3); }
+    if (this.shatterT > 0) { this.shatterT -= 1 / 60; ctx.fillStyle = `rgba(255,255,255,${Math.max(0, this.shatterT)})`; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+    txt('V  chase view', W - 18, H - 12, 10, '#6aa', 'right', FONT_M, 0.7);
+  },
+  drawBoot(f, M) {
+    const T = M.dropT || 0, lines = [[0.05, 'DROP CARRIER RELEASE'], [0.3, 'REACTOR ............ ONLINE'], [0.55, 'MOTION BRIDGE ...... LINKED'], [0.8, 'PILOTS  ' + (Run.pilot || 'PILOT') + ' + ' + M.d.copilot + '  ·  IN SYNC'], [1.05, 'ALTITUDE ' + Math.max(0, Math.round(M.y)) + ' M'], [1.3, 'BRACE FOR SPLASHDOWN']];
+    ctx.save(); ctx.fillStyle = 'rgba(2,10,16,0.35)'; ctx.fillRect(W / 2 - 250, H * 0.3 - 30, 500, lines.length * 30 + 40);
+    lines.forEach(([at, s], i) => { if (T < at) return; const n = Math.min(s.length, Math.floor((T - at) * 70)); txt(s.slice(0, n) + (n < s.length ? '_' : ''), W / 2 - 230, H * 0.3 + i * 30, 17, i === lines.length - 1 ? '#ffd23a' : '#9ff', 'left', FONT_M, 1, 2); });
+    ctx.restore();
+  },
+};
+// ---------- rain on the lens (chase camera) or on the cockpit glass ----------
+function drawLensRain(f, glass) {
+  const e = World.env || {}, amt = (e.rain || 0) * (glass ? 1 : 0.35), D = COCKPIT.drops;
+  if (amt > 0.05) { const n = amt * (glass ? 1.6 : 0.5); for (let i = 0; i < n; i++) if (chance(0.4)) D.push({ x: rand(W), y: rand(-20, H * 0.75), r: rand(2, glass ? 7 : 4.5), vy: 0, life: rand(1.5, 4) }); }
+  for (const d of D) { d.life -= 1 / 60; if (d.r > 4.2) { d.vy = Math.min(d.vy + 3, 160 + d.r * 20); d.y += d.vy / 60; d.x += Math.sin(d.y * 0.05 + d.r) * 0.3; } }
+  for (let i = D.length - 1; i >= 0; i--) if (D[i].life <= 0 || D[i].y > H + 20) D.splice(i, 1);
+  const cap = glass ? 160 : 60; if (D.length > cap) D.splice(0, D.length - cap);
+  ctx.save();
+  for (const d of D) {
+    const a = Math.min(1, d.life);
+    if (d.vy > 30) { ctx.strokeStyle = `rgba(210,235,255,${0.12 * a})`; ctx.lineWidth = d.r * 0.8; ctx.beginPath(); ctx.moveTo(d.x, d.y - d.vy * 0.25); ctx.lineTo(d.x, d.y); ctx.stroke(); }
+    const g = ctx.createRadialGradient(d.x - d.r * 0.3, d.y - d.r * 0.3, 0, d.x, d.y, d.r); g.addColorStop(0, `rgba(255,255,255,${0.32 * a})`); g.addColorStop(0.6, `rgba(170,210,240,${0.08 * a})`); g.addColorStop(1, `rgba(220,240,255,${0.28 * a})`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+// ---------- the conn-pod camera: two pilots in their harness, moving with the robot (chase view HUD) ----------
+function drawPilotCam(f, M, x, y, w, h) {
+  const t = Game.t, glow = M.cols.glow, sync = clamp(M.sync / 100, 0, 1);
+  ctx.save(); ctx.beginPath(); rrect(x, y, w, h, 8); ctx.clip();
+  const bg = ctx.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, '#08121b'); bg.addColorStop(1, '#030609'); ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = hexA(glow, 0.12); ctx.lineWidth = 1; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(x + w / 2, y + h + 40, 60 + i * 26, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+  const hit = M.flashT > 0 ? 1 : 0, lag = (1 - sync) * 0.4;
+  const pilot = (cx, mirror, delay) => { // a pilot in a motion rig: arms follow the robot's arms
+    const p = M.pose, aN = lerp(p.aN, 0.35, delay), eN = lerp(p.eN, 1.75, delay), aF = lerp(p.aF, 0.6, delay), eF = lerp(p.eF, 1.8, delay);
+    const bob = Math.sin(M.walkPh || 0) * 2, by = y + h * 0.42 + bob + (hit ? rand(-3, 3) : 0), s = h / 150;
+    ctx.save(); ctx.translate(cx, by); ctx.scale(s * mirror, s);
+    ctx.strokeStyle = '#1e2731'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-6, 34); ctx.lineTo(-10, 78); ctx.moveTo(6, 34); ctx.lineTo(10, 78); ctx.stroke();
+    ctx.fillStyle = '#2a3440'; rrect(-14, -14, 28, 50, 8); ctx.fill();
+    const arm = (sx, a, e) => { const sg = Math.sign(sx), x1 = sx + Math.sin(a) * 26 * sg, y1 = -8 + Math.cos(a) * 26, x2 = x1 + Math.sin(a + e) * 24 * sg, y2 = y1 + Math.cos(a + e) * 24; ctx.strokeStyle = '#2f3a47'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(sx, -8); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x2, y2, 4, 0, TAU); ctx.fill(); };
+    arm(12, Math.PI - aN, -eN * 0.6); arm(-12, Math.PI - aF, -eF * 0.6);
+    ctx.fillStyle = '#c8d0da'; ctx.beginPath(); ctx.arc(0, -26, 12, 0, TAU); ctx.fill(); ctx.fillStyle = glow; ctx.fillRect(-9, -30, 18, 6);
+    ctx.restore();
+  };
+  pilot(x + w * 0.32, 1, 0); pilot(x + w * 0.68, -1, lag);
+  ctx.strokeStyle = hexA(glow, 0.5); ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40, xx = x + w * 0.25 + u * w * 0.5, yy = y + h * 0.16 + Math.sin(u * 20 + t * 9) * 5 * (0.3 + sync) * Math.sin(u * Math.PI); i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); } ctx.stroke();
+  if (hit) { ctx.fillStyle = 'rgba(255,60,60,0.25)'; ctx.fillRect(x, y, w, h); }
+  for (let yy = y; yy < y + h; yy += 3) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, yy, w, 1); }
+  ctx.restore();
+  ctx.strokeStyle = hexA(glow, 0.55); ctx.lineWidth = 1.5; rrect(x, y, w, h, 8); ctx.stroke();
+  txt('CONN-POD', x + 8, y + 10, 9, glow, 'left', FONT_M, 0.9, 2); txt((Run.pilot || 'PILOT') + ' + ' + M.d.copilot, x + w - 8, y + h - 9, 9, '#9cf', 'right', FONT_M, 0.9, 1);
+  txt('SYNC ' + Math.round(M.sync) + '%', x + w - 8, y + 10, 9, sync >= 1 ? '#fff' : '#9cf', 'right', FONT_M, 0.9, 1);
 }
 
 // ===================== 22 NET: online multiplayer — room codes, peer-to-peer =====================
@@ -7487,7 +7802,7 @@ const NET = {
   // ---------------- host: the world in one message ----------------
   buildSnap(f) {
     const S = { t: 's', n: Game.frame, ph: f.phase, it: nr1(f.it || 0), ot: nr1(f.outT || 0), ko: nr1(f.koT || 0), sl: nr2(f.slow), wf: nr2(World.flash), env: World.envName, ti: nr1(f.time || 0) };
-    S.m = f.mechs.filter(M => !M.gone).map(M => { const T = M.tgt(); return [M.seat, M.id, nri(M.x), nri(M.y), nri(M.z), nr2(M.yaw), nr2(M.legYaw), M.state, nr2(M.st), nr1(M.hp), nri(M.maxHp), nri(M.energy), nri(M.sync), M.flashT > 0 ? 1 : 0, M.held ? [M.held.kind, M.held.dur] : 0, M.chain, nr1(M.chainT), POSE_KEYS.map(k => nr2(M.pose[k])), T ? T.nid : 0, M.ai ? 1 : 0, M.name || '', M.emote || 0]; });
+    S.m = f.mechs.filter(M => !M.gone).map(M => { const T = M.tgt(); return [M.seat, M.id, nri(M.x), nri(M.y), nri(M.z), nr2(M.yaw), nr2(M.legYaw), M.state, nr2(M.st), nr1(M.hp), nri(M.maxHp), nri(M.energy), nri(M.sync), M.flashT > 0 ? 1 : 0, M.held ? [M.held.kind, M.held.dur] : 0, M.chain, nr1(M.chainT), POSE_KEYS.map(k => nr2(M.pose[k])), T ? T.nid : 0, M.ai ? 1 : 0, M.name || '', M.emote || 0, nr1(Math.max(0, M.flowT || 0))]; });
     S.k = f.kaijus.filter(K => !K.gone).map(K => { const a = {}; for (const k in K.a) if (typeof K.a[k] === 'number') a[k] = nr2(K.a[k]);
       return [K.nid, K.def.id, K.seat, nri(K.x), nri(K.y), nri(K.z), nr2(K.yaw), nr2(K.pitch || 0), K.state, nr2(K.st), nr1(K.hp), nri(K.maxHp), K.phase, nr2(K.tele), K.teleCol, K.warn || '', K.flash > 0 ? 1 : 0, nri(K.rage || 0), K.guard ? 1 : 0, K.lockOn ? 1 : 0, K.player && K.tgt && K.tgt.seat !== undefined ? K.tgt.seat : -1, a,
         K.player ? PK_BTN.map(([b]) => { const mv = K.pkMove(b); return mv ? nr1(Math.max(0, K.cool[mv.id] || 0)) : 0; }).concat([nr1(Math.max(0, K.cool.lunge || 0))]) : 0, (K.mem.shell ? 1 : 0) | (K.mem.exposed ? 2 : 0), K.pilot || '', nr2(K.scale || 1)]; });
@@ -7587,6 +7902,7 @@ const NETVIEW = {
   viewUpdate(rdt) {
     NETPLAY.chatKeys.call(this);
     if (this.paused) this.updateOptsMenu(); else if (hit('pause') && !this.chatting) this.openPause();
+    if (hit3('view') && !this.chatting && !this.paused) viewKey(this);
     if (this.photo) { this.updatePhoto(rdt); World.update(rdt * 0.25); return; }
     if (this.roam && Input.mouse.click && !this.paused && !MouseLook.on && !Input.touchMode && !this.chatting) wantMouseLook();
     while (NET.snaps.length) this.netApply(NET.snaps.shift());
@@ -7634,7 +7950,8 @@ const NETVIEW = {
       const first = M._tx === undefined; M._tx = r[2]; M._ty = r[3]; M._tz = r[4]; M._tyaw = r[5]; M._tleg = r[6]; M._tpose = r[17];
       if (first || Math.hypot(M.x - r[2], M.z - r[4]) > 900) { M.x = r[2]; M.y = r[3]; M.z = r[4]; M.yaw = r[5]; }
       if (M.state !== r[7]) { M.state = r[7]; M.st = r[8]; } M.hp = r[9]; M.maxHp = r[10]; M.energy = r[11]; M.sync = r[12]; if (r[13]) M.flashT = 0.06;
-      M.held = r[14] ? this.heldItem(M, r[14][0], r[14][1]) : null; M.chain = r[15]; M.chainT = r[16]; M.ai = !!r[19]; M.emote = r[21] || null;
+      M.held = r[14] ? this.heldItem(M, r[14][0], r[14][1]) : null; M.chain = r[15]; M.chainT = r[16]; M.ai = !!r[19]; M.emote = r[21] || null; M.flowT = r[22] || 0;
+      if (M.isLocal && M.state !== M._lastSt) { if (M.state === 'dash' && R3) R3.punch(0.12, 7); M._lastSt = M.state; } // our own dash on a friend's screen
       M.mlockNid = r[18];
     }
     for (const M of this.mechs) if (!seenM.has(M)) M.gone = true;

@@ -9,7 +9,7 @@ var R3W = null;
   function obj(key, make) { let o = pool.get(key); if (!o) { o = make(); R3.scene.add(o); pool.set(key, o); } o.userData.f = frame; o.visible = true; return o; }
   function own(owner, root) { root.userData.f = frame; pool.set(owner, root); }
   function sweep() { for (const [k, o] of pool) if (o.userData.f !== frame) { R3.scene.remove(o); pool.delete(k); if (k && typeof k === 'object' && k._r3) k._r3 = null; } }
-  function begin() { frame++; }
+  function begin() { frame++; R3.expoWant = 1; R3.glare = 1; }
   // ---------- scenery ----------
   const PROPS3 = {
     crane(g) { const red = STD(0xb8352b, 0.4, 0.5), wh = STD(0xd9d4c8, 0.3, 0.5), gray = STD(0x9aa2ab, 0.5, 0.5);

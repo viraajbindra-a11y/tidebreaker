@@ -93,7 +93,7 @@ class Roam3 extends Fight3 {
     this.camYaw = Math.PI / 2; this.edgeT = 0; this.saidEdge = true; this.view = null; this.finisher = null; this.moveList = false; this.training = false; this.versus = true;
     this.wildOn = this.o.wild !== false; this.wildT = 22; this.wanted = 0; this.wantedT = 0; this.smashed = 0; this.photo = null; this.overlay = drawRoamOverlay;
     this.extraHints = ['TAB  lock on  ·  1-4  emotes', 'T  time of day  ·  {<} {>}  turn camera'];
-    this.chat = []; this.knid = 0; for (const K of this.kaijus) K.nid = ++this.knid;
+    this.chat = []; this.knid = 0; for (const K of this.kaijus) K.nid = ++this.knid; COCKPIT.reset();
     Cam.trauma = 0; Music.play('title');
     this.banner('CITY SANDBOX — ' + roamTimeName(env), '#7ff', 2.4);
   }
@@ -316,7 +316,7 @@ class Roam3 extends Fight3 {
 // ---------------- overlay (HUD, banners, pause menu) ----------------
 function drawRoamOverlay(f) {
   for (const k of f.kaijus) if (k !== f.me && k.drawWarn && !k.gone) k.drawWarn();
-  if (f.me.team === 'kaiju') drawPKHUD(f); else drawHUD(f);
+  if (f.me.team === 'kaiju') drawPKHUD(f); else drawHUD(f, !!f.cockpitNow); // inside the cockpit its own screens show hull, power and sync
   const bars = f.me.team === 'mech' && f.kaijus.some(k => !k.player && !k.gone && kaijuLive(k) && Math.hypot(k.x - f.me.x, k.z - f.me.z) < 3200); // a boss bar takes the top of the screen
   if (!bars) { ctx.save(); ctx.fillStyle = 'rgba(4,12,20,0.55)'; ctx.fillRect(16, 12, 330, 52);
   txt('PORT HARLAN  ·  ' + roamTimeName(f.env) + (f.net ? '  ·  ONLINE' : ''), 28, 28, 14, '#7ff', 'left', FONT_M, 1, 2);

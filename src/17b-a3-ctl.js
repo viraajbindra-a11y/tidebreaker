@@ -4,6 +4,7 @@
 Object.assign(BIND3, {
   kick: ['KeyR', 'KeyO', 'PadRight'],
   target: ['Tab', 'PadBack', 'TTarget'],          // switch which monster you are locked on to
+  view: ['KeyV', 'PadL3', 'TView'],                // cockpit view on / off
   emote1: ['Digit1'], emote2: ['Digit2'], emote3: ['Digit3'], emote4: ['Digit4'],
 });
 const ACTS3 = ['fwd', 'back', 'left', 'right', 'punch', 'rocket', 'weapon', 'dash', 'block', 'grab', 'ult', 'kick', 'target', 'emote1', 'emote2', 'emote3', 'emote4'];
