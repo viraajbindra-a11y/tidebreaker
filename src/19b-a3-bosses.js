@@ -221,4 +221,63 @@ const BOSS3 = {
     onDamaged(K, dmg) { if (K.move && K.move.id === 'abyss' && K.mem.m) K.mem.m.taken = (K.mem.m.taken || 0) + dmg; },
     onPhase(K, p) { if (p === 3) { K.maxPoise = 120; K.cool.abyss = 2.5; } },
   },
+  // ---------------- TETHRAX: deep-sea grasper — whips, long reaching grabs that drag you in, ink, spins, a maelstrom ----------------
+  tethrax: {
+    rad: 165, turn: 2.2, speed: 95, prefer: [80, 320],
+    hurt: K => [[10, 230, 0, 150], [-90, 420, 0, 105], [110, 270, 0, 85]],
+    armorMult(K) { return K.mem.exposed ? 1.4 : 1; },
+    passive(K, dt) { if (K.state !== 'move' && K.state !== 'grab') { for (const k of ['armN', 'armF', 'upN', 'upF', 'whipN', 'whipF', 'reach', 'ink']) D(K, k, 0, 4, dt); D(K, 'jaw', 0.12, 4, dt); K.mem.exposed = false; } },
+    // its grip starts where the arm caught you and reels you in to the beak
+    holdDist(K, M) { const close = K.rad + M.rad + 30, u = easeInOut(clamp(K.mt / 0.8, 0, 1)); return lerp(Math.max(close, K.mem.grab0 || close), close, u); },
+    grabAnim(K, dt) { const M = K.grabbed, d = M ? BOSS3.tethrax.holdDist(K, M) : K.rad + 160; K.a.reach = 1; K.a.rf = d / K.scale; K.a.rs = 0; K.a.ry = 230 / K.scale; D(K, 'upF', 0.7, 6, dt); D(K, 'armF', 0.9, 6, dt); D(K, 'whipF', 0.4, 6, dt); },
+    moves: [
+      std3({ id: 'twhip', range: [-80, 330], w: 3, cd: 1.3, tele: 0.5, act: 0.22, rec: 0.45, atk: { dmg: 11, kb: 280 },
+        area: K => A3S.sec(K, 360, 0.95),
+        pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'whipN', -0.9, 9, dt); D(K, 'armN', 0.6, 8, dt); D(K, 'upN', 0.35, 8, dt); } else if (ph === 'act') { D(K, 'whipN', 1.1, 26, dt); D(K, 'armN', 1.1, 26, dt); D(K, 'upN', -0.1, 26, dt); } else { D(K, 'whipN', 0, 5, dt); D(K, 'armN', 0, 5, dt); D(K, 'upN', 0, 5, dt); } },
+        onAct(K) { const [x, z] = K.local(300 * K.scale); FX3.splash(x, z, 30, 1.3); } }),
+      std3({ id: 'tslam', range: [-80, 360], w: 2, cd: 4.5, tele: 0.85, act: 0.2, rec: 0.95, unblock: true, label: 'DODGE!', atk: { dmg: 16, kb: 400, down: true },
+        area: K => A3S.at(K, 310, 230),
+        pose(K, ph, u, dt) { if (ph === 'tele') { D(K, 'upN', 1.3, 6, dt); D(K, 'upF', 1.3, 6, dt); D(K, 'armN', 0.5, 6, dt); D(K, 'armF', 0.5, 6, dt); D(K, 'jaw', 1, 6, dt); } else if (ph === 'act') { D(K, 'upN', -0.5, 30, dt); D(K, 'upF', -0.5, 30, dt); D(K, 'armN', 1.3, 30, dt); D(K, 'armF', 1.3, 30, dt); } else { for (const k of ['upN', 'upF', 'armN', 'armF']) D(K, k, 0, 3, dt); D(K, 'jaw', 0.2, 3, dt); } },
+        onAct(K) { const a = A3S.at(K, 310, 230); FX3.splash(a.x, a.z, 100, 2.6); Sound.play('boom', 1.4); Cam.shake(0.8); F.spawnRing(a.x, a.z, { by: K, col: K.def.blood }); },
+        onRec(K) { K.mem.exposed = true; }, onEnd(K) { K.mem.exposed = false; } }),
+      { id: 'treach', range: [110, 950], w: 2.2, cd: 6, front: 0.5,
+        run(K, t, dt) { const tl = K.T(0.8), shoot = 0.28, m = K.mem.m, L = 860 * K.scale, w = 120;
+          const line = Q => { const [x, z] = Q.local(Q.rad * 0.6); return { s: 'rect', x, z, yaw: Q.yaw, len: L, w }; };
+          if (t < tl) { K.telegraph(t / tl, true, 'DODGE!'); K.track(dt, t < tl * 0.7 ? 1.3 : 0); D(K, 'armN', -0.5, 6, dt); D(K, 'upN', 0.5, 6, dt); D(K, 'whipN', -0.3, 6, dt); D(K, 'jaw', 0.8, 5, dt);
+            if (!m.c) { m.c = 1; Sound.play('alarm'); Sound.play('growl', 0.8); K.decal(line, true, tl + shoot); if (!F.saidReach) { F.saidReach = true; F.radio('reach'); } } return; }
+          if (t < tl + shoot) { const u = (t - tl) / shoot; if (!m.s) { m.s = 1; Sound.play('whoosh', 1.3); }
+            K.a.reach = 1; K.a.rf = (K.rad * 0.6 + L * u) / K.scale; K.a.rs = 0; K.a.ry = (170 + 50 * Math.sin(u * Math.PI)) / K.scale; D(K, 'whipN', 0, 20, dt);
+            const [x, z] = K.local(K.rad * 0.6); K.strikeArea({ s: 'rect', x, z, yaw: K.yaw, len: L * u, w }, { grab: true, dmg: 20, grabLen: 2.4, blockable: false });
+            return; }
+          if (!m.miss) { m.miss = 1; const [x, z] = K.local(K.rad * 0.6 + L); FX3.splash(x, z, 40, 1.6); Sound.play('splash', 1.2); } // slapped the water: wide open for a moment
+          D(K, 'reach', 0, 4, dt); D(K, 'armN', 0, 3, dt); D(K, 'upN', 0, 3, dt); D(K, 'jaw', 0.2, 3, dt); K.mem.exposed = t < tl + shoot + 0.9; if (t > tl + shoot + 1.1) { K.mem.exposed = false; return true; } } },
+      { id: 'tink', range: [60, 1600], w: 1.5, cd: 9, front: 0.7,
+        run(K, t, dt) { const tl = K.T(0.6), m = K.mem.m, M = K.foe;
+          if (t < tl) { K.telegraph(t / tl * 0.8, false, 'INK!'); K.track(dt, 1.2); D(K, 'ink', t / tl, 8, dt); D(K, 'jaw', 1, 6, dt); D(K, 'lean', -0.2, 5, dt);
+            if (!m.c) { m.c = 1; Sound.play('hiss', 1); [m.tx, m.tz] = lead(M, 0.5); K.decal(() => ({ s: 'circle', x: m.tx, z: m.tz, r: 300 }), false, tl + 0.3); } return; }
+          if (!m.f) { m.f = 1; Sound.play('splash', 1.6); Sound.play('hiss', 0.7); const mo = K.mouth(); // a stream of ink arcs out of the beak, then the cloud blooms where it lands
+            for (let i = 0; i < 14; i++) { const u = i / 13; FX3.puff(lerp(mo.x, m.tx, u), lerp(mo.y, 60, u) + Math.sin(u * Math.PI) * 120, lerp(mo.z, m.tz, u), 'rgba(30,8,40,0.85)', 30, 0.9); }
+            if (F.inkAt) F.inkAt(m.tx, m.tz, 300, 5.5, K); }
+          D(K, 'ink', 0, 5, dt); D(K, 'jaw', 0.2, 4, dt); D(K, 'lean', 0.2, 6, dt); return t > tl + 0.8; } },
+      { id: 'twhirl', range: [-80, 300], w: 1.6, cd: 6, phase: 2, front: 9,
+        run(K, t, dt) { const tl = K.T(0.6), spin = 1.3, m = K.mem.m;
+          if (t < tl) { K.telegraph(t / tl, false, 'BLOCK!'); for (const k of ['armN', 'armF']) D(K, k, 1.2, 6, dt); D(K, 'whipN', -1.2, 6, dt); D(K, 'whipF', -1.2, 6, dt); D(K, 'upN', 0.1, 6, dt); D(K, 'upF', 0.1, 6, dt);
+            if (!m.c) { m.c = 1; Sound.play('growl', 0.9); K.decal(Q => A3S.around(Q, 380), false, tl + spin); } return; }
+          if (t < tl + spin) { const u = (t - tl) / spin; K.yaw += dt * 9; D(K, 'whipN', -1.3, 10, dt); D(K, 'whipF', -1.3, 10, dt);
+            const tick = Math.floor(u * 3); if (tick !== m.k) { m.k = tick; K.struck = false; Sound.play('whoosh', 1.2); }
+            K.strikeArea(A3S.around(K, 380), { dmg: 7, kb: 330, blockable: true, stun: 0.25 }); if (chance(0.5)) { const a = rand(TAU), r = K.rad + rand(150, 380); FX3.splash(K.x + Math.cos(a) * r, K.z + Math.sin(a) * r, 4, 0.8); } return; }
+          for (const k of ['armN', 'armF', 'whipN', 'whipF', 'upN', 'upF']) D(K, k, 0, 4, dt); K.mem.exposed = true; if (t > tl + spin + 0.8) { K.mem.exposed = false; return true; } } },
+      { id: 'tmael', range: [-80, 1800], w: 2.4, cd: 13, phase: 3, front: 9, when: K => !K.mem.didMael || chance(0.4),
+        run(K, t, dt) { const m = K.mem.m, dur = K.T(4.2), M = K.foe, R = 1500;
+          if (!m.s) { m.s = 1; K.mem.didMael = true; Sound.play('roar', 1.2, 0.8); F.radio('maelstrom'); F.banner('MAELSTROM!', K.def.blood, 2); m.x = K.x; m.z = K.z; m.next = 0.8; m.ring = 0; }
+          K.vx = K.vz = 0; D(K, 'jaw', 1, 5, dt); D(K, 'upN', 0.9, 4, dt); D(K, 'upF', 0.9, 4, dt); D(K, 'whipN', Math.sin(t * 4), 6, dt); D(K, 'whipF', -Math.sin(t * 4), 6, dt); K.yaw += dt * 1.2;
+          if (t < dur) { K.telegraph(0.7, true, 'DASH AWAY!');
+            for (const Q of F.foesOf(K)) { const dx = m.x - Q.x, dz = m.z - Q.z, d = Math.hypot(dx, dz); if (d < R && d > K.rad + Q.rad + 30 && Q.state !== 'grabbed' && Q.state !== 'ko') { const pull = 230 * (1 - d / R * 0.5) * dt * (Q.state === 'dash' ? 0.25 : 1); Q.x += dx / d * pull; Q.z += dz / d * pull; } }
+            if (chance(dt * 16)) { const a = rand(TAU), r = rand(K.rad + 100, R); FX3.splash(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 5, 1); }
+            m.ring -= dt; if (m.ring <= 0) { m.ring = 0.5; FX3.ring(m.x, m.z, K.rad * 2.4, 'rgba(190,140,255,0.5)'); }
+            if (t > m.next) { m.next = t + K.T(0.75); const [lx, lz] = lead(M, 0.35); F.hazard({ by: K, kind: 'tentacle', x: lx + rand(-120, 120), z: lz + rand(-120, 120), r: 85, warn: K.T(0.85), dmg: 12, stun: 0.5, col: K.def.blood }); }
+            return; }
+          for (const k of ['upN', 'upF', 'whipN', 'whipF']) D(K, k, 0, 3, dt); return t > dur + 0.8; }, rest: 0.6 },
+    ],
+  },
 };

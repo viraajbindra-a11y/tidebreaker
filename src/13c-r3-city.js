@@ -8,7 +8,7 @@ var R3C = null;
   const U = { uTime: { value: 0 }, uNight: { value: 1 } }; // shared by every building material
   const PAL = ['#8a8f98', '#9a948a', '#3a4a5a', '#7a5444', '#c4c8cc', '#2f5560', '#b5a68a', '#4a4d55', '#6b7480', '#8c6f5c'];
   function mat(o = {}) {
-    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.1, envMapIntensity: o.env ?? 0.9 }); m.extensions = { derivatives: true };
+    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.1, envMapIntensity: o.env ?? 0.9 }); m.extensions = { derivatives: true }; m.userData.lambertHook = true; // the facade painter works with potato lighting too
     const uFog = { value: o.fog ?? 1 };
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U, { uFogMul: uFog });

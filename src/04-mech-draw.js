@@ -31,6 +31,12 @@ const PAINTS = [
   { id: 'jungle', name: 'JUNGLE', main: '#3f6a2c', dark: '#1a2e12', light: '#7fae55', trim: '#d9c98a', glow: '#b6ff3a', accent: '#ff9a3a' },
   { id: 'sunset', name: 'SUNSET', main: '#e0662a', dark: '#5a1e0a', light: '#ffb07a', trim: '#2b1c3a', glow: '#ff3ac8', accent: '#7c3aff' },
   { id: 'gold', name: 'GOLD LEAF', main: '#c9962a', dark: '#5a3e0c', light: '#ffe08a', trim: '#fff6da', glow: '#fff0a0', accent: '#ffffff', unlock: 'gold' },
+  // medal rewards (11c-medals)
+  { id: 'chrome', name: 'CHROME', main: '#c4cad2', dark: '#535a63', light: '#ffffff', trim: '#262a31', glow: '#5ff3ff', accent: '#ffffff', unlock: 'paint_chrome' },
+  { id: 'neon', name: 'NEON NIGHT', main: '#161a24', dark: '#05070a', light: '#2c3344', trim: '#ff2d9a', glow: '#2dffd0', accent: '#ff2d9a', unlock: 'paint_neon' },
+  { id: 'abyssal', name: 'ABYSSAL', main: '#3e0e2c', dark: '#14040f', light: '#7a2a5e', trim: '#d8c8e8', glow: '#b46bff', accent: '#ff4fd8', unlock: 'paint_abyssal' },
+  { id: 'tiger', name: 'TIGER', main: '#e07a1a', dark: '#5a2a06', light: '#ffb35a', trim: '#141414', glow: '#ffe03a', accent: '#141414', unlock: 'paint_tiger' },
+  { id: 'royal', name: 'ROYAL', main: '#2a1a5e', dark: '#0e0824', light: '#5a44a8', trim: '#ffd23a', glow: '#ffd23a', accent: '#ffffff', unlock: 'paint_royal' },
 ];
 const isUnlocked = key => !!(Save.data.unlocked && Save.data.unlocked[key]);
 function paintOf(id) { const p = (Save.data.paint && Save.data.paint[id]) || 'factory'; const P2 = PAINTS.find(x => x.id === p); return P2 && (!P2.unlock || isUnlocked(P2.unlock)) ? P2 : PAINTS[0]; }

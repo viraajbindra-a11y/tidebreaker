@@ -13,6 +13,8 @@ const ENVS = {
     grade: { lift: [0.04, 0, 0.02], gamma: [1, 0.95, 1], gain: [1.1, 0.92, 1], sat: 1.15, con: 1.1 }, mist: 0.28, stars: 0.2, moon: 0, clouds: 0.85, cityGlow: '#ff3a6e' , rays: 0.6, streaks: 0.8 },
   dawn: { skyTop: '#2a3e6e', skyBot: '#ffb36b', sea: '#28405a', seaFar: '#f0a070', fog: '#ffcf9a', rain: 0, bolts: 0, city: 0.25, tint: null, glow: '#fff3c0', label: 'DAWN', sun: true,
     grade: { lift: [0.02, 0.01, 0.03], gamma: [1.02, 1, 0.98], gain: [1.06, 1, 0.95], sat: 1.05, con: 1 }, mist: 0.22, stars: 0, moon: 1, clouds: 0.55, cityGlow: '#ffcf9a' , rays: 0.9, streaks: 0.4 },
+  reef: { skyTop: '#02090e', skyBot: '#0f3a44', sea: '#03161a', seaFar: '#0f4048', fog: '#1a4f57', rain: 0.4, bolts: 0.5, city: 0.5, tint: 'rgba(0,190,170,0.06)', glow: '#8affd8', label: 'BLACKWATER REEF — 03:30',
+    grade: { lift: [0, 0.03, 0.035], gamma: [1.02, 1, 0.98], gain: [0.94, 1.03, 1.02], sat: 1.08, con: 1.08 }, mist: 0.34, stars: 0.55, moon: 0.7, clouds: 0.5, cityGlow: '#4affd8', rays: 0.5, streaks: 0.6 },
   day: { skyTop: '#2f64b0', skyBot: '#a4c8e8', sea: '#1f4a66', seaFar: '#5583aa', fog: '#a9c2d8', rain: 0, bolts: 0, city: 0.3, tint: null, glow: '#fff6dc', label: 'PORT HARLAN — 13:00', sun: true, day: true, sunDir: [0.45, 0.8, -0.55],
     grade: { lift: [0, 0, 0.012], gamma: [1, 1, 1], gain: [1.04, 1.02, 0.98], sat: 1.08, con: 1.04 }, mist: 0.05, stars: 0, moon: 1, clouds: 0.42, cityGlow: '#ffffff' , rays: 0.45, streaks: 0.2 },
 };

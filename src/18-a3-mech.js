@@ -291,7 +291,7 @@ class Mech3 {
     const fin = K.hp <= K.maxHp * (K.player ? 0.1 : 0.15) && !F.roam;
     this.lock = K; this.set('grapple'); this.gr = { fin, K }; this.yaw = this.kYaw(); K.set('held'); K.move = null; K.mem.m = {}; K.vx = K.vz = 0; K.tele = 0; K.warn = null; F.decals = F.decals.filter(d => d.K !== K);
     F.banner(fin ? 'FINISHER!' : 'GRAPPLE!', fin ? '#ff5a5a' : '#ffd23a'); Sound.play('grab'); Sound.play('servo');
-    if (fin) { F.slow = 0.55; F.slowT = 2.0; F.finisher = { t: 0, M: this, K }; } this.inv = Math.max(this.inv, 1.4);
+    if (fin) { F.slow = 0.55; F.slowT = 2.0; F.finisher = { t: 0, M: this, K }; if (this === F.me) Medals.give('finisher'); } this.inv = Math.max(this.inv, 1.4);
     return true;
   }
   aheadPt(d = 1100, y = 230) { const [x, z] = this.local(d); return { x, y, z }; } // where to aim with nothing locked on
@@ -457,9 +457,10 @@ class Mech3 {
     if (c === 5) F.banner('NICE!', '#9ef', 0.7, me);
     if (c >= 10 && !(this.flowT > 0)) { this.flowT = 6; this.addSync(15); F.banner('FLOW STATE!', this.cols.glow, 1.6, me); Sound.play('ultStart'); if (this === F.me && R3) { R3.punch(0.7, 6); R3.caBase = 0.22; } Music.intensity = Math.max(Music.intensity, 2); }
     else if (this.flowT > 0) this.flowT = Math.max(this.flowT, 4.5);
-    if (c === 20) F.banner('UNSTOPPABLE!', '#ffd23a', 1.2, me); if (c === 30) F.banner('LEGENDARY!', '#ff7ad8', 1.4, me);
+    if (c === 20) { F.banner('UNSTOPPABLE!', '#ffd23a', 1.2, me); if (this === F.me) Medals.give('flow'); } if (c === 30) F.banner('LEGENDARY!', '#ff7ad8', 1.4, me);
   }
   perfectDodge() {
+    if (this === F.me) Medals.add('dodges');
     this.pdCd = 1.1; this.dashCd = 0; this.counterT = 0.7; this.addSync(10); this.stats.parries++;
     F.banner('PERFECT DODGE!  J TO COUNTER', '#7ff', 1, this.seat); Sound.play('whoosh', 1.6); Sound.play('parry');
     for (let i = 0; i < 6; i++) FX3.puff(this.x - this.dashX * i * 26, this.y + 200 * this.d.scale, this.z - this.dashZ * i * 26, this.cols.glow, 26 - i * 3, 0.5); // after-images

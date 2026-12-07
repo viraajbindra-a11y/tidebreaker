@@ -147,12 +147,12 @@ class Kaiju3 {
         this.grabT -= dt; this.mt += dt;
         if (this.d3.grabAnim) this.d3.grabAnim(this, dt);
         D(this, 'jaw', 0.5 + Math.sin(this.mt * 11) * 0.5, 22, dt); D(this, 'lean', 0.2, 6, dt); // leaning in, jaws snapping at the glass
-        const [hx, hz] = this.local(this.rad + M.rad + 40); M.x = hx; M.z = hz; M.vx = M.vz = 0; M.yaw = yawTo(this.x - M.x, this.z - M.z);
+        const [hx, hz] = this.local(this.d3.holdDist ? this.d3.holdDist(this, M) : this.rad + M.rad + 40); M.x = hx; M.z = hz; M.vx = M.vz = 0; M.yaw = yawTo(this.x - M.x, this.z - M.z);
         if (Math.floor(this.mt * 3) > (this.mem.gticks || 0)) { this.mem.gticks = Math.floor(this.mt * 3); M.hp -= this.mem.grabDmg * 0.18; M.flashT = 0.06; Sound.play('clang', 0.6); const c = M.center(); FX3.sparks(c.x, c.y + 40, c.z, 6, '#ffd27a'); Cam.shake(0.12); if (M.hp <= 1) { M.hp = 1; this.grabT = 0; } }
         if (this.grabT <= 0) {
           this.mem.gticks = 0; const escaped = this.mt < this.mem.grabLen - 0.05, f = a3f(this.yaw);
           this.grabbed = null; M.grabber = null;
-          if (escaped) { M.set('idle'); M.vx = f[0] * 500; M.vz = f[1] * 500; M.inv = 0.5; this.set('stagger'); this.stunT = 0.9; F.radio('escape', M); Sound.play('parry'); }
+          if (escaped) { if (M === F.me) Medals.add('escapes'); M.set('idle'); M.vx = f[0] * 500; M.vz = f[1] * 500; M.inv = 0.5; this.set('stagger'); this.stunT = 0.9; F.radio('escape', M); Sound.play('parry'); }
           else { M.set('idle'); M.receive({ dmg: this.mem.grabDmg, kb: 420, sx: this.x, sz: this.z, down: true }); Cam.shake(0.8); this.set('idle'); this.aiT = 0.8; F.banner('COCKPIT BREACH!', '#ff4a4a', 1.6, M.seat); Sound.play('glass'); }
         }
         break;
@@ -213,7 +213,7 @@ class Kaiju3 {
       if (a.grab && (this.state === 'grab' || this.grabbed)) atk.grab = false; // one robot in its grip at a time
       const r = M.receive(atk); F.onMechHit(r, atk, M);
       if (r === 'parry') this.stagger(1.4, true);
-      if (r === 'grab') { this.set('grab'); this.grabbed = M; this.grabT = this.mem.grabLen = a.grabLen || 2.2; this.mem.grabDmg = atk.dmg; this.mt = 0; this.mem.gticks = 0; }
+      if (r === 'grab') { this.set('grab'); this.grabbed = M; this.grabT = this.mem.grabLen = a.grabLen || 2.2; this.mem.grabDmg = atk.dmg; this.mt = 0; this.mem.gticks = 0; this.mem.grab0 = Math.hypot(M.x - this.x, M.z - this.z); }
       if (res === null || (STRIKE_RANK[r] || 0) > (STRIKE_RANK[res] || 0)) res = r; // report the most important outcome (a parry beats a hit)
       if (r !== 'miss' && this.player) this.addRage(atk.dmg * 0.9);
     }

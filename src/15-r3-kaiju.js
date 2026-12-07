@@ -272,6 +272,61 @@ var R3K = null;
         for (const A of R.arms) { const ex = A.near ? a.armN : a.armF, upv = A.near ? a.upN : a.upF; A.up.rotation.set(0, (A.near ? 1 : -1) * 0.2, lerpA(0.6, 1.6, clamp(ex, -0.5, 1.4)) + upv * 1.6); A.fo.rotation.z = -lerpA(0.9, 0, clamp(ex, 0, 1)) + upv * 0.2; }
       },
     },
+    // ===== TETHRAX: deep-sea grasper — towering soft mantle, a cluster of eyes over a hooked beak, four walking tentacles, two long hunting arms =====
+    tethrax: {
+      build(R, M) {
+        const F = FORGE, { Kit, sph, cone, lathe } = F;
+        R.legs = []; for (let i = 0; i < 4; i++) R.legs.push({ t: tube(R, M, i % 2 ? 'darkT' : 'mainT', 16, 12), fx: i < 2 ? 1 : -1, sz: i % 2 ? 1 : -1, i });
+        R.arms = []; for (const near of [true, false]) { const t = tube(R, M, near ? 'mainT' : 'darkT', 26, 12), hook = new THREE.Mesh(cone(15, 66, 6), M.horn); hook.userData.slot = 'horn'; R.root.add(hook); R.arms.push({ near, t, hook, s: near ? 1 : -1 }); }
+        let k = new Kit();
+        k.add(blob(100, 6, 0.05, 21), 'main', 0, 200, 0, 0, 0, 0, 1.3, 0.85, 1.2);          // the body the tentacles grow from
+        k.add(lathe([[178, 0], [150, 26], [112, 60], [70, 84]], 18), 'dark', 0, 128, 0);      // a webbed skirt between the walking tentacles
+        k.add(blob(100, 5, 0.055, 22), 'belly', 45, 185, 0, 0, 0, -0.2, 0.85, 0.7, 0.95);   // pale throat
+        k.add(blob(100, 7, 0.045, 23), 'main', -75, 370, 0, 0, 0, 0.55, 1.25, 1.9, 1.12);  // the mantle: a huge soft dome swept up and back over the eyes
+        k.add(blob(70, 5, 0.06, 24), 'dark', -150, 475, 0, 0, 0, 0.8, 1.0, 1.3, 0.85);
+        for (let i = 0; i < 9; i++) { const t = i / 8; k.add(cone(13 - t * 5, 52 - t * 18, 5), 'horn', lerpA(20, -190, t), lerpA(372, 560, t), 0, 0, 0, 0.5 + t * 0.6); } // a ridge of low spines
+        for (const z of [1, -1]) for (let i = 0; i < 7; i++) { const t = i / 6; k.add(sph(7 + (i % 2) * 3, 8, 6), 'glow', lerpA(14, -168, t), lerpA(318, 480, t), z * (90 - t * 30)); } // glowing freckles
+        solid(k, R.root);
+        const h = R.head = grp(R.root, 95, 255, 0); k = new Kit();
+        k.add(blob(70, 3, 0.07, 25), 'main', 0, 20, 0, 0, 0, 0.1, 1.15, 0.95, 1.35);
+        k.add(blob(50, 3, 0.08, 26), 'dark', 10, 62, 0, 0, 0, 0.15, 1.3, 0.45, 1.6);        // heavy brow
+        const ceye = (x, y, z, r, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); k.add(sph(r, 14, 10), 'eye', x, y, z); k.add(F.rbox(r * 0.5, r * 0.36, r * 1.5, r * 0.12, 1), 'pupil', x + c * r * 0.82, y, z - s * r * 0.82, 0, yaw, 0); }; // cephalopod eyes: a wide bar pupil
+        for (const z of [1, -1]) { ceye(52, 42, z * 64, 25, -z * 0.55); for (let i = 0; i < 3; i++) ceye(30 + i * 15, 80 + i * 4, z * (44 - i * 14), 9 - i * 1.5, -z * 0.3); }
+        k.add(lathe([[30, 0], [26, 30], [10, 70], [1, 92]], 10), 'horn', 72, -12, 0, 0, 0, -PI / 2 - 0.55); // upper beak, hooked down
+        k.add(blob(40, 2, 0.1, 27), 'gum', 62, -16, 0, 0, 0, 0, 1.1, 0.6, 0.9);
+        solid(k, h);
+        const j = R.jaw = grp(h, 50, -22, 0); k = new Kit(); k.add(lathe([[24, 0], [20, 26], [6, 54], [1, 66]], 10), 'horn', 14, -4, 0, 0, 0, -PI / 2 + 0.75); solid(k, j); // lower beak
+        R.feelers = []; for (let i = 0; i < 6; i++) { const t = new FORGE.Tube(7, 8), m = new THREE.Mesh(t.geo, M[i % 2 ? 'bellyT' : 'darkT']); m.frustumCulled = false; m.userData.slot = i % 2 ? 'bellyT' : 'darkT'; h.add(m); R.feelers.push(t); }
+        R.eyes = [grp(h, 52, 40, 62), grp(h, 52, 40, -62)]; R.mouth = grp(h, 108, -30, 0);
+        R.ink = new THREE.Mesh(sph(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0x14061c, transparent: true, opacity: 0.85, depthWrite: false })); R.ink.position.set(120, -30, 0); R.ink.visible = false; h.add(R.ink);
+        R.glowBase = M.glow.color.clone();
+      },
+      update(K, R, a) {
+        const br = a.breathe * 5, t = a.ph, w = a.walk || 0, UP = R._up || (R._up = new THREE.Vector3(0, 1, 0)), dv = R._dv || (R._dv = new THREE.Vector3());
+        for (const L of R.legs) { // walking tentacles: planted wide, each lifting and reaching forward in turn
+          const ph = w * 2 + L.i * 1.57, lift = Math.max(0, Math.sin(ph)) * 42, sw = Math.sin(ph) * 32, fx = L.fx, sz = L.sz, ox = fx * (185 + sw), oz = sz * 172;
+          L.t.set([[fx * 40, 195 + br, sz * 52, 54], [fx * 115, 150 + lift * 0.5, sz * 118, 40], [ox, 64 + lift, oz, 27], [ox + fx * 40, 14 + lift * 0.4, oz + sz * 30, 15], [ox + fx * 64, 40 + Math.sin(t * 2 + L.i) * 8, oz + sz * 52, 6]]);
+        }
+        for (const A of R.arms) { // hunting arms: an S-curve at rest; extend, raise, whip sideways, or reach out to a target
+          const s = A.s, ex = clamp(A.near ? a.armN : a.armF, -0.6, 1.6), up = A.near ? a.upN : a.upF, wh = A.near ? a.whipN : a.whipF, sx = 72, sy = 300 + br, sz = s * 118;
+          // at rest the arms are held high and forward like a scorpion's, hooks aimed at whatever it is facing
+          let P = [[sx, sy, sz, 36], [sx + 40 + ex * 90, sy + 80 + up * 80, sz + s * 82, 29], [sx + 120 + ex * 200, sy + 120 + up * 200 - ex * 60, sz + s * 72, 22], [sx + 190 + ex * 300, sy + 60 + up * 300 - ex * 130, sz + s * 12, 16],
+            [sx + 230 + ex * 380, sy - 30 + up * 380 - ex * 150 + Math.sin(t * 3 + s) * 12, sz - s * 38, 10], [sx + 232 + ex * 400, sy + up * 400 - ex * 130 + Math.sin(t * 4 + s) * 10, sz - s * 78, 6]];
+          const phi = wh * 1.3 * s, c = Math.cos(phi), n = Math.sin(phi);
+          P = P.map(p => { const dx = p[0] - sx, dz = p[2] - sz; return [sx + dx * c + dz * n, p[1], sz - dx * n + dz * c, p[3]]; });
+          const rch = A.near ? clamp(a.reach || 0, 0, 1) : 0;
+          if (rch > 0.01) { const tx = a.rf || 400, ty = a.ry || 200, tz = a.rs || 0;
+            P = P.map((p, i) => { const u = i / (P.length - 1); return [lerpA(p[0], sx + (tx - sx) * u, rch * (i ? 1 : 0)), lerpA(p[1], sy + (ty - sy) * u + Math.sin(u * PI) * 70, rch * (i ? 1 : 0)), lerpA(p[2], sz + (tz - sz) * u, rch * (i ? 1 : 0)), p[3] * (1 - rch * 0.25 * u)]; }); }
+          A.t.set(P);
+          const e = P[P.length - 1], q = P[P.length - 2]; A.hook.position.set(e[0], e[1], e[2]); dv.set(e[0] - q[0], e[1] - q[1], e[2] - q[2]).normalize(); A.hook.quaternion.setFromUnitVectors(UP, dv);
+        }
+        R.head.position.y = 255 + br; R.head.rotation.z = -(a.head * 0.3 + a.lean * 0.25); R.jaw.rotation.z = -a.jaw * 0.55;
+        R.feelers.forEach((T, i) => { const ang = (i / 6) * PI * 2, by = -24 + Math.cos(ang) * 22, bz = Math.sin(ang) * 30, op = a.jaw * 20;
+          T.set([[52, by, bz, 7], [80 + op, by - 26 + Math.sin(t * 4 + i) * 8, bz * 1.3, 5], [98 + op, by - 54 + Math.sin(t * 5 + i * 2) * 12, bz * 1.45 + Math.sin(t * 3 + i) * 10, 2]]); });
+        R.ink.visible = (a.ink || 0) > 0.05; if (R.ink.visible) R.ink.scale.setScalar(12 + a.ink * 55);
+        if (R.glowBase && !R.isHolo) R.M.glow.color.copy(R.glowBase).multiplyScalar(0.55 + 0.45 * Math.sin(t * 2.6)); // the freckles pulse
+      },
+    },
   };
   function build(K) {
     const M = mats(K), R = { root: new THREE.Group(), M, tint: K.tint };

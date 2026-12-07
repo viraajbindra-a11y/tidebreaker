@@ -148,4 +148,4 @@ const HADAL = {
   onDamaged(K, dmg) { if (K.move && K.move.id === 'abyss' && K.mem.m) K.mem.m.taken = (K.mem.m.taken || 0) + dmg; },
   onPhase(K, p) { if (p === 3) { K.maxPoise = 120; K.cool.abyss = 2.5; } },
 };
-const BOSSES = [CARAPEX, VOLTMAW, RIPJAW, STORMWING, HADAL];
+const BOSSES = [CARAPEX, VOLTMAW, RIPJAW, STORMWING, TETHRAX, HADAL];

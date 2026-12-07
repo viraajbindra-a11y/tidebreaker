@@ -28,7 +28,7 @@ function makeProp3(kind, angDeg, dist, rot) { const a = angDeg * Math.PI / 180; 
 function makeItem3(kind, x, z, yaw) { return Object.assign(makeItem(kind, x), { z, yaw: yaw === undefined ? rand(TAU) : yaw, y: 0 }); }
 function newFight(stage, retry) { return (R3 && R3.on && typeof Fight3 !== 'undefined') ? new Fight3(stage, retry) : new Fight(stage, retry); }
 // the finale's second monster (hard mode or co-op): the same partner on every retry of this run
-function finalePartner() { if (!(Run.partner >= 0 && Run.partner <= 3)) { Run.partner = Math.floor(rand(4)); if (Run.persist) Run.persist(); } return Run.partner; }
+function finalePartner() { const n = BOSSES.length - 1; if (!(Run.partner >= 0 && Run.partner < n)) { Run.partner = Math.floor(rand(n)); if (Run.persist) Run.persist(); } return Run.partner; }
 
 // ---------- a robot brain: steps out of red zones, blocks yellow ones, dashes through shockwaves, circles and punches ----------
 // returns { w: Set of actions, mv: wanted world direction or null, cy: the camera yaw the move is relative to }
@@ -77,7 +77,7 @@ class Fight3 extends Fight {
     this.supply = { t: rand(20, 26), heli: null }; this.saidCrash = false; this.saidPick = false; this.saidFlank = false; this.saidRing = false; this.koT = 0; this.waveLabel = null;
     if (Run.mode === 'rush') this.applyRush();
     for (const M of this.mechs) { M.set('drop'); M.y = 950; M.dropT = 0; M.tpose = P({ jets: 1, aN: 0.8, eN: 1.3, aF: 0.9, eF: 1.3, crouch: -10 }); M.pose = P(M.tpose); }
-    this.projs = []; this.hazards = []; this.waves = []; this.decals = []; this.marks = []; this.pops = []; this.banners = []; this.radioQ = []; this.radioCur = null; this.beam = null; this.beam3 = null; this.abyss = null; this.pods = null;
+    this.projs = []; this.hazards = []; this.waves = []; this.decals = []; this.marks = []; this.inks = []; this.pops = []; this.banners = []; this.radioQ = []; this.radioCur = null; this.beam = null; this.beam3 = null; this.abyss = null; this.pods = null;
     this.hitstop = 0; this.slow = 1; this.slowT = 0; this.ult = null; this.flashMeter = 0; this.roarT = 0;
     this.controlsLocked = true; this.paused = false; this.pauseSel = 0; this.outT = 0; this.result = null; this.saidLow = false; this.saidParry = false; this.sel = 0;
     this.nameCard = 0; this.hint = Run.stage === 0 || Save.data.showHints ? 1 : 0;
@@ -175,7 +175,7 @@ class Fight3 extends Fight {
   crawlerPop(p, by) { FX3.blood(p.x, p.y + 20, p.z, 14, p.col); FX3.flash(p.x, p.y + 20, p.z, 60, p.col); Sound.play('hit', 0.5); const M = by || this.mech; if (M && M.addSync) M.addSync(3); }
   onPickup(M) { if (!this.saidPick && (!M || M === this.mech)) { this.saidPick = true; this.radio('pickup3'); } }
   onMechHit(r, atk, M) {
-    M = M || this.mech; const mine = M === this.me, c = M.center(), sx = atk.sx === undefined ? M.x : atk.sx, sz = atk.sz === undefined ? M.z : atk.sz, L = Math.hypot(M.x - sx, M.z - sz) || 1, ux = (M.x - sx) / L, uz = (M.z - sz) / L;
+    M = M || this.mech; const mine = M === this.me; if (r === 'parry' && mine) Medals.add('parries'); const c = M.center(), sx = atk.sx === undefined ? M.x : atk.sx, sz = atk.sz === undefined ? M.z : atk.sz, L = Math.hypot(M.x - sx, M.z - sz) || 1, ux = (M.x - sx) / L, uz = (M.z - sz) / L;
     if (r === 'hit' || r === 'ko') { this.hitstop = Math.max(this.hitstop, mine ? 0.08 : 0.03); Cam.shake(mine ? 0.4 : 0.1); if (mine) Cam.kick(0, 10); FX3.sparks(c.x, c.y, c.z, 18, '#ffd27a', 10, ux, uz); FX3.debris(c.x, c.y, c.z, 4, M.cols.dark);
       if (!M.saidLow && M.hp < M.maxHp * 0.3) { M.saidLow = true; this.radio('lowhp', M); if (mine) Sound.play('alarm'); } else if (chance(0.15)) this.radio('ouch', M); }
     const f = a3f(M.yaw);
@@ -193,15 +193,15 @@ class Fight3 extends Fight {
       const c = K.aimPoint(); FX3.shock(c.x, c.y, c.z, 600, K.def.blood); World.flash = Math.max(World.flash, 0.6); this.slow = 0.4; this.slowT = 0.9;
       this.banner(K.name + ' DOWN! ONE LEFT!', '#7ff', 2.4); this.radio('onedown'); Sound.play('ultStart');
       for (const M of this.mechs) if (mechLive(M)) { M.hp = Math.min(M.maxHp, M.hp + M.maxHp * 0.25); this.popup('+25% HULL', M.x, M.y + 420, M.z, '#3fe08a', 30); } // a breather before round two
-      this.decals = this.decals.filter(d => d.K !== K); this.hazards = this.hazards.filter(h => h.by !== K); this.waves = this.waves.filter(w => w.by !== K);
+      this.decals = this.decals.filter(d => d.K !== K); this.hazards = this.hazards.filter(h => h.by !== K); this.waves = this.waves.filter(w => w.by !== K); this.inks = (this.inks || []).filter(c => c.by !== K);
       for (const M of this.mechs) if (M.lock === K) M.lock = null;
       return;
     }
     for (const M of this.mechs) if (M.hp <= 0) { M.hp = 1; M.set('idle'); M.y = 0; }
     const c = K.aimPoint();
     this.phase = 'won'; this.outT = 0; this.koT = 2.6; World.flash = 0.9; FX3.shock(c.x, c.y, c.z, 700, K.def.blood); this.slow = 0.3; this.slowT = 1.6; this.controlsLocked = true; this.beam3 = null; this.abyss = null; this.lastK = K;
-    this.projs = this.projs.filter(p => p.own === 'mech'); this.hazards = []; this.waves = []; this.decals = []; this.marks = [];
-    this.banner('THREAT NEUTRALIZED', '#7ff', 3); Music.play('victory'); this.radio('win');
+    this.projs = this.projs.filter(p => p.own === 'mech'); this.hazards = []; this.waves = []; this.decals = []; this.marks = []; this.inks = [];
+    this.banner('THREAT NEUTRALIZED', '#7ff', 3); Music.play('victory'); this.radio('win'); Medals.onWin(this);
     Run.time += this.time;
   }
   startUlt(M) {
@@ -407,7 +407,16 @@ class Fight3 extends Fight {
       if (h.fired) h.ft += dt;
     }
     this.hazards = this.hazards.filter(h => !h.fired || h.ft < 0.7);
+    // ink clouds: they drift, sting a little, and blind any pilot standing in them
+    for (const c of this.inks || []) {
+      c.t += dt; const fade = Math.min(1, c.t * 3, (c.life - c.t) * 1.5), K = c.by;
+      if (chance(dt * 22 * fade)) { const a = rand(TAU), r = Math.sqrt(Math.random()) * c.r; FX3.puff(c.x + Math.cos(a) * r, rand(50, 190), c.z + Math.sin(a) * r, 'rgba(26,6,38,0.8)', rand(26, 46), rand(1.2, 2)); }
+      c.tick -= dt; if (c.tick <= 0) { c.tick = 0.5; for (const M of this.mechs) if (mechLive(M) && M.team !== 'kaiju' && Math.hypot(M.x - c.x, M.z - c.z) < c.r + M.rad * 0.4) { M.hp = Math.max(1, M.hp - 1.4 * (K ? K.diff.dmg : 1)); M.flashT = 0.05; if (M === this.mech && !this.saidInk) { this.saidInk = true; this.radio('ink'); } } }
+    }
+    if (this.inks) this.inks = this.inks.filter(c => c.t < c.life);
   }
+  inkAt(x, z, r, life, by) { (this.inks || (this.inks = [])).push({ x, z, r, life, by, t: 0, tick: 0.3 }); FX3.splash(x, z, 30, 1.4); FX3.ring(x, z, r, 'rgba(60,20,80,0.6)'); }
+  inInk(M) { if (!M || !this.inks) return 0; let v = 0; for (const c of this.inks) { const d = Math.hypot(M.x - c.x, M.z - c.z); if (d < c.r) v = Math.max(v, Math.min(1, c.t * 3, (c.life - c.t) * 1.5) * (1 - Math.max(0, d / c.r - 0.7) / 0.3)); } return v; }
   updateWaves(dt) {
     for (const w of this.waves) {
       if (w.delay > 0) { w.delay -= dt; continue; }

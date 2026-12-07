@@ -91,6 +91,7 @@ class Roam3 extends Fight3 {
     this.hitstop = 0; this.slow = 1; this.slowT = 0; this.ult = null; this.flashMeter = 0; this.roarT = 0; this.koT = 0;
     this.controlsLocked = false; this.paused = false; this.pauseSel = 0; this.outT = 0; this.result = null; this.sel = 0; this.nameCard = 0; this.hint = 1;
     this.camYaw = Math.PI / 2; this.edgeT = 0; this.saidEdge = true; this.view = null; this.finisher = null; this.moveList = false; this.training = false; this.versus = true;
+    if (this.o.kind === 'kaiju' && this.o.id) Medals.addSet('pk', this.o.id);
     this.wildOn = this.o.wild !== false; this.wildT = 22; this.wanted = 0; this.wantedT = 0; this.smashed = 0; this.photo = null; this.overlay = drawRoamOverlay;
     this.extraHints = ['TAB  lock on  ·  1-4  emotes', 'T  time of day  ·  {<} {>}  turn camera'];
     this.chat = []; this.knid = 0; for (const K of this.kaijus) K.nid = ++this.knid; COCKPIT.reset();
@@ -176,7 +177,7 @@ class Roam3 extends Fight3 {
   }
   collapse(b, by) {
     b.state = 'fall'; b.t = 0; b.fdir = by ? yawTo(b.x - by.x, b.z - by.z) : rand(TAU); b.hp = 0; b.dmg = 0.9;
-    const big = b.h > 700; this.smashed++; if (by) by.smashed = (by.smashed || 0) + 1;
+    const big = b.h > 700; this.smashed++; if (by) by.smashed = (by.smashed || 0) + 1; if (by && by === this.me) Medals.add('towers');
     FX3.smoke(b.x, 120, b.z, big ? 26 : 16, 'rgba(110,108,104,0.6)', big ? 2.8 : 2); FX3.debris(b.x, b.h * 0.6, b.z, big ? 30 : 18, '#6a6f78'); FX3.sparks(b.x, b.h * 0.7, b.z, 24, '#ffd27a', 12); FX3.splash(b.x, b.z, 60, 2.4);
     Sound.play('boom', big ? 2 : 1.4); const me = this.me, dd = me ? Math.hypot(me.x - b.x, me.z - b.z) : 0; Cam.shake(clamp(1 - dd / 4000, 0.1, 1) * (big ? 0.8 : 0.5));
     if (by && by.team === 'kaiju') { if (by.player) by.addRage(big ? 14 : 9); this.wanted += big ? 2 : 1; this.popup(big ? 'SKYSCRAPER DOWN!' : 'SMASH!', b.x, b.h * 0.6 + 80, b.z, '#ff9a3a', big ? 40 : 30); }
@@ -286,7 +287,7 @@ class Roam3 extends Fight3 {
   pauseOpts() {
     const k = this.me && this.me.team === 'kaiju', o = [['RESUME', () => { this.paused = false; }], [() => 'TIME OF DAY:  {<} ' + roamTimeName(this.env) + ' {>}', () => this.cycleTime(1), d => this.cycleTime(d)],
       [() => (k ? 'DEFENSE FORCE: ' : 'WILD MONSTERS: ') + (this.wildOn ? 'ON' : 'OFF'), () => { this.wildOn = !this.wildOn; Save.data.roamWild = this.wildOn; Save.save(); }],
-      ['PHOTO MODE', () => { this.paused = false; this.startPhoto(); }], [() => this.hint ? 'HIDE CONTROLS' : 'SHOW CONTROLS', () => { this.hint = this.hint ? 0 : 1; }]];
+      ['PHOTO MODE', () => { this.paused = false; this.startPhoto(); }], [() => this.hint ? 'HIDE CONTROLS' : 'SHOW CONTROLS', () => { this.hint = this.hint ? 0 : 1; }], [() => 'GRAPHICS: ' + gfxName(), () => cycleGfx()]];
     if (this.net !== 'client' && this.net !== 'host') o.push(['SWITCH CHARACTER', () => setScene(new RoamPickScene())]);
     o.push([this.net ? 'LEAVE GAME' : 'QUIT TO TITLE', () => this.quit()]);
     return o;

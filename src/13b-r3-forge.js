@@ -111,7 +111,7 @@ var FORGE = null;
         float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         totalEmissiveRadiance += uVein * (vein * pulse * uVeinAmt + rim * uRim);`);
   }
-  function hooked(m, hook, key, u, rest) { m.userData.u = u; m.onBeforeCompile = hook; m.customProgramCacheKey = () => key + (rest ? '-rest' : ''); if (rest) m.defines = { USE_REST: '' }; m.extensions = { derivatives: true }; return m; }
+  function hooked(m, hook, key, u, rest) { m.userData.u = u; m.onBeforeCompile = hook; m.customProgramCacheKey = () => key + (rest ? '-rest' : ''); if (rest) m.defines = { USE_REST: '' }; m.extensions = { derivatives: true }; if (R3 && R3.parkHooks) R3.parkHooks(m); return m; }
   function armor(col, o = {}) {
     const c = new THREE.Color(col), lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; if (lum > 0.62) c.multiplyScalar(0.62 / lum * 0.35 + 0.65); // whites stay white without blowing out
     const m = new THREE.MeshStandardMaterial({ color: c, metalness: o.metal ?? 0.32, roughness: o.rough ?? 0.5, envMapIntensity: o.env ?? 1.1 });

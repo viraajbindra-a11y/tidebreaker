@@ -14,7 +14,7 @@ function resize() {
   const vh = r && r.height ? Math.min(r.height, window.innerHeight) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) : window.innerHeight;
   FIT = Math.max(0.1, Math.min(vw / W, vh / H));
   const dpr = window.devicePixelRatio || 1;
-  RS = Math.max(0.5, Math.min(FIT * dpr, 1.6));
+  RS = Math.max(0.5, Math.min(FIT * dpr, typeof R3 !== 'undefined' && R3 && R3.potato ? 1 : 1.6)); // potato mode: the screen text is drawn at normal sharpness only
   canvas.width = Math.round(W * RS); canvas.height = Math.round(H * RS);
   const cw = Math.round(W * FIT), ch = Math.round(H * FIT);
   canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
@@ -71,6 +71,7 @@ function txt(s, x, y, size, color, align = 'center', font = FONT_D, alpha = 1, s
   ctx.restore();
 }
 function txtGlow(s, x, y, size, color, glow, align = 'center', font = FONT_D, alpha = 1, spacing = 0) {
+  if (typeof R3 !== 'undefined' && R3 && R3.potato) { txt(s, x, y, size, color, align, font, alpha, spacing); return; } // blurred glows are slow to draw on Chromebooks
   ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = size * 0.6;
   txt(s, x, y, size, color, align, font, alpha, spacing); ctx.restore();
 }
@@ -220,6 +221,7 @@ function drawGame() {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   if (Game.scene && Game.scene.draw) Game.scene.draw();
   if (Game.fade > 0.001) { ctx.fillStyle = `rgba(0,0,0,${Game.fade})`; ctx.fillRect(0, 0, W, H); }
+  if (typeof drawToasts === 'function') drawToasts(); // medals earned
 }
 const STEP = 1 / 60;
 let lastT = performance.now(), acc = 0, fpsAvg = 60;

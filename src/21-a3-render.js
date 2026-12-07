@@ -121,7 +121,7 @@ var R3A = null;
   function updateFun(dt, f) {
     const fun = R3A.fun; if (!fun) return; const t = World.t;
     for (const bd of fun.boards) { const fl = Math.sin(t * 2.3 + bd.ph) > -0.92 ? 1 : 0.2; bd.m.material.opacity = (0.82 + 0.14 * Math.sin(t * 7 + bd.ph)) * fl; bd.m.scale.y = 1 + Math.sin(t * 0.8 + bd.ph) * 0.015; }
-    for (const L of fun.lasers) { L.b.rotation.z = Math.sin(t * 0.7 + L.ph) * 0.6; L.b.rotation.x = -0.35 + Math.sin(t * 0.5 + L.ph * 2) * 0.25; L.b.visible = !(R3.env && R3.env.sun); }
+    for (const L of fun.lasers) { L.b.rotation.z = Math.sin(t * 0.7 + L.ph) * 0.6; L.b.rotation.x = -0.35 + Math.sin(t * 0.5 + L.ph * 2) * 0.25; L.b.visible = !(R3.env && R3.env.sun) && !R3.potato; }
     for (const B of fun.boats) { B.a += B.sp * dt; const x = A3.cx + Math.cos(B.a) * B.r, z = A3.cz + Math.sin(B.a) * B.r; B.b.position.set(x, seaY3(x, z, t) - 4, z); B.b.rotation.set(Math.sin(t * 1.3 + B.r) * 0.06, -B.a + (B.sp > 0 ? -Math.PI / 2 : Math.PI / 2), Math.sin(t * 1.7 + B.r) * 0.05); if (chance(dt * 8)) FX3.splash(x - Math.cos(B.a) * 50, z - Math.sin(B.a) * 50, 2, 0.3); }
     fun.jetT -= dt;
     if (fun.jetT <= 0 && !fun.pass) { const a = rand(TAU), d = [Math.cos(a), Math.sin(a)]; fun.pass = { t: 0, a, d, y: rand(1300, 1700) }; fun.jetT = rand(14, 24); Sound.play('whoosh', 0.35); }
@@ -361,7 +361,7 @@ var R3A = null;
       }
       R3.updateEnv(rdt); R3.rainMat.uniforms.uCenter.value.set(f.view.lx, f.view.ly + 200, f.view.lz - 100); updateArena(rdt); updateFun(rdt, f);
       R3.updateParticles3(P3);
-      if (R3.composer) R3.composer.render(); else R3.r.render(R3.scene, R3.cam);
+      R3.draw();
     },
   };
 })();
@@ -398,6 +398,8 @@ function drawFight3(f) {
   if (f.photo) { if (f.drawPhoto) f.drawPhoto(); return; }
   if (f.drawTags) f.drawTags();
   if (R3.impactT > 0) { R3.impactT -= 1 / 60; const a = R3.impactT / 0.09; ctx.save(); ctx.globalAlpha = 0.22 * a; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 0.5 * a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 28; i++) { const an = i / 28 * TAU + Game.t, r0 = 260 + Math.random() * 120; ctx.moveTo(W / 2 + Math.cos(an) * r0, H / 2 + Math.sin(an) * r0 * 0.6); ctx.lineTo(W / 2 + Math.cos(an) * 900, H / 2 + Math.sin(an) * 540); } ctx.stroke(); ctx.restore(); } // impact frame
+  if (R3.potato) R3W.redAlarm(R3.redAlarm);
+  { const ink = f.inInk ? f.inInk(f.me) : 0; if (ink > 0.01) R3W.inkBlind(ink); } // ink on the glass: the pilot can barely see
   if (f.cockpitNow) COCKPIT.draw(f, f.mech); else { R3W.vignette(); if (f.phase === 'fight') drawRadar(f); }
   (f.overlay || drawFightOverlay)(f);
 }

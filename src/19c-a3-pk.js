@@ -7,6 +7,7 @@ const PK_MOVES = {
   ripjaw: { punch: 'hook', rocket: 'flurry', kick: 'tail', weapon: 'pounce', grab: 'bitegrab', ult: 'dive' },
   stormwing: { punch: 'peck', rocket: 'wingslash', kick: 'tailspin', weapon: 'acid', grab: 'gust', ult: 'flight' },
   hadal: { punch: 'claw', rocket: 'tentsweep', kick: 'smash', weapon: 'beam', grab: 'hgrab', ult: 'abyss' },
+  tethrax: { punch: 'twhip', rocket: 'twhirl', kick: 'tslam', weapon: 'tink', grab: 'treach', ult: 'tmael' },
 };
 const PK_NAMES = {
   snap: 'CLAW SNAP', sweep: 'CLAW SWEEP', slam: 'BODY SLAM', bubbles: 'ACID BUBBLES', grab: 'CLAW GRAB', charge: 'RAMPAGE CHARGE',
@@ -14,6 +15,7 @@ const PK_NAMES = {
   hook: 'HOOK', flurry: 'FLURRY', tail: 'TAIL WHIP', pounce: 'POUNCE', bitegrab: 'BITE GRAB', dive: 'DEEP DIVE',
   peck: 'PECK', wingslash: 'WING SLASH', tailspin: 'TAIL SPIN', acid: 'ACID SPIT', gust: 'WING GUST', flight: 'SKY RAID',
   claw: 'CLAW', tentsweep: 'TENTACLE SWEEP', smash: 'GROUND SMASH', beam: 'ABYSS BEAM', hgrab: 'CRUSH GRAB', abyss: 'ABYSSAL BLAST', lunge: 'LUNGE',
+  twhip: 'TENTACLE WHIP', twhirl: 'WHIRL SPIN', tslam: 'DOUBLE SLAM', tink: 'INK CLOUD', treach: 'REACH GRAB', tmael: 'MAELSTROM',
 };
 const PK_BTN = [['punch', 'J'], ['rocket', 'K'], ['kick', 'R'], ['weapon', 'L'], ['grab', 'E'], ['ult', 'Q']];
 const PK_DIFF = { name: 'PLAYER', hp: 1.5, dmg: 1.5, tele: 0.75, pace: 1 }; // player monsters: tougher, harder-hitting, quicker wind-ups than computer ones
@@ -23,6 +25,7 @@ const PK_INFO = {
   ripjaw: 'Shark brute. Fast punches, huge pounces, hunts from under the water.',
   stormwing: 'Sky predator. Spits acid, gusts robots away and dive-bombs from the clouds.',
   hadal: 'The abyssal titan. Tentacles, a sweeping beam and a blast that flattens everything.',
+  tethrax: 'Deep-sea grasper. Long arms that snatch robots from far away, blinding ink and a whirlpool that drags everything in.',
 };
 const pkSpeed = K => 230 + K.d3.speed * 0.9;
 // moves only player monsters have

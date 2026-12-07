@@ -52,7 +52,7 @@ class ForgeScene {
     const r = this.rows[this.sel];
     if (r[1] === 'name') { this.typing = true; Input.clearAll(); Input.textTarget = e => { if (e.key === 'Enter' || e.key === 'Escape') { this.typing = false; Input.textTarget = null; Input.clearAll(); this.apply(); } else if (e.key === 'Backspace') this.draft.name = this.draft.name.slice(0, -1); else if (/^[a-zA-Z0-9 \-]$/.test(e.key) && this.draft.name.length < 14) this.draft.name += e.key.toUpperCase(); }; Sound.play('confirm'); return; }
     if (r[2] === 'rand') { const c = this.draft; for (const k in FORGE_PARTS) c[k] = pick(FORGE_PARTS[k])[0]; c.main = Math.floor(rand(FORGE_MAIN.length)); c.trim = Math.floor(rand(FORGE_TRIM.length)); c.glow = Math.floor(rand(FORGE_GLOW.length)); c.num = Math.floor(rand(100)); this.randName(); Sound.play('confirm'); this.apply(); return; }
-    if (r[2] === 'save') { this.draft.name = (this.draft.name.trim() || 'CUSTOM').toUpperCase(); Save.data.custom = Object.assign({}, this.draft); Save.save(); registerCustom(); Run.mech = 'custom'; Sound.play('ultStart'); setScene(this.back()); return; }
+    if (r[2] === 'save') { this.draft.name = (this.draft.name.trim() || 'CUSTOM').toUpperCase(); Save.data.custom = Object.assign({}, this.draft); Save.save(); registerCustom(); Medals.give('forge'); Run.mech = 'custom'; Sound.play('ultStart'); setScene(this.back()); return; }
     this.change(1);
   }
   update(dt) {

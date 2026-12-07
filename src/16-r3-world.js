@@ -147,18 +147,23 @@ var R3W = null;
     const world = mode !== 'room';
     for (const o of [R3.sky, R3.sea, R3.city, R3.rain, R3.bolt, ...R3.beams, ...R3.foam, ...(R3.mists || [])]) o.visible = world && (o.userData.keep !== false);
     for (const h of R3.helis) { h.g.visible = h.cone.visible = world && !(R3.env && R3.env.sun); if (h.spot) h.spot.visible = h.g.visible; }
-    if (world) { for (const b of R3.beams) b.visible = R3.env && R3.env.city > 0.4 && !R3.env.sun; for (const f of R3.foam) f.visible = false; }
+    if (world) { for (const b of R3.beams) b.visible = R3.env && R3.env.city > 0.4 && !R3.env.sun && !R3.potato; for (const f of R3.foam) f.visible = false; }
     if (room) room.visible = !world;
     if (!world || R3.mode === 'room') Parts.length = 0;
     if (typeof R3A !== 'undefined' && R3A) R3A.setArena(mode === 'arena');
     R3.scene.fog = world ? R3.fog : null;
-    if (typeof FORGE !== 'undefined' && FORGE) R3.scene.environment = world ? (R3.envTex || null) : FORGE.envMap('room');
+    if (typeof FORGE !== 'undefined' && FORGE) R3.scene.environment = R3.potato ? null : world ? (R3.envTex || null) : FORGE.envMap('room');
     R3.scene.background = world ? null : new THREE.Color(0x05080d);
     R3.mode = mode;
   }
   const vig = (() => { const c = document.createElement('canvas'); c.width = W / 2; c.height = H / 2; const g = c.getContext('2d'); const gr = g.createRadialGradient(W / 4, H / 4, H * 0.2, W / 4, H / 4, W * 0.38); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = gr; g.fillRect(0, 0, W / 2, H / 2); return c; })();
+  const redVig = (() => { const c = document.createElement('canvas'); c.width = W / 4; c.height = H / 4; const g = c.getContext('2d'); const gr = g.createRadialGradient(W / 8, H / 8, H * 0.08, W / 8, H / 8, W * 0.17); gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(1, 'rgba(200,10,10,0.75)'); g.fillStyle = gr; g.fillRect(0, 0, W / 4, H / 4); return c; })();
   R3W = {
     begin, sweep, setMode, obj, own, PROPS3, PROJ3, ADD, SPH,
+    inkBlind(a) { Cam.screen(); ctx.save(); const g = this._inkG || (this._inkG = (() => { const gr = ctx.createRadialGradient(W / 2, H / 2, H * 0.12, W / 2, H / 2, W * 0.62); gr.addColorStop(0, 'rgba(18,4,26,0.55)'); gr.addColorStop(0.55, 'rgba(18,4,26,0.86)'); gr.addColorStop(1, 'rgba(10,2,16,0.97)'); return gr; })()); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = a * 0.5; ctx.fillStyle = '#1a0624'; for (let i = 0; i < 9; i++) { const x = (i * 211.7 + 90) % W, y = (i * 137.3 + 60) % H, r = 40 + (i * 53) % 70; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.arc(x + r * 0.7, y + r * 0.4, r * 0.6, 0, TAU); ctx.fill(); } ctx.restore();
+      txt('INK! GET OUT OF THE CLOUD', W / 2, H - 150, 18, '#d9b8ff', 'center', FONT_D, a * (0.6 + 0.4 * Math.sin(Game.t * 8)), 2); },
+    redAlarm(a) { if (a < 0.02) return; Cam.screen(); ctx.save(); ctx.globalAlpha = Math.min(1, a) * 0.6; ctx.drawImage(redVig, 0, 0, W, H); ctx.restore(); }, // potato mode has no effect pass to tint the edges red, so the screen layer does it
     vignette() { Cam.screen(); if (World.env && World.env.tint && R3.mode === 'world') { ctx.fillStyle = World.env.tint; ctx.fillRect(0, 0, W, H); } ctx.drawImage(vig, 0, 0, W, H); },
     warm() { // compile every effect's shader once (during the fight intro) so no hitch happens mid-fight
       if (R3.warmed) return; R3.warmed = true;
@@ -185,7 +190,7 @@ var R3W = null;
     renderTitle(sc) {
       begin(); if (R3.mode !== 'world') setMode('world');
       sc.m.x = 760; sc.m.face = 1; own(sc.m, R3M.sync(sc.m).root);
-      if (!sc.tk) { sc.tk = new Kaiju(BOSSES[4], DIFF.pilot); sc.tk.state = 'idle'; } const tk = sc.tk; tk.a.ph += 1 / 60; tk.a.breathe = Math.sin(tk.a.ph * 2); tk.x = 2300; tk.yOff = 300; tk.face = -1; tk.a.jaw = 0.2 + 0.15 * Math.sin(tk.a.ph);
+      if (!sc.tk) { sc.tk = new Kaiju(BOSSES.find(b => b.id === 'hadal'), DIFF.pilot); sc.tk.state = 'idle'; } const tk = sc.tk; tk.a.ph += 1 / 60; tk.a.breathe = Math.sin(tk.a.ph * 2); tk.x = 2300; tk.yOff = 300; tk.face = -1; tk.a.jaw = 0.2 + 0.15 * Math.sin(tk.a.ph);
       const R = R3K.sync(tk); R.root.position.z = -2300; R.root.scale.setScalar(1.6); own(tk, R.root);
       R3.setFoam(0, 760, 70, true); R3.focusSpots(760, GROUND - 300);
       R3.setView(1040, 300, 980, 0.38, 0.02, 2); if (!sc._r3cam) { sc._r3cam = true; R3.snapView(); }

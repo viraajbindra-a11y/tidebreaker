@@ -198,14 +198,14 @@ function drawFightOverlay(f) {
     ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, W, H);
     txtGlow('PAUSED', W / 2, 210, 60, '#fff', '#7ff', 'center', FONT_D, 1, 8);
     if (f.moveList) { drawMoveList(); return; }
-    ['RESUME', 'RESTART FIGHT', 'MOVE LIST', f.hint ? 'HIDE CONTROLS' : 'SHOW CONTROLS', 'QUIT TO TITLE'].forEach((s, i) => txt((f.pauseSel === i ? '{>}  ' : '') + s, W / 2, 290 + i * 52, 26, f.pauseSel === i ? '#ffd23a' : '#99a', 'center', FONT_D, 1, 3));
-    txt('INTEL: ' + K.def.intel, W / 2, 560, 14, '#9cc', 'center', FONT_M);
-    txt('M turns sound ' + (Save.data.mute ? 'ON' : 'OFF'), W / 2, 590, 12, '#678', 'center', FONT_M);
+    ['RESUME', 'RESTART FIGHT', 'MOVE LIST', f.hint ? 'HIDE CONTROLS' : 'SHOW CONTROLS', R3 && R3.on ? 'GRAPHICS: ' + gfxName() : 'GRAPHICS: CLASSIC 2D', 'QUIT TO TITLE'].forEach((s, i) => txt((f.pauseSel === i ? '{>}  ' : '') + s, W / 2, 270 + i * 48, 26, f.pauseSel === i ? '#ffd23a' : '#99a', 'center', FONT_D, 1, 3));
+    txt('INTEL: ' + K.def.intel, W / 2, 578, 14, '#9cc', 'center', FONT_M);
+    txt('M turns sound ' + (Save.data.mute ? 'ON' : 'OFF'), W / 2, 606, 12, '#678', 'center', FONT_M);
   }
   drawTouchButtons(f.phase === 'fight' && !f.paused);
 }
 function drawNetOutro(f) { // online match over: who won, then back to the lobby
-  if (f.outT < 2.2) return;
+  if (f.outT < 2.2) return; Medals.give('online');
   const a = Math.min(1, (f.outT - 2.2) * 2), robotsWon = f.phase === 'won', me = f.me, mine = me && (me.team === 'mech') === robotsWon;
   const title = f.versus ? (robotsWon ? 'ROBOTS WIN!' : 'MONSTERS WIN!') : (robotsWon ? 'MISSION COMPLETE' : 'MISSION FAILED');
   ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(2,8,14,0.7)'; ctx.fillRect(0, H * 0.32, W, 170);

@@ -25,6 +25,9 @@ const RADIO = {
   lose: [['cmd', 'We have lost the mech! Pilots, eject! EJECT!']],
   ouch: [['pilot', 'Ugh! That one hurt!'], ['pilot', 'Shake it off, we are still standing!'], ['pilot', 'Hull breach on the left arm! Keep moving!']],
   grab: [['pilot', 'It has us! Mash the buttons to break free!']],
+  reach: [['cmd', 'Those arms reach a LONG way! When you see the red line, get out of it!']],
+  ink: [['pilot', 'Ink on the glass, I cannot see a thing! Get us out of the cloud!']],
+  maelstrom: [['cmd', 'It is churning up a whirlpool! DASH away from the pull, now!']],
   supply: [['cmd', 'Supply drop inbound! Walk over it and press W to grab it!']],
   pickup: [['pilot', 'Now we are armed! J to swing it, K to throw it!']],
   crash: [['pilot', 'Ha! Right into the scenery! Do that again!']],
@@ -87,7 +90,7 @@ class Fight {
   }
   shockArc(pt) { if (!pt) return; FX.sparks(pt.x, pt.y, 6, rand(TAU), '#9ff', 10); const K = this.kaiju; if (K && K.state !== 'dead' && chance(0.35)) { K.hp -= 3; this.popup('ZAP', pt.x + 20, pt.y - 60, '#9ff', 18); } }
   onMechHit(r, atk) {
-    const M = this.mech, c = M.center();
+    const M = this.mech, c = M.center(); if (r === 'parry') Medals.add('parries');
     if (r === 'hit' || r === 'ko') { this.hitstop = Math.max(this.hitstop, 0.08); Cam.shake(0.4); Cam.kick(atk.dir * 16, 0); FX.sparks(c.x, c.y, 18, atk.dir > 0 ? -0.2 : Math.PI + 0.2, '#ffd27a', 10); FX.debris(c.x, c.y, 4, M.cols.dark);
       if (!this.saidLow && M.hp < M.maxHp * 0.3) { this.saidLow = true; this.radio('lowhp'); Sound.play('alarm'); } else if (chance(0.15)) this.radio('ouch'); }
     if (r === 'block') { this.hitstop = Math.max(this.hitstop, 0.04); Cam.shake(0.15); FX.sparks(c.x + M.face * 70, c.y - 20, 10, M.face > 0 ? Math.PI : 0, '#cfe8ff', 8); }
@@ -98,7 +101,7 @@ class Fight {
   onPhase(p) { this.radio(p >= 3 ? 'phase3' : 'phase2'); Music.intensity = p - 1; this.banner(p >= 3 ? 'FINAL FURY' : 'ENRAGED', '#ff5a5a'); World.flash = 0.5; }
   onKaijuDead() {
     if (this.mech.hp <= 0) { this.mech.hp = 1; this.mech.set('idle'); this.mech.yOff = 0; }
-    this.phase = 'won'; this.outT = 0; this.koT = 2.2; World.flash = 0.9; FX.shock(this.kaiju.x, GROUND - 200, 700, this.kaiju.def.blood); this.slow = 0.3; this.slowT = 1.6; this.controlsLocked = true; this.beam = null; this.abyss = null;
+    Medals.onWin(this); this.phase = 'won'; this.outT = 0; this.koT = 2.2; World.flash = 0.9; FX.shock(this.kaiju.x, GROUND - 200, 700, this.kaiju.def.blood); this.slow = 0.3; this.slowT = 1.6; this.controlsLocked = true; this.beam = null; this.abyss = null;
     this.projs = this.projs.filter(p => p.own === 'mech'); this.hazards = [];
     this.banner('THREAT NEUTRALIZED', '#7ff', 3); Music.play('victory'); this.radio('win');
     Run.time += this.time;
@@ -197,10 +200,10 @@ class Fight {
   menuClick(spots) { if (!Input.mouse.click) return -1; for (let i = 0; i < spots.length; i++) if (Math.abs(Input.mouse.x - spots[i][0]) < 200 && Math.abs(Input.mouse.y - spots[i][1]) < 24) return i; return -1; }
   updatePause() {
     if (this.moveList) { if (hit('confirm') || hit('back') || hit('pause') || Input.mouse.click) { this.moveList = false; Sound.play('ui'); } return; }
-    const opts = 5;
+    const opts = 6;
     if (hit('navUp')) { this.pauseSel = (this.pauseSel + opts - 1) % opts; Sound.play('ui'); }
     if (hit('navDown')) { this.pauseSel = (this.pauseSel + 1) % opts; Sound.play('ui'); }
-    const c = this.menuClick([0, 1, 2, 3, 4].map(i => [W / 2, 290 + i * 52])); if (c >= 0) this.pauseSel = c;
+    const c = this.menuClick([0, 1, 2, 3, 4, 5].map(i => [W / 2, 270 + i * 48])); if (c >= 0) this.pauseSel = c;
     if (hit('pause') && !hit('confirm')) { this.paused = false; return; }
     if (hit('confirm') || c >= 0) {
       Sound.play('confirm');
@@ -208,6 +211,7 @@ class Fight {
       else if (this.pauseSel === 1) setScene(newFight(this.stage, true));
       else if (this.pauseSel === 2) this.moveList = true;
       else if (this.pauseSel === 3) { this.hint = this.hint ? 0 : 1; Save.data.showHints = !!this.hint; Save.save(); }
+      else if (this.pauseSel === 4) { if (R3 && R3.on) cycleGfx(); }
       else setScene(new TitleScene());
     }
   }
