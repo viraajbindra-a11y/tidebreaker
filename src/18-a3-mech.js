@@ -1,0 +1,408 @@
+// ===================== 18 A3 MECH: the robot, free to move in full 3D =====================
+// Same moves, poses and upgrades as the side-view robot, but it walks anywhere and always faces the monster.
+const REACH3 = { jab: [125, 235, 100], cross: [140, 230, 108], upper: [115, 255, 120], rocket: [150, 235, 120] }; // [forward, height, radius]
+Object.assign(REACH3, { hammer: [150, 165, 145], kick: [170, 140, 112], dashstrike: [135, 225, 125], counter: [140, 240, 116] });
+BIND3.kick = ['KeyR', 'KeyO', 'PadRight'];
+// 4th hit of the punch combo: a two-fisted overhead hammer slam
+MOVES.hammer = { dur: 0.72, act: [0.3, 0.42], cancel: 0.62, dmg: 26, kb: 320, poise: 60, step: 30,
+  keys: [[0, P({ aN: 1.4, eN: 1.2, aF: 1.4, eF: 1.2 })], [0.2, P({ aN: 3.0, eN: 0.35, aF: 3.0, eF: 0.35, crouch: -6, lean: -0.18, hN: 0.2, hF: -0.2 })], [0.32, P({ aN: 1.05, eN: 0.12, aF: 1.05, eF: 0.12, crouch: 52, lean: 0.55, hN: 0.6, kN: 0.7, hF: -0.4, kF: 0.6 })], [0.48, P({ aN: 1.0, eN: 0.15, aF: 1.0, eF: 0.15, crouch: 48, lean: 0.5, hN: 0.6, kN: 0.7, hF: -0.4, kF: 0.6 })], [0.72, POSE0]] };
+function itemDist3(it, x, z) { const f = a3f(it.yaw || 0), h = it.len / 2; return segDist(x, z, it.x - f[0] * h, it.z - f[1] * h, it.x + f[0] * h, it.z + f[1] * h); }
+class Mech3 {
+  constructor(id, mods = {}) {
+    const d = this.d = MECHS[id]; this.id = id; this.wk = d.wkind || id; this.uk = d.ukind || id; this.is3 = true;
+    this.mods = Object.assign({ dmg: 1, hull: 1, regen: 1, sync: 1, dashCd: 1, cost: 1, heal: 0, shock: 0, armor: 1, rocket: 1 }, mods);
+    this.maxHp = Math.round(d.hull * this.mods.hull); this.hp = this.maxHp;
+    this.x = A3.cx; this.z = A3.cz + 700; this.y = 0; this.yaw = Math.PI / 2; this.vx = 0; this.vz = 0; this.legYaw = 0;
+    this.face = 1; this.yOff = 0; this.bob = 0; this.energy = 50; this.sync = 0;
+    this.state = 'idle'; this.st = 0; this.pose = P({}); this.tpose = P({});
+    this.combo = null; this.buf = null; this.bufT = 0; this.hasHit = false; this.charge = 0;
+    this.inv = 0; this.stun = 0; this.dashCd = 0; this.blockT = 9; this.walkPh = 0; this.flashT = 0; this.lastStep = 0;
+    this.fired = 0; this.ultHits = 0; this.dashX = 0; this.dashZ = 1; this.tspd = id === 'kestrel' ? 0.82 : id === 'anvil' ? 1.1 : 1;
+    this.halfW = 62 * d.scale; this.stats = { dealt: 0, taken: 0, parries: 0, hits: 0, maxCombo: 0 }; this.chain = 0; this.chainT = 0;
+    this.cols = mechCols(id); this.held = null; this.pickT = null; this.scars = []; this.ghosts = []; this.mx = 0; this.mz = 0;
+  }
+  get free() { return this.state === 'idle' || this.state === 'walk'; }
+  get rad() { return 58 * this.d.scale; }
+  get hgt() { return 330 * this.d.scale; }
+  set(s) { this.state = s; this.st = 0; this.hasHit = false; this.fired = 0; }
+  center() { return { x: this.x, y: this.y + 220 * this.d.scale, z: this.z }; }
+  local(f, s = 0) { const c = Math.cos(this.yaw), n = Math.sin(this.yaw); return [this.x + f * c + s * n, this.z - f * n + s * c]; }
+  kYaw() { const K = F.kaiju; return yawTo(K.x - this.x, K.z - this.z); }
+  gapTo(K) { return Math.hypot(K.x - this.x, K.z - this.z) - K.rad - this.rad; }
+  startDash(mx, mz, mag) {
+    let dx = mx, dz = mz; if (mag < 0.2) { const f = a3f(this.yaw); dx = -f[0]; dz = -f[1]; } else { dx /= mag; dz /= mag; }
+    this.dashX = dx; this.dashZ = dz; this.set('dash'); Sound.play('dashSfx'); this.inv = 0.26;
+    this.dashCd = (this.d.fast ? 0.45 : 0.75) * this.mods.dashCd; FX3.splash(this.x, this.z, 14, 0.7);
+  }
+  update(dt) {
+    const K = F.kaiju, s = this.d.scale, kLive = K && K.state !== 'hidden' && K.state !== 'dead';
+    this.st += dt; this.counterT = (this.counterT || 0) - dt; this.flashT -= dt; this.inv -= dt; this.dashCd -= dt; this.blockT += dt; this.bufT -= dt; this.chainT -= dt;
+    if (this.chainT <= 0) this.chain = 0;
+    if (this.bufT <= 0) this.buf = null;
+    if (this.state !== 'ko') this.energy = Math.min(100, this.energy + dt * 7 * this.mods.regen);
+    if (this.mods.heal && this.state !== 'ko' && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + dt * this.mods.heal);
+    const lock = F.controlsLocked, ctl = lock ? {} : {
+      block: held3('block'), blockP: hit3('block'), punch: hit3('punch'), rocketH: held3('rocket'), rocketP: hit3('rocket'), rocketR: up3('rocket'),
+      weapon: hit3('weapon'), dash: hit3('dash'), ult: hit3('ult'), grab: hit3('grab'), kick: hit3('kick'),
+    };
+    if (ctl.blockP) this.blockT = 0;
+    if (ctl.punch) { this.buf = 'punch'; this.bufT = 0.22; }
+    const [ir, ifw] = lock ? [0, 0] : moveInput3(), cy = F.camYaw;
+    const mx = Math.cos(cy) * ifw + Math.sin(cy) * ir, mz = -Math.sin(cy) * ifw + Math.cos(cy) * ir, mag = Math.min(1, Math.hypot(mx, mz));
+    this.mx = mx; this.mz = mz;
+    const want = kLive ? this.kYaw() : mag > 0.2 ? yawTo(mx, mz) : this.yaw;
+    let target = this.tpose; const ts = this.tspd;
+    switch (this.state) {
+      case 'idle': case 'walk': {
+        this.yaw = turnTo(this.yaw, want, 9 * dt);
+        if (this.coopUlt(ctl) && this.sync >= 100) { F.startUlt(); break; }
+        if (ctl.dash && this.dashCd <= 0) { this.startDash(mx, mz, mag); break; }
+        if (ctl.block) { this.set('block'); break; }
+        if (this.counterT > 0 && this.buf === 'punch') { this.buf = null; this.startCounter(); break; }
+        if (ctl.grab && !this.held && this.tryGrapple()) break;
+        if (ctl.kick && !this.held) { this.set('kick'); Sound.play('whoosh', 0.8); Sound.play('servo'); break; }
+        if (ctl.grab && !this.held && this.tryPickup()) break;
+        if (this.buf === 'punch') { this.buf = null; this.startCombo(this.held ? 'swing1' : 'jab'); break; }
+        if (this.held && (ctl.rocketP || ctl.weapon)) { this.set('throw'); Sound.play('servo'); break; }
+        if (ctl.rocketP) { this.set('charge'); this.charge = 0; Sound.play('charge', 1); break; }
+        if (ctl.weapon) { this.tryWeapon(); if (this.state === 'weapon') break; }
+        let w = 0, fwdish = 0;
+        if (mag > 0.15) {
+          const rel = wrapA(yawTo(mx, mz) - this.yaw), back = Math.abs(rel) > 1.95, side = !back && Math.abs(rel) > 1.1;
+          const sp = 270 * this.d.speed * mag * (back ? 0.75 : side ? 0.92 : 1);
+          approach2(this, mx / mag * sp, mz / mag * sp, 1600 * dt); this.state = 'walk';
+          this.walkPh += dt * 6.2 * this.d.speed * Math.max(0.55, mag) * (back ? -1 : 1);
+          const lt = back ? wrapA(rel + Math.PI) : rel; this.legYaw = damp(this.legYaw, clamp(lt, -1.15, 1.15) * 0.75, 10, dt);
+          const ph = Math.floor(this.walkPh / Math.PI); if (ph !== this.lastStep) { this.lastStep = ph; this.footstep(); }
+          w = Math.sin(this.walkPh); fwdish = Math.cos(rel) * mag;
+        } else { approach2(this, 0, 0, 1800 * dt); this.state = 'idle'; this.legYaw = damp(this.legYaw, 0, 8, dt); }
+        const breathe = Math.sin(Game.t * 2.2);
+        target = P({ hN: 0.16 + w * 0.42, kN: 0.3 + Math.max(0, -w) * 0.5, hF: -0.2 - w * 0.42, kF: 0.24 + Math.max(0, w) * 0.5, crouch: 6 + breathe * 2 + Math.abs(w) * 6, aN: 0.35 + breathe * 0.03, aF: 0.6 - breathe * 0.03, lean: 0.05 + 0.06 * fwdish });
+        if (this.held) { target.aN = 0.5; target.eN = 1.3; }
+        break;
+      }
+      case 'block': {
+        this.yaw = turnTo(this.yaw, want, 9 * dt); approach2(this, mx * 80, mz * 80, 2400 * dt); this.legYaw = damp(this.legYaw, 0, 8, dt);
+        target = P({ aN: 1.0, eN: 2.45, aF: 1.15, eF: 2.3, lean: 0.14, crouch: 20, head: 0.18, hN: 0.35, kN: 0.5, hF: -0.35, kF: 0.4 });
+        if (this.counterT > 0 && ctl.punch) { this.startCounter(); break; }
+        if (!ctl.block && this.st > 0.12) this.set('idle');
+        if (ctl.dash && this.dashCd <= 0) this.startDash(mx, mz, mag);
+        break;
+      }
+      case 'jab': case 'cross': case 'upper': case 'hammer': case 'swing1': case 'swing2': case 'swing3': {
+        const M = MOVES[this.state], t = this.st / ts, sw = this.state[0] === 's';
+        if (sw && !this.held) { this.set('idle'); break; }
+        target = poseKeys(M.keys, t); this.legYaw = damp(this.legYaw, 0, 10, dt);
+        if (t < M.act[0]) { // step in, with a little homing toward the monster
+          this.yaw = turnTo(this.yaw, want, 14 * dt);
+          let sp = M.step * 6; if (kLive) { const g = this.gapTo(K); if (g > 30 && g < 230) sp = Math.max(sp, Math.min(950, (g - 25) * 0.7 / Math.max(0.05, M.act[0] * ts))); }
+          const f = a3f(this.yaw); this.vx = f[0] * sp; this.vz = f[1] * sp;
+        } else approach2(this, 0, 0, 2000 * dt);
+        if (t >= M.act[0] && t <= M.act[1] && !this.hasHit) {
+          if (sw) { const L = this.held.len; this.meleeCheck(70 + L * 0.5, 230, 60 + L * 0.42, M.dmg * this.held.mul, M.kb, M.poise, 'swing'); }
+          else { const R = REACH3[this.state]; this.meleeCheck(R[0], R[1], R[2], M.dmg, M.kb, M.poise, this.state === 'upper' ? 'upper' : this.state === 'hammer' ? 'slam' : 'punch'); }
+        }
+        if (this.state === 'hammer' && t >= M.act[0] && !this.fired) { this.fired = 1; const [hx, hz] = this.local(150 * s); FX3.splash(hx, hz, 40, 1.6); FX3.ring(hx, hz, 260, 'rgba(220,240,255,0.7)'); Sound.play('boom', 0.9); Cam.shake(0.5); }
+        if (this.state === 'swing3' && t >= M.act[0] && !this.fired && this.held) { this.fired = 1; const [hx, hz] = this.local(120 + this.held.len * 0.8); FX3.splash(hx, hz, 50, 1.8); Sound.play('splash', 1.6); Cam.shake(0.45); }
+        if (t >= M.cancel && this.buf === 'punch') { const nx = { jab: 'cross', cross: 'upper', upper: 'hammer', swing1: 'swing2', swing2: 'swing3' }[this.state]; if (nx) { this.buf = null; this.startCombo(nx); break; } }
+        if (t >= M.cancel && (ctl.rocketP || (this.held && ctl.weapon))) { if (this.held) { this.set('throw'); break; } this.set('charge'); this.charge = 0; Sound.play('charge', 1); break; }
+        if (t >= M.cancel && ctl.dash && this.dashCd <= 0) { this.startDash(mx, mz, mag); break; }
+        if (t >= M.dur) this.set('idle');
+        break;
+      }
+      case 'charge': {
+        this.yaw = turnTo(this.yaw, want, 9 * dt); this.charge = Math.min(1, this.charge + dt / 0.9);
+        approach2(this, mx * 70, mz * 70, 900 * dt);
+        target = P({ aN: -0.55, eN: 2.35, lean: -0.14, crouch: 26, aF: 0.95, eF: 1.9, thrust: this.charge * 0.7, glow: this.charge, hN: 0.4, kN: 0.6, hF: -0.45, kF: 0.3 });
+        if (this.charge >= 1 && Math.floor(Game.t * 10) % 2 === 0) { const [hx, hz] = this.local(-20 * s, 64 * s); FX3.sparks(hx, this.y + 240 * s, hz, 1, this.cols.glow, 3); }
+        if (!ctl.rocketH || ctl.rocketR) { this.set('rocket'); Sound.play('whoosh', 0.7); Sound.play('dashSfx'); const f = a3f(this.yaw), v = 500 + 600 * this.charge; this.vx = f[0] * v; this.vz = f[1] * v; }
+        if (ctl.block) this.set('block');
+        break;
+      }
+      case 'rocket': {
+        const t = this.st / ts;
+        target = poseKeys([[0, P({ aN: -0.4, eN: 2.2, lean: -0.1, thrust: 1, glow: 1 })], [0.06, P({ aN: 1.57, eN: 0, lean: 0.42, thrust: 1, glow: 1, hN: 0.55, kN: 0.1, hF: -0.5, kF: 0.2, crouch: 18 })], [0.28, P({ aN: 1.57, eN: 0, lean: 0.42, thrust: 0.6, glow: 0.6, hN: 0.55, kN: 0.1, hF: -0.5, crouch: 18 })], [0.55, POSE0]], t);
+        if (t < 0.1) this.yaw = turnTo(this.yaw, want, 10 * dt);
+        if (t > 0.22) approach2(this, 0, 0, 3200 * dt);
+        if (t >= 0.04 && t <= 0.26 && !this.hasHit) { const c = this.charge, R = REACH3.rocket; this.meleeCheck(R[0], R[1], R[2] + 20 * c, (20 + 32 * c) * this.mods.rocket, 140 + 300 * c, 40 + 50 * c, 'rocket', c >= 0.95); }
+        if (t >= 0.55) this.set('idle');
+        break;
+      }
+      case 'pickup': {
+        approach2(this, 0, 0, 2000 * dt);
+        const it = this.pickT; if (it) this.yaw = turnTo(this.yaw, yawTo(it.x - this.x, it.z - this.z), 8 * dt);
+        target = this.st < 0.22 ? P({ crouch: 72, lean: 0.45, aN: 0.95, eN: 0.5, aF: 0.9, eF: 0.6 }) : P({ aN: 0.5, eN: 1.3, crouch: 10, lean: 0.05 });
+        if (this.st >= 0.22 && it && !this.held) { if (!it.held && it.state === 'float') { this.held = it; it.held = this; it.state = 'held'; FX3.splash(it.x, it.z, 40, 1.4); Sound.play('splash', 1.2); Sound.play('grab'); F.banner(it.name + '!', '#ffd23a'); F.onPickup(this, it); } this.pickT = null; }
+        if (this.st >= 0.45) this.set('idle');
+        break;
+      }
+      case 'throw': {
+        approach2(this, 0, 0, 2000 * dt); this.yaw = turnTo(this.yaw, want, 8 * dt);
+        target = poseKeys([[0, P({ aN: 2.2, eN: 0.6, lean: -0.1 })], [0.26, P({ aN: 3.1, eN: 0.25, lean: -0.25, crouch: 12, aF: 1.2, eF: 1.0 })], [0.36, P({ aN: 1.1, eN: 0.1, lean: 0.45, crouch: 24, hN: 0.5, hF: -0.5 })], [0.65, POSE0]], this.st);
+        if (this.st >= 0.32 && this.held) this.throwHeld();
+        if (this.st >= 0.65) this.set('idle');
+        break;
+      }
+      case 'weapon': this.updateWeapon(dt); target = this.tpose; break;
+      case 'dash': {
+        const t = this.st, sp = (this.d.fast ? 1900 : 1600) * Math.max(0, 1 - t / 0.34);
+        this.vx = this.dashX * sp; this.vz = this.dashZ * sp;
+        const rel = wrapA(yawTo(this.dashX, this.dashZ) - this.yaw), fw = Math.cos(rel);
+        this.legYaw = damp(this.legYaw, Math.abs(rel) < 1.95 && Math.abs(rel) > 0.5 ? clamp(rel, -1.1, 1.1) * 0.7 : 0, 12, dt);
+        if (kLive) this.yaw = turnTo(this.yaw, want, 6 * dt);
+        target = fw > 0.3 ? P({ lean: 0.38, jets: 1, crouch: 22, aN: 0.6, eN: 1.9 }) : fw < -0.3 ? P({ lean: -0.22, jets: 1, crouch: 16, aN: 0.5, eN: 2.0 }) : P({ lean: 0.2, jets: 1, crouch: 26, aN: 0.7, eN: 1.8, aF: 0.8, eF: 1.6 });
+        if (ctl.punch && t > 0.04 && kLive) { this.yaw = want; this.set('dashstrike'); Sound.play('dashSfx'); break; }
+        if (chance(0.5)) FX3.splash(this.x - this.dashX * 30, this.z - this.dashZ * 30, 2, 0.5);
+        if (chance(0.7)) FX3.puff(this.x - this.dashX * 30 + rand(-20, 20), this.y + rand(80, 260) * s, this.z - this.dashZ * 30 + rand(-20, 20), this.cols.glow, 12, 0.3);
+        if (t >= 0.34) { if (kLive && Math.hypot(this.x - K.x, this.z - K.z) < this.rad + K.rad && Math.abs(K.y) < 100 && t < 0.8) { this.vx = this.dashX * 750; this.vz = this.dashZ * 750; this.inv = Math.max(this.inv, 0.08); } else this.set('idle'); }
+        break;
+      }
+      case 'kick': { // thrust kick: shoves the monster away (into buildings!)
+        const t = this.st / ts;
+        target = poseKeys([[0, P({ lean: -0.1, hN: 0.5, kN: 1.4, crouch: 10, aN: 0.6, eN: 1.8, aF: 0.9, eF: 1.7 })], [0.16, P({ lean: -0.28, hN: 1.65, kN: 0.08, crouch: 14, aN: 0.2, eN: 1.9, aF: 0.4, eF: 1.8, hF: -0.15, kF: 0.3 })], [0.3, P({ lean: -0.28, hN: 1.6, kN: 0.1, crouch: 14, aN: 0.2, eN: 1.9, aF: 0.4, eF: 1.8, hF: -0.15, kF: 0.3 })], [0.55, POSE0]], t);
+        if (t < 0.14) { this.yaw = turnTo(this.yaw, want, 12 * dt); const f = a3f(this.yaw); this.vx = f[0] * 220; this.vz = f[1] * 220; } else approach2(this, 0, 0, 2000 * dt);
+        if (t >= 0.14 && t <= 0.3 && !this.hasHit) { const R = REACH3.kick; if (this.meleeCheck(R[0], R[1], R[2], 15, 560, 45, 'kick') && kLive && K.state !== 'move') { const f = a3f(this.yaw); K.vx += f[0] * 420; K.vz += f[1] * 420; Cam.shake(0.35); } }
+        if (t >= 0.55) this.set('idle');
+        break;
+      }
+      case 'dashstrike': { // shoulder charge out of a dash
+        const t = this.st, f = a3f(this.yaw), sp = 1500 * Math.max(0, 1 - t / 0.3);
+        target = P({ lean: 0.55, crouch: 30, aN: 1.2, eN: 1.6, aF: 0.6, eF: 2.0, hN: 0.6, kN: 0.4, hF: -0.5, kF: 0.3, jets: 1 });
+        this.vx = f[0] * sp; this.vz = f[1] * sp; if (chance(0.6)) FX3.puff(this.x - f[0] * 40, this.y + rand(80, 240) * s, this.z - f[1] * 40, this.cols.glow, 14, 0.3);
+        if (t <= 0.3 && !this.hasHit) { const R = REACH3.dashstrike; if (this.meleeCheck(R[0], R[1], R[2], 20, 420, 55, 'dash')) { this.vx *= 0.2; this.vz *= 0.2; Cam.shake(0.4); } }
+        if (t >= 0.42) this.set('idle');
+        break;
+      }
+      case 'counter': { // instant straight right after a parry: always staggers
+        const t = this.st / ts;
+        target = poseKeys([[0, P({ aN: -0.2, eN: 2.3, lean: -0.12, crouch: 18 })], [0.08, P({ aN: 1.58, eN: 0.02, lean: 0.42, aF: 0.3, eF: 2.0, hN: 0.5, kN: 0.1, hF: -0.45, crouch: 14, glow: 1, thrust: 0.8 })], [0.22, P({ aN: 1.58, eN: 0.02, lean: 0.42, aF: 0.3, eF: 2.0, hN: 0.5, kN: 0.1, hF: -0.45, crouch: 14, glow: 1 })], [0.45, POSE0]], t);
+        if (t < 0.08) { this.yaw = turnTo(this.yaw, want, 20 * dt); const f = a3f(this.yaw); this.vx = f[0] * 500; this.vz = f[1] * 500; } else approach2(this, 0, 0, 2400 * dt);
+        if (t >= 0.07 && t <= 0.2 && !this.hasHit) { const R = REACH3.counter; if (this.meleeCheck(R[0], R[1], R[2], 30, 300, 90, 'counter', true)) { F.banner('COUNTER!', '#7ff'); F.slow = 0.35; F.slowT = 0.35; } }
+        if (t >= 0.45) this.set('idle');
+        break;
+      }
+      case 'grapple': { // grab a stunned monster, hoist it overhead and hurl it (a finisher if it is nearly dead)
+        const t = this.st, f = a3f(this.yaw), big = clamp(K.def.height / 360, 0.8, 1.45);
+        target = t < 0.35 ? P({ aN: 1.5, eN: 0.2, aF: 1.5, eF: 0.2, lean: 0.3, crouch: 40 }) : t < 0.95 ? P({ aN: 2.9, eN: 0.3, aF: 2.9, eF: 0.3, lean: -0.25, crouch: -6, jets: 0.6, glow: 0.6 }) : P({ aN: 1.2, eN: 0.1, aF: 1.2, eF: 0.1, lean: 0.55, crouch: 40, jets: 1, glow: 1 });
+        approach2(this, 0, 0, 3000 * dt);
+        const lift = t < 0.35 ? 0 : t < 0.95 ? easeOut((t - 0.35) / 0.6) : 1;
+        if (K.state === 'held') { const d = this.rad + K.rad * 0.6; K.x = this.x + f[0] * d; K.z = this.z + f[1] * d; K.y = lift * 200 / big; K.pitch = -lift * 0.9; K.yaw = this.yaw + Math.PI; K.vx = K.vz = 0; if (t > 0.35 && chance(0.3)) Sound.play('servo'); }
+        if (t >= 0.95 && K.state === 'held') {
+          K.set('thrown'); K.vx = f[0] * 1100; K.vz = f[1] * 1100; K.vy = 520; K.mem.throwFin = this.gr && this.gr.fin; K.mem.throwPow = this.d.power * this.mods.dmg; K.mem.throwSpin = -2.5;
+          Sound.play('whoosh', 1.2); Sound.play('dashSfx'); Cam.shake(0.5); FX3.splash(K.x, K.z, 40, 1.5);
+        }
+        if (t >= 1.35) { this.set('idle'); this.gr = null; }
+        break;
+      }
+      case 'hurt': {
+        approach2(this, 0, 0, 1400 * dt);
+        target = P({ lean: -0.32, aN: 0.1, eN: 1.2, aF: -0.2, eF: 1.0, crouch: 14, head: -0.32, hN: 0.4, hF: -0.4 });
+        if (this.st >= this.stun) this.set('idle');
+        break;
+      }
+      case 'down': {
+        approach2(this, 0, 0, 900 * dt); this.legYaw = damp(this.legYaw, 0, 8, dt);
+        const t = this.st;
+        if (t < 0.9) target = poseKeys([[0, P({ lean: -0.4, tilt: -0.25, crouch: 30 })], [0.35, P({ tilt: -0.95, crouch: 110, lean: -0.2, aN: -0.7, eN: 0.6, aF: -0.9, eF: 0.5, hN: 0.9, kN: 1.4, hF: 0.6, kF: 1.2 })]], t);
+        else target = poseKeys([[0.9, P({ tilt: -0.95, crouch: 110, lean: -0.2, aN: -0.7, aF: -0.9, hN: 0.9, kN: 1.4, hF: 0.6, kF: 1.2 })], [1.5, P({ crouch: 40, lean: 0.3, aN: 0.6, aF: 0.8 })], [1.75, POSE0]], t);
+        if (t > 0.3 && t < 0.35 && !this.fired) { this.fired = 1; const [bx, bz] = this.local(-120); FX3.splash(bx, bz, 50, 1.6); Sound.play('splash', 1.6); Cam.shake(0.5); }
+        this.inv = Math.max(this.inv, t > 0.9 ? 0.4 : 0.2);
+        if (t >= 1.75) { this.set('idle'); this.inv = 0.5; }
+        break;
+      }
+      case 'grabbed': {
+        target = P({ lean: -0.2, aN: 2.4 + Math.sin(Game.t * 30) * 0.15, eN: 0.6, aF: 2.2, eF: 0.8, head: -0.3, crouch: 10 });
+        if (hit3('punch') || hit3('rocket') || hit3('weapon') || hit3('dash') || hit3('block') || hit3('grab')) { if (K) K.grabT -= 0.14; this.flashT = 0.05; Cam.kick(rand(-6, 6), 0); }
+        break;
+      }
+      case 'ult': this.updateUlt(dt); target = this.tpose; break;
+      case 'ko': {
+        target = poseKeys([[0, P({ lean: -0.4, tilt: -0.2, crouch: 40, head: -0.4 })], [0.8, P({ tilt: -0.7, crouch: 120, lean: -0.3, aN: -0.6, aF: -0.8, hN: 0.9, kN: 1.4, hF: 0.6, kF: 1.2, head: -0.5 })], [2.2, P({ tilt: -1.3, crouch: 150, lean: -0.3, aN: -0.8, aF: -1, hN: 1, kN: 1.5, hF: 0.7, kF: 1.3, head: -0.5 })]], this.st);
+        approach2(this, 0, 0, 400 * dt); this.y = Math.max(-160, this.y - dt * (this.st > 1.2 ? 60 : 0));
+        if (this.st > 0.75 && !this.fired) { this.fired = 1; const [bx, bz] = this.local(-140); FX3.splash(bx, bz, 70, 2); Sound.play('splash', 2); Sound.play('boom', 1); Cam.shake(0.7); }
+        break;
+      }
+      case 'win': target = P({ aN: 2.95, eN: 0.25, lean: -0.06, head: -0.15, crouch: 0, aF: 0.4, eF: 1.6, glow: 0.6 }); approach2(this, 0, 0, 1200 * dt); this.legYaw = damp(this.legYaw, 0, 6, dt); break;
+      case 'drop': target = this.tpose; break;
+    }
+    // physics: move, stay inside the buoys, don't walk through the monster or the scenery
+    this.x += this.vx * dt; this.z += this.vz * dt;
+    const ex = this.x - A3.cx, ez = this.z - A3.cz, ed = Math.hypot(ex, ez);
+    if (ed > A3.R) { const ux = ex / ed, uz = ez / ed; this.x = A3.cx + ux * A3.R; this.z = A3.cz + uz * A3.R; const vn = this.vx * ux + this.vz * uz; if (vn > 0) { this.vx -= ux * vn; this.vz -= uz * vn; } F.edgeT = 0.5; }
+    if (K && K.state !== 'dead' && K.state !== 'hidden' && this.state !== 'grabbed' && this.state !== 'dash' && this.state !== 'grapple' && Math.abs(K.y) < 100) {
+      const bx = this.x - K.x, bz = this.z - K.z, e = Math.hypot(bx, bz) || 1, minD = this.rad + K.rad;
+      if (e < minD) { const push = minD - e, ux = bx / e, uz = bz / e; this.x += ux * push * 0.8; this.z += uz * push * 0.8; K.x -= ux * push * 0.2; K.z -= uz * push * 0.2; }
+    }
+    for (const pr of F.props) if (!pr.broken) { const px = this.x - pr.x, pz = this.z - pr.z, pd = Math.hypot(px, pz) || 1, mn = pr.r + this.rad; if (pd < mn) { this.x = pr.x + px / pd * mn; this.z = pr.z + pz / pd * mn; } }
+    const k = (this.state === 'jab' || this.state === 'cross' || this.state === 'upper' || this.state === 'rocket' || this.state === 'dash') ? 40 : 18;
+    for (const key in POSE0) this.pose[key] = damp(this.pose[key], target[key], k, dt);
+    this.tpose = target;
+  }
+  coopUlt(ctl) { // co-op drift: overdrive fires only when BOTH pilots press their key together
+    if (!Run.coop || F.training) return ctl.ult;
+    this.ultL = Math.max(0, (this.ultL || 0) - STEP); this.ultR = Math.max(0, (this.ultR || 0) - STEP);
+    if (Input.pressed.has('KeyQ') || Input.pressed.has('KeyV')) this.ultL = 0.45; if (Input.pressed.has('KeyI') || Input.pressed.has('KeyU') || Input.pressed.has('PadRB') || Input.pressed.has('PadRT')) this.ultR = 0.45;
+    if (this.sync >= 100 && (this.ultL > 0) !== (this.ultR > 0) && !this.waitSaid) { this.waitSaid = true; F.banner('DRIFT SYNC: BOTH PILOTS PRESS!', '#7ff', 1.2); }
+    if (this.ultL > 0 && this.ultR > 0) { this.ultL = this.ultR = 0; this.waitSaid = false; F.banner('DRIFT SYNC!', '#7ff'); return true; } return false;
+  }
+  startCounter() { this.counterT = 0; this.set('counter'); Sound.play('whoosh', 1.2); Sound.play('servo'); }
+  tryGrapple() {
+    const K = F.kaiju; if (!K || K.state !== 'stagger' || K.y > 120 || K.y < -100 || this.gapTo(K) > 120) return false;
+    const fin = K.hp <= K.maxHp * 0.15;
+    this.set('grapple'); this.gr = { fin }; this.yaw = this.kYaw(); K.set('held'); K.move = null; K.mem.m = {}; K.vx = K.vz = 0; K.tele = 0; K.warn = null; F.decals = [];
+    F.banner(fin ? 'FINISHER!' : 'GRAPPLE!', fin ? '#ff5a5a' : '#ffd23a'); Sound.play('grab'); Sound.play('servo');
+    if (fin) { F.slow = 0.55; F.slowT = 2.0; F.finisher = { t: 0 }; } this.inv = Math.max(this.inv, 1.4);
+    return true;
+  }
+  // ---------- held items ----------
+  tryPickup() {
+    let best = null, bd = 200;
+    for (const it of F.items) if (!it.held && it.state === 'float') { const dd = itemDist3(it, this.x, this.z) - this.rad; if (dd < bd) { bd = dd; best = it; } }
+    if (!best) return false;
+    this.pickT = best; this.set('pickup'); Sound.play('servo'); return true;
+  }
+  heldTip() { const [x, z] = this.local(90 + (this.held ? this.held.len * 0.6 : 0)); return { x, y: this.y + 260 * this.d.scale, z }; }
+  useHeld() { const it = this.held; if (!it) return; it.dur--; const p = this.heldTip(); FX3.debris(p.x, p.y, p.z, 5, it.col); if (it.dur <= 0) this.breakHeld(); }
+  breakHeld() {
+    const it = this.held; if (!it) return; this.held = null; it.held = null; it.state = 'gone'; F.items = F.items.filter(x => x !== it);
+    const p = this.heldTip();
+    FX3.debris(p.x, p.y, p.z, 18, it.col); FX3.debris(p.x, p.y, p.z, 8, '#2a2f38'); FX3.smoke(p.x, p.y, p.z, 8, 'rgba(60,60,66,0.6)', 1.2); FX3.flash(p.x, p.y, p.z, 120, '#ffd27a'); Sound.play('boom', 0.9); Cam.shake(0.4);
+    F.banner(it.name + ' SHATTERED!', '#ff9a3a');
+  }
+  throwHeld() {
+    const it = this.held; if (!it) return; this.held = null; it.state = 'thrown';
+    const K = F.kaiju, c = K.aimPoint(), s = this.d.scale, [x, z] = this.local(40 * s), y = this.y + 380 * s;
+    const dx = c.x - x, dy = c.y - y, dz = c.z - z, hd = Math.hypot(dx, dz), tt = clamp(hd / 1250, 0.25, 0.9), g = 900;
+    F.projs.push({ own: 'mech', kind: 'thrown', item: it, x, y, z, vx: dx / tt, vy: dy / tt + 0.5 * g * tt, vz: dz / tt, g: -g, r: it.kind === 'ship' ? 75 : 48, dmg: it.throwDmg * this.d.power * this.mods.dmg, kb: 260, poise: 90, life: 3, rot: 0, spin: 7, yaw: this.yaw + Math.PI / 2, col: it.col, breaker: it.kind === 'ship' });
+    Sound.play('whoosh', 0.5); Sound.play('dashSfx'); Cam.shake(0.2);
+  }
+  dropHeld() { const it = this.held; if (!it) return; this.held = null; it.held = null; it.state = 'fall'; const [x, z] = this.local(100); it.x = x; it.z = z; it.y = 300; it.vy = 150; it.yaw = this.yaw + Math.PI / 2; }
+  startCombo(name) { this.set(name); this.combo = name; Sound.play('whoosh', name === 'upper' ? 0.7 : 1); Sound.play('servo'); }
+  footstep() { Sound.play('step', this.d.heavy ? 1.2 : 0.8); const [fx, fz] = this.local(10, (Math.floor(this.walkPh / Math.PI) % 2 ? 30 : -30) * this.d.scale); FX3.splash(fx, fz, 6, 0.4); FX3.ring(fx, fz, 110 * this.d.scale, 'rgba(220,240,255,0.45)'); Cam.shake(this.d.heavy ? 0.08 : 0.04); }
+  meleeCheck(fw, up, r, dmg, kb, poise, kind, breaker) {
+    const s = this.d.scale, [ax, az] = this.local(fw * s), f = a3f(this.yaw);
+    const res = F.hitKaiju({ x: ax, y: this.y + up * s, z: az, r: r * s }, { dmg: dmg * this.d.power * this.mods.dmg, kb, poise, dx: f[0], dz: f[1], kind, breaker });
+    if (res) { this.hasHit = true; this.energy = Math.min(100, this.energy + 2.5); this.chain++; this.chainT = 1.2; this.stats.maxCombo = Math.max(this.stats.maxCombo, this.chain); if (this.mods.shock) F.shockArc(res); if (kind === 'swing') this.useHeld(); }
+    return res;
+  }
+  // ---------- weapons ----------
+  tryWeapon() {
+    const cost = WCOST[this.wk] * this.mods.cost;
+    if (this.energy < cost) { F.flashMeter = 0.6; Sound.play('ui', 3); return; }
+    this.energy -= cost; this.set('weapon');
+    if (this.wk === 'aegis') Sound.play('charge', 0.35);
+  }
+  updateWeapon(dt) {
+    const t = this.st, s = this.d.scale, K = F.kaiju, kc = K.aimPoint(), pw = this.d.power * this.mods.dmg;
+    approach2(this, 0, 0, 2000 * dt); if (t < 0.32) this.yaw = turnTo(this.yaw, this.kYaw(), 10 * dt);
+    const hd = Math.hypot(kc.x - this.x, kc.z - this.z), A = clamp(Math.atan2(kc.y - (this.y + 280 * s), Math.max(hd - 120, 80)), -0.3, 0.95);
+    const shoot = (fw, side, up, speed, spread = 0) => { // muzzle position + velocity toward the monster
+      const [x, z] = this.local(fw * s, side * s), y = this.y + up * s, dx = kc.x - x + rand(-spread, spread), dy = kc.y - y + rand(-spread, spread), dz = kc.z - z + rand(-spread, spread), L = Math.hypot(dx, dy, dz) || 1;
+      return { x, y, z, vx: dx / L * speed, vy: dy / L * speed, vz: dz / L * speed };
+    };
+    if (this.wk === 'aegis') {
+      this.tpose = poseKeys([[0, P({ aN: 1.2, eN: 0.6, cannon: 0.3 })], [0.15, P({ aN: 1.57, eN: 0, cannon: 1, glow: 0.3, lean: 0.06, hN: 0.4, hF: -0.4 })], [0.34, P({ aN: 1.57, eN: 0, cannon: 1, glow: 1, lean: 0.06, hN: 0.4, hF: -0.4 })], [0.42, P({ aN: 1.8, eN: 0, cannon: 1, glow: 0.2, lean: -0.14, hN: 0.4, hF: -0.4 })], [0.7, P({ aN: 1.4, eN: 0.4, cannon: 0 })]], t);
+      if (t < 0.6) this.tpose.aN += A;
+      if (t >= 0.34 && !this.fired) {
+        this.fired = 1; Sound.play('plasma'); Cam.shake(0.25); Cam.kick(0, 8); const f = a3f(this.yaw); this.vx = -f[0] * 160; this.vz = -f[1] * 160;
+        const o = shoot(26 + 176 * Math.cos(A), 64, 280 + 176 * Math.sin(A), 1500);
+        F.projs.push(Object.assign(o, { own: 'mech', kind: 'plasma', r: 34, dmg: 28 * pw, kb: 200, poise: 45, life: 1.6, col: this.cols.glow }));
+        FX3.flash(o.x, o.y, o.z, 90, this.cols.glow);
+      }
+      if (t >= 0.75) this.set('idle');
+    } else if (this.wk === 'anvil') {
+      this.tpose = poseKeys([[0, P({ crouch: 10, lean: 0.02 })], [0.18, P({ crouch: 28, lean: -0.08, aN: 0.8, eN: 2.2, aF: 0.9, eF: 2.2, glow: 0.4 })], [0.75, P({ crouch: 28, lean: -0.08, aN: 0.8, eN: 2.2, aF: 0.9, eF: 2.2 })], [0.95, POSE0]], t);
+      const n = Math.floor((t - 0.18) / 0.075);
+      if (t >= 0.18 && n >= this.fired && this.fired < 6) {
+        this.fired++; Sound.play('missile'); Cam.shake(0.08);
+        const sd = this.fired % 2 ? 1 : -1, [x, z] = this.local(-30 * s, sd * 30 * s), y = this.y + 300 * s, f = a3f(this.yaw), r = [Math.sin(this.yaw), Math.cos(this.yaw)], side = sd * rand(150, 300), fw = rand(200, 360);
+        F.projs.push({ own: 'mech', kind: 'missile', x, y, z, vx: f[0] * fw + r[0] * side, vy: rand(500, 700), vz: f[1] * fw + r[1] * side, r: 16, dmg: 7.5 * pw, kb: 30, poise: 10, life: 3, home: 1, col: '#ffb347' });
+        FX3.smoke(x, y, z, 2, 'rgba(120,120,120,0.5)', 0.6);
+      }
+      if (t >= 0.95) this.set('idle');
+    } else if (this.wk === 'solaris') {
+      this.tpose = poseKeys([[0, P({ aN: 1.2, eN: 0.5, glow: 0.3 })], [0.2, P({ aN: 1.57, eN: 0, glow: 1, lean: 0.05 })], [0.32, P({ aN: 1.57, eN: 0, glow: 1, lean: 0.05 })], [0.4, P({ aN: 1.7, eN: 0, glow: 0.3, lean: -0.1 })], [0.65, POSE0]], t);
+      if (t < 0.5) this.tpose.aN += A;
+      if (t >= 0.3 && !this.fired) {
+        this.fired = 1; Sound.play('plasma'); Sound.play('zap'); Cam.shake(0.3);
+        const o = shoot(26 + 150 * Math.cos(A), 64, 280 + 150 * Math.sin(A), 1);
+        F.projs.push({ own: 'mech', kind: 'lance', x: o.x, y: o.y, z: o.z, x0: o.x, y0: o.y, z0: o.z, dx: o.vx, dy: o.vy, dz: o.vz, len: 2600, vx: 0, vy: 0, vz: 0, r: 30, dmg: 32 * pw, kb: 160, poise: 50, life: 0.6, col: this.cols.glow });
+        FX3.flash(o.x, o.y, o.z, 120, this.cols.glow);
+      }
+      if (t >= 0.65) this.set('idle');
+    } else {
+      this.tpose = poseKeys([[0, P({ aF: 1.2, eF: 0.4 })], [0.1, P({ aF: 1.57, eF: 0, lean: 0.1, glow: 0.4 })], [0.45, P({ aF: 1.57, eF: 0, lean: 0.1 })], [0.6, POSE0]], t);
+      if (t < 0.5) this.tpose.aF += A;
+      const n = Math.floor((t - 0.1) / 0.09);
+      if (t >= 0.1 && n >= this.fired && this.fired < 3) {
+        this.fired++; Sound.play('dart'); Cam.kick(0, 4);
+        const o = shoot(190 * Math.cos(A), -64, 284 + 190 * Math.sin(A), 2100, 20);
+        F.projs.push(Object.assign(o, { own: 'mech', kind: 'dart', r: 14, dmg: 10 * pw, kb: 40, poise: 14, life: 0.9, col: this.cols.glow }));
+      }
+      if (t >= 0.6) this.set('idle');
+    }
+  }
+  // ---------- overdrive ----------
+  updateUlt(dt) {
+    const t = this.st, K = F.kaiju, pw = this.d.power * this.mods.dmg;
+    this.yaw = turnTo(this.yaw, this.kYaw(), 6 * dt); const f = a3f(this.yaw);
+    if (this.uk === 'aegis') {
+      this.tpose = poseKeys([[0, P({ blade: 0, aN: 0.6 })], [0.45, P({ blade: 1, aN: 3.0, eN: 0.2, lean: -0.1, crouch: 20, jets: 0.5, glow: 0.8 })], [0.62, P({ blade: 1, aN: 0.55, eN: 0.1, lean: 0.5, crouch: 30, jets: 1 })], [0.8, P({ blade: 1, aN: 0.55, eN: 0.1, lean: 0.45, crouch: 30, jets: 0.4 })], [0.95, P({ blade: 1, aN: 2.7, eN: 0.1, lean: -0.2, crouch: 0, jets: 0.8 })], [1.25, P({ blade: 1, aN: 2.6, eN: 0.2, lean: -0.15 })], [1.6, P({ blade: 0, aN: 0.4 })]], t);
+      if (t > 0.45 && t < 0.62 && this.gapTo(K) > -40) { this.vx = f[0] * 1500; this.vz = f[1] * 1500; } else approach2(this, 0, 0, 5000 * dt);
+      if (t >= 0.62 && this.ultHits === 0) { this.ultHits = 1; F.ultHit(46 * pw, 120, 'SLASH'); }
+      if (t >= 0.95 && this.ultHits === 1) { this.ultHits = 2; F.ultHit(40 * pw, 380, 'FINISH'); }
+      if (t >= 1.6) this.endUlt();
+    } else if (this.uk === 'anvil') {
+      this.tpose = poseKeys([[0, P({ crouch: 40 })], [0.5, P({ aN: 3.0, eN: 0.2, aF: 3.05, eF: 0.2, crouch: -10, jets: 1, lean: -0.1, glow: 1 })], [0.7, P({ aN: 3.0, eN: 0.2, aF: 3.05, eF: 0.2, jets: 1, glow: 1 })], [0.82, P({ aN: 1.1, eN: 0.1, aF: 1.15, eF: 0.1, crouch: 90, lean: 0.5, glow: 1 })], [1.4, P({ aN: 1.1, eN: 0.1, aF: 1.15, eF: 0.1, crouch: 80, lean: 0.45 })], [1.8, POSE0]], t);
+      this.y = t < 0.7 ? easeOut(t / 0.7) * 170 : Math.max(0, 170 - (t - 0.7) / 0.12 * 170);
+      if (t < 0.7) { const g = Math.max(0, this.gapTo(K) - 60) * 1.3; this.vx = f[0] * g; this.vz = f[1] * g; } else { this.vx = 0; this.vz = 0; }
+      if (t >= 0.82 && this.ultHits === 0) {
+        this.ultHits = 1; this.y = 0; const [sx, sz] = this.local(120); FX3.splash(sx, sz, 90, 2.4); Sound.play('boom', 2); Sound.play('splash', 2.5); Cam.shake(1);
+        FX3.shock(sx, 70, sz, 500, this.cols.glow); F.ultHit(78 * pw, 420, 'QUAKE');
+      }
+      if (t >= 1.8) this.endUlt();
+    } else if (this.uk === 'solaris') {
+      this.tpose = poseKeys([[0, P({ crouch: 30 })], [0.5, P({ aN: 3.0, eN: 0.2, aF: 3.05, eF: 0.2, jets: 1, glow: 1, lean: -0.1 })], [1.3, P({ aN: 3.0, eN: 0.2, aF: 3.05, eF: 0.2, jets: 0.8, glow: 1, lean: -0.1 })], [1.45, P({ aN: 1.3, eN: 0, aF: 1.4, eF: 0, jets: 1, glow: 1, lean: 0.4 })], [2.0, P({ aN: 1.2, eN: 0.2, lean: 0.2 })], [2.3, POSE0]], t);
+      this.y = t < 0.5 ? easeOut(t / 0.5) * 150 : t < 1.9 ? 150 - Math.sin(t * 6) * 6 : Math.max(0, 150 - (t - 1.9) / 0.3 * 150);
+      this.vx = 0; this.vz = 0;
+      const [ox, oz] = this.local(20), oy = this.y + 560;
+      if (t > 0.5 && t < 1.45) { const g = (t - 0.5) / 0.95; if (chance(0.4)) FX3.flash(ox, oy, oz, 60 + 150 * g, this.cols.glow, 0.06); if (chance(0.5)) FX3.embers(ox, oy, oz, 2, this.cols.accent); if (!this.mem1) { this.mem1 = 1; Sound.play('charge', 1); } }
+      if (t >= 1.45 && this.ultHits === 0) { this.ultHits = 1; const c = K.aimPoint(); FX3.flash(c.x, c.y, c.z, 380, '#fff3c0', 0.4); FX3.shock(c.x, 80, c.z, 520, this.cols.glow); Sound.play('boom', 2); World.flash = 0.8; F.ultHit(44 * pw, 160, 'SUPERNOVA'); }
+      if (t >= 1.6 && this.ultHits === 1) { this.ultHits = 2; F.ultHit(26 * pw, 160, null, true); FX3.embers(K.x, 200, K.z, 30, this.cols.accent); }
+      if (t >= 1.75 && this.ultHits === 2) { this.ultHits = 3; F.ultHit(26 * pw, 420, 'FINISH'); }
+      if (t >= 2.3) { this.y = 0; this.mem1 = 0; this.endUlt(); }
+    } else {
+      const hitsN = 12;
+      if (t < 0.25) this.tpose = P({ crouch: 40, lean: 0.35, jets: 1 });
+      else if (t < 1.5) {
+        const i = Math.floor((t - 0.25) / 0.1), alt = i % 2;
+        this.tpose = alt ? P({ aN: 1.57, eN: 0, aF: 0.3, eF: 2.1, lean: 0.35, jets: 0.6, glow: 0.8 }) : P({ aF: 1.57, eF: 0, aN: 0.3, eN: 2.1, lean: 0.3, jets: 0.6, glow: 0.8 });
+        const gap = this.gapTo(K) - 30; if (gap > 0) { this.vx = f[0] * 700; this.vz = f[1] * 700; } else { this.vx = 0; this.vz = 0; }
+        if (i >= this.ultHits && this.ultHits < hitsN) { this.ultHits++; F.ultHit(5.6 * pw, 30, null, true); }
+      } else this.tpose = poseKeys([[1.5, P({ aN: 0.2, eN: 2.3, crouch: 34 })], [1.62, P({ aN: 2.8, eN: 0.3, crouch: -8, lean: -0.2, glow: 1 })], [2.0, POSE0]], t);
+      if (t >= 1.62 && this.ultHits === hitsN) { this.ultHits++; F.ultHit(22 * pw, 420, 'FINISH'); }
+      if (t >= 2.0) this.endUlt();
+    }
+  }
+  endUlt() { this.set('idle'); this.inv = 0.4; this.y = 0; F.endUlt(); }
+  // ---------- taking hits ----------
+  receive(a) { // a: { dmg, kb, sx, sz (where the hit came from), blockable, down, stun, grab }
+    if (this.hp <= 0 || this.inv > 0 || ['ult', 'ko', 'drop', 'win', 'down'].includes(this.state)) return 'miss';
+    const facingIt = Math.abs(wrapA(yawTo(a.sx - this.x, a.sz - this.z) - this.yaw)) < 1.75;
+    let px = this.x - a.sx, pz = this.z - a.sz, pl = Math.hypot(px, pz); if (pl < 1) { const f = a3f(this.yaw); px = -f[0]; pz = -f[1]; pl = 1; } const ux = px / pl, uz = pz / pl;
+    if (a.grab) { this.dropHeld(); this.set('grabbed'); this.vx = 0; this.vz = 0; Sound.play('grab'); return 'grab'; }
+    if (this.state === 'block' && a.blockable && facingIt) {
+      if (this.blockT < PARRY_WIN) { this.stats.parries++; this.addSync(18); Sound.play('parry'); this.counterT = 0.75; return 'parry'; }
+      const chip = a.dmg * 0.18 * this.mods.armor; this.hp -= chip; this.stats.taken += chip; const kb = a.kb * 0.6 + 120; this.vx = ux * kb; this.vz = uz * kb;
+      Sound.play('clang', 1); this.addSync(1); if (this.hp <= 0) this.hp = 1; return 'block';
+    }
+    const dmg = a.dmg * this.mods.armor; this.hp -= dmg; this.stats.taken += dmg; this.sync = Math.max(0, this.sync - 5); this.flashT = 0.08;
+    Sound.play('hurt'); this.chain = 0;
+    if (chance(0.6) && this.scars.length < 12) this.scars.push({ x: rand(-44, 54), y: rand(-142, -62), r: rand(TAU), s: rand(7, 15) });
+    if (this.hp <= 0) { this.hp = 0; this.dropHeld(); this.set('ko'); this.vx = ux * 120; this.vz = uz * 120; return 'ko'; }
+    if (a.kb >= 330 || a.down) { this.dropHeld(); this.set('down'); this.vx = ux * a.kb * 0.9; this.vz = uz * a.kb * 0.9; this.yaw = yawTo(-ux, -uz); }
+    else { this.set('hurt'); this.stun = a.stun || 0.38; this.vx = ux * a.kb; this.vz = uz * a.kb; }
+    return 'hit';
+  }
+  addSync(v) { const was = this.sync; this.sync = Math.min(100, this.sync + v * this.mods.sync); if (was < 100 && this.sync >= 100) F.onSyncFull(); }
+}
