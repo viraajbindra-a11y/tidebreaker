@@ -2,16 +2,16 @@
 // A saved design becomes MECHS.custom: a real playable robot (its own frame stats, weapon, overdrive, paint and markings).
 const FORGE_PARTS = {
   frame: [['light', 'LIGHT FRAME'], ['medium', 'MEDIUM FRAME'], ['heavy', 'HEAVY FRAME']],
-  head: [['crest', 'CREST HELM'], ['bunker', 'BUNKER HELM'], ['fins', 'FIN BLADE'], ['halo', 'HALO CROWN']],
-  core: [['hex', 'HEX REACTOR'], ['vent', 'FURNACE GRILLE'], ['vee', 'VEE CORE'], ['sun', 'SUN CORE']],
-  paul: [['round', 'DOME GUARDS'], ['pods', 'MISSILE RACKS'], ['blade', 'BLADE PADS'], ['sweep', 'SWEPT PLATES']],
-  back: [['thrusters', 'TWIN THRUSTERS'], ['stacks', 'EXHAUST STACKS'], ['wings', 'WING BLADES'], ['halo', 'HALO RING']],
+  head: [['crest', 'CREST HELM'], ['bunker', 'BUNKER HELM'], ['fins', 'FIN BLADE'], ['halo', 'HALO CROWN'], ['visor', 'WRAP VISOR'], ['horned', 'HORNED HELM'], ['knight', 'KNIGHT HELM']],
+  core: [['hex', 'HEX REACTOR'], ['vent', 'FURNACE GRILLE'], ['vee', 'VEE CORE'], ['sun', 'SUN CORE'], ['ring', 'RING CORE'], ['twin', 'TWIN CELLS']],
+  paul: [['round', 'DOME GUARDS'], ['pods', 'MISSILE RACKS'], ['blade', 'BLADE PADS'], ['sweep', 'SWEPT PLATES'], ['spikes', 'SPIKED GUARDS'], ['shield', 'SLAB SHIELDS']],
+  back: [['thrusters', 'TWIN THRUSTERS'], ['stacks', 'EXHAUST STACKS'], ['wings', 'WING BLADES'], ['halo', 'HALO RING'], ['fins', 'DORSAL FINS'], ['reactor', 'POWER CELL']],
   weapon: [['aegis', 'PLASMA CANNON'], ['anvil', 'MISSILE PODS'], ['kestrel', 'RAIL DARTS'], ['solaris', 'SUN LANCE']],
   ult: [['aegis', 'ARC BLADE'], ['anvil', 'SEISMIC SLAM'], ['kestrel', 'STORM FLURRY'], ['solaris', 'SUPERNOVA']],
 };
-const FORGE_MAIN = ['#2c6bd6', '#b3262e', '#6b7a3a', '#e9ecef', '#c9962a', '#2b3142', '#e0662a', '#6a3ab0', '#1f8a7a', '#4a4f58', '#d4a72c', '#d0508f', '#1d2430', '#8a2be2'];
-const FORGE_TRIM = ['#dfe7f2', '#c9c2a8', '#d4a72c', '#2b1c3a', '#3ab0ff', '#14161a', '#ff9a3a', '#8a8f98', '#e8e2d8', '#7a1f1f'];
-const FORGE_GLOW = ['#5ff3ff', '#ff7a2a', '#ff4fd8', '#ffcf3a', '#7dff5a', '#b05cff', '#ff3a4a', '#ffffff', '#3a8bff'];
+const FORGE_MAIN = ['#2c6bd6', '#b3262e', '#6b7a3a', '#e9ecef', '#c9962a', '#2b3142', '#e0662a', '#6a3ab0', '#1f8a7a', '#4a4f58', '#d4a72c', '#d0508f', '#1d2430', '#8a2be2', '#1fa3b3', '#8fd12a', '#ff7ab8', '#7a5a3a', '#3b4f2a', '#b8c4d0', '#0f6b4a', '#ff4a1a'];
+const FORGE_TRIM = ['#dfe7f2', '#c9c2a8', '#d4a72c', '#2b1c3a', '#3ab0ff', '#14161a', '#ff9a3a', '#8a8f98', '#e8e2d8', '#7a1f1f', '#ffcf3a', '#c0c0c8', '#1f8a7a', '#ff5a8a'];
+const FORGE_GLOW = ['#5ff3ff', '#ff7a2a', '#ff4fd8', '#ffcf3a', '#7dff5a', '#b05cff', '#ff3a4a', '#ffffff', '#3a8bff', '#ff9a3a', '#7affd0', '#ffd0f0'];
 const FORGE_NAME_A = ['IRON', 'STORM', 'TITAN', 'NOVA', 'RAPTOR', 'GRANITE', 'VOLT', 'CRIMSON', 'ATLAS', 'TIDE', 'HAVOC', 'ORBIT', 'BASTION', 'EMBER', 'COBALT', 'ONYX'];
 const FORGE_NAME_B = ['RAIDER', 'GUARD', 'HAMMER', 'BREAKER', 'SENTINEL', 'FURY', 'TALON', 'WALKER', 'KNIGHT', 'SPARK', 'REAVER', 'MAUL', 'VANGUARD', 'WARDEN', 'COMET'];
 const FRAME_STATS = { light: { hull: 86, speed: 1.28, power: 0.92, scale: 0.95, stats: [2, 2, 5] }, medium: { hull: 104, speed: 1.05, power: 1.05, scale: 1, stats: [3, 3, 3] }, heavy: { hull: 130, speed: 0.82, power: 1.24, scale: 1.08, stats: [5, 5, 1] } };

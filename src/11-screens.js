@@ -16,19 +16,18 @@ const Run = {
   mode: 'story', wave: 1, hullFrac: 1, lastBoss: -1, newUnlocks: [],
   mech: 'aegis', diff: 'pilot', pilot: 'ROOKIE', stage: 0, ups: [], mods: {}, time: 0, score: 0, grades: [],
   begin(mech, diff, pilot, coop = false) {
-    Object.assign(this, { mode: 'story', coop, mech, diff, pilot, stage: 0, ups: [], time: 0, score: 0, grades: [] }); this.rebuild(); this.persist();
+    Object.assign(this, { mode: 'story', coop, mech, diff, pilot, stage: 0, ups: [], time: 0, score: 0, grades: [], partner: -1, roster: null }); this.rebuild(); this.persist();
     if (!Save.data.seenIntro) { Save.data.seenIntro = true; Save.save(); setScene(new StoryScene(() => setScene(new BriefingScene()))); } else setScene(new BriefingScene());
   },
-  beginTraining(mech) { Object.assign(this, { mode: 'training', coop: false, mech, diff: 'rookie', pilot: Save.data.name || 'ROOKIE', stage: 0, ups: [], time: 0, score: 0, grades: [] }); this.rebuild(); setScene(newFight(0)); },
-  beginDouble(mech, diff, pilot) { const a = Math.floor(rand(5)); let b = Math.floor(rand(4)); if (b >= a) b++; Object.assign(this, { mode: 'double', coop: false, mech, diff, pilot, stage: a, stage2: b, ups: [], time: 0, score: 0, grades: [] }); this.rebuild(); setScene(newFight(a)); },
-  beginRush(mech, diff, pilot) { Object.assign(this, { mode: 'rush', mech, diff, pilot, stage: 0, wave: 1, ups: [], time: 0, score: 0, grades: [], hullFrac: 1, lastBoss: -1 }); this.rebuild(); this.stage = this.pickBoss(); setScene(newFight(this.stage)); },
+  beginTraining(mech) { Object.assign(this, { mode: 'training', coop: false, mech, diff: 'rookie', pilot: Save.data.name || 'ROOKIE', stage: 0, ups: [], time: 0, score: 0, grades: [], roster: null }); this.rebuild(); setScene(newFight(0)); },
+  isDoubleFinale() { return this.mode === 'story' && this.stage === BOSSES.length - 1 && (this.diff === 'legend' || !!this.coop); },
+  beginRush(mech, diff, pilot) { Object.assign(this, { mode: 'rush', coop: false, roster: null, mech, diff, pilot, stage: 0, wave: 1, ups: [], time: 0, score: 0, grades: [], hullFrac: 1, lastBoss: -1 }); this.rebuild(); this.stage = this.pickBoss(); setScene(newFight(this.stage)); },
   pickBoss() { const w = this.wave, pool = w <= 2 ? [0, 1] : w <= 4 ? [0, 1, 2, 3] : [0, 1, 2, 3, 4]; let k = pick(pool); if (k === this.lastBoss) k = pool[(pool.indexOf(k) + 1) % pool.length]; this.lastBoss = k; return k; },
   rebuild() { const m = { dmg: 1, hull: 1, regen: 1, sync: 1, dashCd: 1, cost: 1, heal: 0, shock: 0, armor: 1, rocket: 1 }; for (const id of this.ups) { const u = UPGRADES.find(u => u.id === id); if (u) u.apply(m); } this.mods = m; },
-  persist() { if (this.mode !== 'story') return; Save.data.run = { coop: !!this.coop, mech: this.mech, diff: this.diff, pilot: this.pilot, stage: this.stage, ups: this.ups, time: this.time, score: this.score, grades: this.grades }; Save.save(); },
-  resume() { const r = Save.data.run; if (!r) return; Object.assign(this, r); this.mode = 'story'; this.rebuild(); setScene(new BriefingScene()); },
+  persist() { if (this.mode !== 'story') return; Save.data.run = { coop: !!this.coop, mech: this.mech, diff: this.diff, pilot: this.pilot, stage: this.stage, ups: this.ups, time: this.time, score: this.score, grades: this.grades, partner: this.partner }; Save.save(); },
+  resume() { const r = Save.data.run; if (!r) return; Object.assign(this, { partner: -1, roster: null }, r); this.mode = 'story'; this.rebuild(); setScene(new BriefingScene()); },
   afterWin() {
     if (this.mode === 'training') { setScene(newFight(0)); return; }
-    if (this.mode === 'double') { Save.data.doubleWins = (Save.data.doubleWins || 0) + 1; Save.save(); setScene(new TitleScene()); return; }
     if (this.mode === 'rush') {
       this.hullFrac = Math.min(1, F.mech.hp / F.mech.maxHp + 0.5); this.score += 250 * this.wave; this.wave++; if ((this.wave - 1) % 2 === 0) this.hullFrac = 1;
       if (this.wave - 1 > (Save.data.rushBest || 0)) Save.data.rushBest = this.wave - 1;
@@ -73,7 +72,7 @@ class TitleScene {
     this.opts = [];
     if (this.more) { this.opts.push([() => 'GAME STYLE: ' + (R3 && R3.on ? 'FULL 3D' : 'CLASSIC 2D') + (R3 ? '' : '  (3D NEEDS INTERNET)'), () => { if (!R3) return; if (R3.on) { R3.on = false; document.body.classList.remove('r3'); Save.data.gfx = '2d'; } else { Save.data.gfx = '3d'; if (!R3.r) R3.init(); else { R3.on = true; document.body.classList.add('r3'); resize(); R3.setEnv(World.envName); } } Save.save(); }], [() => 'MUSIC: ' + (Save.data.music ? 'ON' : 'OFF'), () => { Save.data.music = !Save.data.music; Save.save(); Sound.applyVolume(); }], [() => 'SCREEN SHAKE: ' + (Save.data.shake ? 'ON' : 'OFF'), () => { Save.data.shake = !Save.data.shake; Save.save(); }], [() => 'GRAPHICS: ' + (Save.data.lowfx ? 'FAST (no shadows)' : 'FANCY'), () => { Save.data.lowfx = !Save.data.lowfx; Save.save(); if (R3 && R3.setQuality) R3.setQuality(); }], ['HOW TO PLAY', () => { this.more = false; this.help = true; this.items(); }], [() => 'SOUND: ' + (Save.data.mute ? 'OFF' : 'ON') + '   (M)', () => { Save.data.mute = !Save.data.mute; Save.save(); Sound.applyVolume(); }], ['WATCH THE INTRO', () => setScene(new StoryScene(() => setScene(new TitleScene())))], ['BACK', () => { this.more = false; this.sel = 0; this.items(); }]); return; }
     if (Save.data.run) this.opts.push(['CONTINUE — MISSION ' + (Save.data.run.stage + 1) + '/5', () => Run.resume()]);
-    this.opts.push(['NEW GAME', () => setScene(new SelectScene('story'))], ['CO-OP DRIFT  (2 PILOTS)', () => setScene(new SelectScene('coop'))], ['DOUBLE EVENT  (2 MONSTERS)', () => setScene(new SelectScene('double'))], ['RIFT RUSH  (ENDLESS)', () => setScene(new SelectScene('rush'))], ['MECH FORGE  (BUILD YOUR OWN)', () => setScene(new ForgeScene())], ['TRAINING  (PRACTICE MOVES)', () => setScene(new SelectScene('training'))], ['MORE OPTIONS', () => { this.more = true; this.sel = 0; this.items(); }]);
+    this.opts.push(['NEW GAME', () => setScene(new SelectScene('story'))], ['CO-OP DRIFT  (2 PILOTS)', () => setScene(new SelectScene('coop'))], ['CITY SANDBOX  (ROBOT OR MONSTER)', () => setScene(new RoamPickScene())], ['ONLINE  (PLAY WITH FRIENDS)', () => setScene(new OnlineScene())], ['RIFT RUSH  (ENDLESS)', () => setScene(new SelectScene('rush'))], ['MECH FORGE  (BUILD YOUR OWN)', () => setScene(new ForgeScene())], ['TRAINING  (PRACTICE MOVES)', () => setScene(new SelectScene('training'))], ['MORE OPTIONS', () => { this.more = true; this.sel = 0; this.items(); }]);
   }
   update(dt) {
     this.t += dt; World.update(dt); Cam.update(dt, 1100, 1); World.focus = { x: 1500, y: 300 };
@@ -141,14 +140,14 @@ class SelectScene {
     Sound.play('confirm'); this.step = s; if (s === 1) this.sel = this.di;
     if (s === 2) { Input.clearAll(); Input.textTarget = (e) => { if (e.key === 'Enter') this.launch(); else if (e.key === 'Escape') { Input.textTarget = null; this.step = 1; } else if (e.key === 'Backspace') this.name = this.name.slice(0, -1); else if (/^[a-zA-Z0-9 \-]$/.test(e.key) && this.name.length < 10) { this.name += e.key.toUpperCase(); Sound.play('ui', 2); } }; }
   }
-  launch() { Input.textTarget = null; Input.clearAll(); const nm = (this.name.trim() || 'ROOKIE').toUpperCase(); Save.data.name = nm; Save.save(); Sound.play('confirm'); const m = MECH_ORDER[this.mi], dd = ['rookie', 'pilot', 'legend'][this.di]; if (this.mode === 'rush') Run.beginRush(m, dd, nm); else if (this.mode === 'double') Run.beginDouble(m, dd, nm); else Run.begin(m, dd, nm, this.mode === 'coop'); }
+  launch() { Input.textTarget = null; Input.clearAll(); const nm = (this.name.trim() || 'ROOKIE').toUpperCase(); Save.data.name = nm; Save.save(); Sound.play('confirm'); const m = MECH_ORDER[this.mi], dd = ['rookie', 'pilot', 'legend'][this.di]; if (this.mode === 'rush') Run.beginRush(m, dd, nm); else Run.begin(m, dd, nm, this.mode === 'coop'); }
   draw() {
     if (R3 && R3.on) ctx.clearRect(0, 0, W, H); else drawHangar(this.t);
     const n = MECH_ORDER.length, id = MECH_ORDER[this.mi], d = MECHS[id], m = this.mechs[this.mi], ok = this.ok(id);
     if (!ok) m.cols = SIL_COLS;
     const c = m.cols;
     if (R3 && R3.on) { idlePose(m, this.t); R3W.renderShowroom(m, this.t, { spin: this.step === 0 }); R3W.vignette(); } else { Cam.apply(); idlePose(m, this.t); m.face = 1; drawMech(m); Cam.screen(); }
-    const heads = this.mode === 'training' ? ['TRAINING — CHOOSE YOUR MECH', '', ''] : this.mode === 'coop' ? ['CO-OP DRIFT — CHOOSE YOUR MECH', 'CHOOSE DIFFICULTY', 'PILOT 1 CALLSIGN (PILOT 2 IS YOUR FRIEND!)'] : this.mode === 'double' ? ['DOUBLE EVENT — CHOOSE YOUR MECH', 'CHOOSE DIFFICULTY', 'ENTER YOUR PILOT CALLSIGN'] : this.mode === 'rush' ? ['RIFT RUSH — CHOOSE YOUR MECH', 'CHOOSE DIFFICULTY', 'ENTER YOUR PILOT CALLSIGN'] : ['CHOOSE YOUR MECH', 'CHOOSE DIFFICULTY', 'ENTER YOUR PILOT CALLSIGN'];
+    const heads = this.mode === 'training' ? ['TRAINING — CHOOSE YOUR MECH', '', ''] : this.mode === 'coop' ? ['CO-OP DRIFT — CHOOSE YOUR MECH', 'CHOOSE DIFFICULTY', 'PILOT 1 CALLSIGN (PILOT 2 IS YOUR FRIEND!)'] : this.mode === 'rush' ? ['RIFT RUSH — CHOOSE YOUR MECH', 'CHOOSE DIFFICULTY', 'ENTER YOUR PILOT CALLSIGN'] : ['CHOOSE YOUR MECH', 'CHOOSE DIFFICULTY', 'ENTER YOUR PILOT CALLSIGN'];
     txtGlow(heads[this.step], W / 2, 50, 34, '#fff', '#7ff', 'center', FONT_D, 1, 5);
     if (this.step === 0) {
       if (!ok) {
@@ -181,7 +180,7 @@ class SelectScene {
 }
 // ---------------- BRIEFING ----------------
 class BriefingScene {
-  enter() { this.t = 0; this.def = BOSSES[Run.stage]; this.k = new Kaiju(this.def, DIFF[Run.diff]); this.k.x = 0; this.k.face = -1; Music.play('title'); }
+  enter() { this.t = 0; this.def = BOSSES[Run.stage]; this.k = new Kaiju(this.def, DIFF[Run.diff]); this.k.x = 0; this.k.face = -1; Music.play('title'); this.two = Run.isDoubleFinale() ? BOSSES[finalePartner()] : null; }
   update(dt) { this.t += dt; this.k.a.ph += dt; this.k.a.breathe = Math.sin(this.k.a.ph * 2); if ((hit('confirm') || Input.mouse.click) && this.t > 0.6) { Sound.play('confirm'); Run.persist(); setScene(newFight(Run.stage)); } if (hit('back')) setScene(new TitleScene()); }
   draw() {
     Cam.screen(); const def = this.def;
@@ -199,6 +198,7 @@ class BriefingScene {
     txt('CODENAME', 80, 150, 14, '#ff9a9a', 'left', FONT_M, 1, 6);
     txtGlow(def.name, 80, 200, 70, '#fff', def.blood, 'left', FONT_D, 1, 6);
     txt('THREAT CLASS ' + def.cls + '   ·   ' + ENVS[def.env].label, 80, 252, 16, '#ffd0a0', 'left', FONT_M, 1, 3);
+    if (this.two) txtGlow('DOUBLE EVENT: ' + this.two.name + ' IS COMING TOO', 80, 286, 20, '#ff5a5a', '#ff2a2a', 'left', FONT_D, 0.75 + 0.25 * Math.sin(this.t * 5), 3);
     txt('FIELD INTEL', 80, 320, 14, '#7ff', 'left', FONT_M, 1, 4);
     wrapLines(def.intel, 470, 18).forEach((l, i) => txt(l, 80, 352 + i * 28, 18, '#e8f4ff', 'left', FONT_M));
     const md = MECHS[Run.mech];

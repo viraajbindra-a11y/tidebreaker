@@ -145,7 +145,7 @@ var R3W = null;
   function setMode(mode) {
     if (mode === 'room' && !room) buildRoom();
     const world = mode !== 'room';
-    for (const o of [R3.sky, R3.sea, R3.city, R3.rain, R3.bolt, ...R3.beams, ...R3.foam]) o.visible = world && (o.userData.keep !== false);
+    for (const o of [R3.sky, R3.sea, R3.city, R3.rain, R3.bolt, ...R3.beams, ...R3.foam, ...(R3.mists || [])]) o.visible = world && (o.userData.keep !== false);
     for (const h of R3.helis) { h.g.visible = h.cone.visible = world && !(R3.env && R3.env.sun); if (h.spot) h.spot.visible = h.g.visible; }
     if (world) { for (const b of R3.beams) b.visible = R3.env && R3.env.city > 0.4 && !R3.env.sun; for (const f of R3.foam) f.visible = false; }
     if (room) room.visible = !world;
@@ -199,6 +199,15 @@ var R3W = null;
       updateParts(1 / 60);
       R3.setView(opts.cx !== undefined ? opts.cx : x, 220, 920, 0.12, 0.1, 6); R3.snapView();
       R3.shadowAt(x, 200, 0, 480, 0.55, 1.4, 0.9); sweep(); R3.r.setClearColor(0x05080d, 1); R3.render();
+    },
+    renderKaijuShowroom(k, t, opts = {}) { // a monster standing on the hangar pad (character select)
+      begin(); if (R3.mode !== 'room') setMode('room');
+      const R = R3K.sync(k), x = opts.x || 0, s = Math.min(1, 470 / k.def.height) * 0.92; own(k, R.root);
+      R.root.scale.setScalar(s * (k.scale || 1)); R.root.position.set(x, 18, 0); R.root.rotation.set(0, opts.spin === false ? -Math.PI / 2 + 0.55 : -Math.PI / 2 + 0.55 + Math.sin(t * 0.5) * 0.9, 0);
+      room.userData.pad.position.x = room.userData.rim.position.x = x; for (const sp of room.userData.spots) sp.target.position.set(x, 150, 0);
+      updateParts(1 / 60);
+      R3.setView(opts.cx !== undefined ? opts.cx : x, 230, 1080, 0.12, 0.1, 6); R3.snapView();
+      R3.shadowAt(x, 200, 0, 600, 0.55, 1.4, 0.9); sweep(); R3.r.setClearColor(0x05080d, 1); R3.render();
     },
     renderHolo(k, t) {
       begin(); if (R3.mode !== 'room') setMode('room');

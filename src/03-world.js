@@ -1,12 +1,20 @@
 // ===================== 03 WORLD: camera, environment, particles =====================
 const HORIZON = 432;
 const ENVS = {
-  harbor: { skyTop: '#05070f', skyBot: '#1b2b44', sea: '#0b1a2a', seaFar: '#1d3550', fog: '#2a4060', rain: 1, bolts: 1, city: 1, tint: null, glow: '#ffb347', label: 'PORT HARLAN — 23:40' },
-  storm: { skyTop: '#07041a', skyBot: '#2c2350', sea: '#0d1026', seaFar: '#2a2a55', fog: '#3a3368', rain: 1.6, bolts: 2.4, city: 1, tint: 'rgba(80,40,140,0.08)', glow: '#9ef', label: 'KESSLER BAY — 02:15' },
-  fog: { skyTop: '#0b1416', skyBot: '#46605e', sea: '#10201f', seaFar: '#3f5a57', fog: '#5d7a74', rain: 0.5, bolts: 0.3, city: 0.6, tint: 'rgba(120,160,150,0.10)', glow: '#cfe', label: 'NORTH SHOALS — 05:50' },
-  dusk: { skyTop: '#1c0a1e', skyBot: '#d0542a', sea: '#2a1420', seaFar: '#a84a32', fog: '#c0603a', rain: 0.7, bolts: 0.8, city: 0.8, tint: 'rgba(255,120,40,0.06)', glow: '#ffd27a', label: 'CAPE SOLANO — 19:05' },
-  rift: { skyTop: '#0d0208', skyBot: '#4a0f2a', sea: '#12040c', seaFar: '#5a1430', fog: '#7a1d40', rain: 1.2, bolts: 1.6, city: 0.35, tint: 'rgba(255,0,80,0.07)', glow: '#ff3a6e', label: 'THE RIFT — DEPTH 0' , rift: true },
-  dawn: { skyTop: '#2a3e6e', skyBot: '#ffb36b', sea: '#28405a', seaFar: '#f0a070', fog: '#ffcf9a', rain: 0, bolts: 0, city: 0.25, tint: null, glow: '#fff3c0', label: 'DAWN', sun: true },
+  harbor: { skyTop: '#05070f', skyBot: '#1b2b44', sea: '#0b1a2a', seaFar: '#1d3550', fog: '#2a4060', rain: 1, bolts: 1, city: 1, tint: null, glow: '#ffb347', label: 'PORT HARLAN — 23:40',
+    grade: { lift: [0, 0.018, 0.035], gamma: [1, 1.02, 1.05], gain: [1.07, 1, 0.93], sat: 1.12, con: 1.06 }, mist: 0.15, stars: 0.35, moon: 0.75, clouds: 0.8, cityGlow: '#ff9a50' },
+  storm: { skyTop: '#07041a', skyBot: '#2c2350', sea: '#0d1026', seaFar: '#2a2a55', fog: '#3a3368', rain: 1.6, bolts: 2.4, city: 1, tint: 'rgba(80,40,140,0.08)', glow: '#9ef', label: 'KESSLER BAY — 02:15',
+    grade: { lift: [0.02, 0, 0.045], gamma: [1, 1, 1.08], gain: [0.98, 0.97, 1.07], sat: 0.95, con: 1.12 }, mist: 0.2, stars: 0, moon: 0, clouds: 1, cityGlow: '#b080ff' },
+  fog: { skyTop: '#0b1416', skyBot: '#46605e', sea: '#10201f', seaFar: '#3f5a57', fog: '#5d7a74', rain: 0.5, bolts: 0.3, city: 0.6, tint: 'rgba(120,160,150,0.10)', glow: '#cfe', label: 'NORTH SHOALS — 05:50',
+    grade: { lift: [0.035, 0.045, 0.045], gamma: [1.04, 1.05, 1], gain: [0.96, 1, 0.98], sat: 0.78, con: 0.94 }, mist: 0.5, stars: 0, moon: 0.25, clouds: 0.9, cityGlow: '#cfe8d8' },
+  dusk: { skyTop: '#1c0a1e', skyBot: '#d0542a', sea: '#1e1018', seaFar: '#7c3a2e', fog: '#9a4c36', rain: 0.7, bolts: 0.8, city: 0.8, tint: 'rgba(255,120,40,0.06)', glow: '#ffd27a', label: 'CAPE SOLANO — 19:05',
+    grade: { lift: [0.015, 0, 0.045], gamma: [1, 0.99, 0.98], gain: [1.05, 0.99, 0.94], sat: 1.02, con: 1.06 }, mist: 0.12, stars: 0.1, moon: 1, clouds: 0.6, cityGlow: '#ffb070' },
+  rift: { skyTop: '#0d0208', skyBot: '#4a0f2a', sea: '#12040c', seaFar: '#5a1430', fog: '#7a1d40', rain: 1.2, bolts: 1.6, city: 0.35, tint: 'rgba(255,0,80,0.07)', glow: '#ff3a6e', label: 'THE RIFT — DEPTH 0', rift: true,
+    grade: { lift: [0.04, 0, 0.02], gamma: [1, 0.95, 1], gain: [1.1, 0.92, 1], sat: 1.15, con: 1.1 }, mist: 0.28, stars: 0.2, moon: 0, clouds: 0.85, cityGlow: '#ff3a6e' },
+  dawn: { skyTop: '#2a3e6e', skyBot: '#ffb36b', sea: '#28405a', seaFar: '#f0a070', fog: '#ffcf9a', rain: 0, bolts: 0, city: 0.25, tint: null, glow: '#fff3c0', label: 'DAWN', sun: true,
+    grade: { lift: [0.02, 0.01, 0.03], gamma: [1.02, 1, 0.98], gain: [1.06, 1, 0.95], sat: 1.05, con: 1 }, mist: 0.22, stars: 0, moon: 1, clouds: 0.55, cityGlow: '#ffcf9a' },
+  day: { skyTop: '#2f64b0', skyBot: '#a4c8e8', sea: '#1f4a66', seaFar: '#5583aa', fog: '#a9c2d8', rain: 0, bolts: 0, city: 0.3, tint: null, glow: '#fff6dc', label: 'PORT HARLAN — 13:00', sun: true, day: true, sunDir: [0.45, 0.8, -0.55],
+    grade: { lift: [0, 0, 0.012], gamma: [1, 1, 1], gain: [1.04, 1.02, 0.98], sat: 1.08, con: 1.04 }, mist: 0.05, stars: 0, moon: 1, clouds: 0.42, cityGlow: '#ffffff' },
 };
 
 // ---------- camera ----------
@@ -147,7 +155,7 @@ const World = {
     this.t += dt;
     this.flash = Math.max(0, this.flash - dt * 3.2);
     if (this.bolt) { this.bolt.t -= dt; if (this.bolt.t <= 0) this.bolt = null; }
-    if (this.env.bolts > 0) { this.nextBolt -= dt * this.env.bolts; if (this.nextBolt <= 0) { this.lightning(); this.nextBolt = rand(4, 11); } }
+    if (this.env.bolts > 0 && !this.noAuto) { this.nextBolt -= dt * this.env.bolts; if (this.nextBolt <= 0) { this.lightning(); this.nextBolt = rand(4, 11); } } // online friends get the host's lightning instead
     const r = this.env.rain;
     if (r > 0) for (const d of this.rain) { d.y += d.s * dt; d.x += d.s * this.wind * dt; if (d.y > H + 20) { d.y = rand(-60, -10); d.x = rand(-100, W + 200); } }
     for (const h of this.helis) h.ph += h.sp * dt;

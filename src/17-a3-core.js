@@ -48,8 +48,9 @@ const BIND3 = {
 const held3 = a => BIND3[a].some(c => Input.down.has(c));
 const hit3 = a => BIND3[a].some(c => Input.pressed.has(c));
 const up3 = a => BIND3[a].some(c => Input.released.has(c));
-function moveInput3() { // [right, forward] in -1..1, relative to the camera
-  let x = (held3('right') ? 1 : 0) - (held3('left') ? 1 : 0), y = (held3('fwd') ? 1 : 0) - (held3('back') ? 1 : 0);
+function moveInput3() { // [right, forward] in -1..1, relative to the camera (in the city the arrow keys turn the camera instead)
+  const ak = typeof F !== 'undefined' && F && F.arrowCam, h = (a, k) => ak ? Input.down.has(k) : held3(a);
+  let x = (h('right', 'KeyD') ? 1 : 0) - (h('left', 'KeyA') ? 1 : 0), y = (h('fwd', 'KeyW') ? 1 : 0) - (h('back', 'KeyS') ? 1 : 0);
   const st = Input.stick; if (st && Math.hypot(st.x, st.y) > 0.22) { x = st.x; y = -st.y; }
   const J = Input.joy; if (J && J.on && Math.hypot(J.x, J.y) > 0.12) { x = J.x; y = -J.y; }
   const L = Math.hypot(x, y); if (L > 1) { x /= L; y /= L; }

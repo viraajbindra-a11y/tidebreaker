@@ -38,20 +38,51 @@ function bar(x, y, w, h, v, trail, col, bg = 'rgba(0,0,0,0.6)') {
   ctx.fillStyle = col; ctx.fillRect(x, y, w * clamp(v, 0, 1), h);
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y, w * clamp(v, 0, 1), h * 0.35);
 }
+function drawBossBar(f, K, bx, w, locked) {
+  const frac = Math.max(0, K.hp) / K.maxHp, by = 34, big = w > 400;
+  K._trail = K._trail === undefined ? 1 : damp(K._trail, frac, K._trail > frac + 0.002 ? 2.5 : 30, 1 / 60);
+  const a = K.state === 'dead' ? 0.45 : 1;
+  ctx.save(); ctx.globalAlpha = a;
+  if (locked) { ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2; ctx.strokeRect(bx - 6, by - 6, w + 12, 26); }
+  txt(K.name + (K.state === 'dead' ? '  — DOWN' : ''), bx, 18, big ? 20 : 17, '#fff', 'left', FONT_D, 1, 4); txt((big ? 'THREAT CLASS ' : 'CLASS ') + K.def.cls, bx + w, 18, big ? 14 : 12, '#ff9a9a', 'right', FONT_M, 1, 2);
+  bar(bx, by, w, 14, frac, K._trail, K.phase >= 3 ? '#ff3355' : K.phase === 2 ? '#ff7a33' : '#e8455a');
+  for (const t of (K.def.phases || [0.55, 0.25])) { ctx.fillStyle = '#000'; ctx.fillRect(bx + w * t - 1, by - 2, 3, 18); }
+  const mx = bx + w / 2, fs = big ? 14 : 12;
+  if (K.state === 'stagger') txt('STAGGERED', mx, by + 30, fs, '#ffd23a', 'center', FONT_M, 0.7 + 0.3 * Math.sin(Game.t * 20), 3);
+  else if (K.mem.shell) txt(big ? 'SHELL GUARD — CHARGE A FULL ROCKET PUNCH' : 'SHELL — FULL ROCKET PUNCH', mx, by + 30, fs, '#9ef', 'center', FONT_M, 1, 2);
+  else if (K.mem.exposed) txt(big ? 'EXPOSED — EXTRA DAMAGE' : 'EXPOSED', mx, by + 30, fs, '#7f7', 'center', FONT_M, 0.7 + 0.3 * Math.sin(Game.t * 20), 2);
+  ctx.restore();
+}
+// ---------- HUD when you ARE the monster ----------
+function drawPKHUD(f) {
+  const K = f.me, hp = Math.max(0, K.hp) / K.maxHp, px = 26, py = H - 92, full = K.rage >= 100;
+  K._trail = K._trail === undefined ? 1 : damp(K._trail, hp, K._trail > hp + 0.002 ? 2.5 : 30, 1 / 60);
+  ctx.fillStyle = 'rgba(18,4,8,0.62)'; ctx.fillRect(px - 10, py - 26, 400, 96);
+  txt(K.name, px, py - 10, 18, '#fff', 'left', FONT_D, 1, 3); txt(K.pilot || '', px + 380, py - 10, 12, K.def.blood, 'right', FONT_M, 1, 1);
+  bar(px, py + 6, 370, 16, hp, K._trail, hp > 0.5 ? '#e8455a' : hp > 0.25 ? '#ff8a33' : (Math.sin(Game.t * 12) > 0 ? '#ff3b3b' : '#a01818'));
+  txt('HEALTH ' + Math.ceil(hp * 100) + '%', px + 4, py + 14, 11, '#200408', 'left', FONT_M);
+  bar(px, py + 30, 370, 9, K.rage / 100, null, full ? (Math.sin(Game.t * 16) > 0 ? '#ff2a2a' : '#ffd23a') : mixHex('#5a1a1a', '#ff3a3a', K.rage / 100));
+  txt(full ? 'RAGE FULL — PRESS Q FOR ' + PK_NAMES[(PK_MOVES[K.def.id] || {}).ult] : 'RAGE ' + Math.floor(K.rage) + '%  (hit robots + smash buildings)', px, py + 54, 12, full ? '#ffd23a' : '#d88', 'left', FONT_M, 1, 1);
+  if (K.guard) txtGlow('BRACING — HALF DAMAGE', px - 6, py - 44, 14, '#fff', '#9ab', 'left', FONT_D, 1, 1);
+  // target robot
+  const T = K.lockOn && mechLive(K.tgt) ? K.tgt : null;
+  if (T) { const bx = W / 2 - 200, frac = T.hp / T.maxHp; txt('TARGET: ' + T.d.name + (T.name ? '  (' + T.name + ')' : ''), bx, 18, 16, '#fff', 'left', FONT_D, 1, 3); bar(bx, 34, 400, 12, frac, null, '#3fe08a'); }
+  // moves (dimmed while cooling down)
+  if (f.hint) {
+    const map = PK_MOVES[K.def.id] || {}, rows = PK_BTN.map(([b, k]) => { const id = map[b], mv = id && K.pkMove(b), cd = mv ? Math.max(0, K.cool[mv.id] || 0) : 0; return [k, id ? PK_NAMES[id] + (b === 'ult' ? '  (RAGE)' : '') : '—', b === 'ult' ? !full : cd > 0]; });
+    rows.push(['SPACE', 'LUNGE', (K.cool.lunge || 0) > 0], ['SHIFT', 'BRACE (block)', false], ['TAB', K.lockOn ? 'LOCKED ON — TAB to switch' : 'LOCK ON to a robot', false], ['1-4', 'ROAR · STOMP · SPIN · REST', false], ['<- ->', 'turn the camera (or click + mouse)', false]);
+    const bx = W - 340, by = 262; ctx.fillStyle = 'rgba(18,4,8,0.55)'; ctx.fillRect(bx - 12, by - 16, 336, rows.length * 18 + 14);
+    rows.forEach(([k, n, dim], i) => { txt(k, bx, by + i * 18, 12, dim ? '#755' : '#ffd23a', 'left', FONT_M); txt(n, bx + 56, by + i * 18, 12, dim ? '#866' : '#fde', 'left', FONT_M); });
+  }
+  if (K.state === 'stagger') txtGlow('STUNNED!', W / 2, H * 0.62, 30, '#fff', '#ffd23a', 'center', FONT_D, 0.6 + 0.4 * Math.sin(Game.t * 25), 2);
+  if (K.state === 'held') txtGlow('GRABBED!', W / 2, H * 0.62, 30, '#fff', '#ff4444', 'center', FONT_D, 0.6 + 0.4 * Math.sin(Game.t * 25), 2);
+}
 function drawHUD(f) {
   const M = f.mech, K = f.kaiju, d = M.d;
   if (f.phase === 'intro' && f.it < 2.5) { txtGlow('DEPLOYING ' + d.name, W / 2, H - 70, 26, '#dff', M.cols.glow, 'center', FONT_D, Math.min(1, f.it * 2), 6); return; }
-  // boss bar
-  if (K.state !== 'hidden') {
-    f.kTrail = f.kTrail === undefined ? 1 : damp(f.kTrail, K.hp / K.maxHp, f.kTrail > K.hp / K.maxHp + 0.002 ? 2.5 : 30, 1 / 60);
-    const bx = W / 2 - 320, by = 34;
-    txt(K.name, bx, 18, 20, '#fff', 'left', FONT_D, 1, 4); txt('THREAT CLASS ' + K.def.cls, bx + 640, 18, 14, '#ff9a9a', 'right', FONT_M, 1, 2);
-    bar(bx, by, 640, 14, K.hp / K.maxHp, f.kTrail, K.phase >= 3 ? '#ff3355' : K.phase === 2 ? '#ff7a33' : '#e8455a');
-    for (const t of (K.def.phases || [0.55, 0.25])) { ctx.fillStyle = '#000'; ctx.fillRect(bx + 640 * t - 1, by - 2, 3, 18); }
-    if (K.state === 'stagger') txt('STAGGERED', W / 2, by + 30, 14, '#ffd23a', 'center', FONT_M, 0.7 + 0.3 * Math.sin(Game.t * 20), 3);
-    else if (K.mem.shell) txt('SHELL GUARD — CHARGE A FULL ROCKET PUNCH', W / 2, by + 30, 14, '#9ef', 'center', FONT_M, 1, 2);
-    else if (K.mem.exposed) txt('EXPOSED — EXTRA DAMAGE', W / 2, by + 30, 14, '#7f7', 'center', FONT_M, 0.7 + 0.3 * Math.sin(Game.t * 20), 2);
-  }
+  // boss bar(s): one wide bar, or two side by side in a double event (the one you are locked on to is outlined)
+  const ks = (f.kaijus || [K]).filter(k => k.state !== 'hidden' && !k.gone && !k.player && (!f.roam || (k.state !== 'dead' && Math.hypot(k.x - M.x, k.z - M.z) < 3200))).slice(0, 2);
+  ks.forEach((Q, i) => drawBossBar(f, Q, ks.length === 1 ? W / 2 - 320 : W / 2 - 330 + i * 345, ks.length === 1 ? 640 : 315, ks.length > 1 && Q === K));
   // radio
   const r = f.radioCur;
   if (r) {
@@ -89,6 +120,8 @@ function drawHUD(f) {
   if (f.hint && f.phase === 'fight' && f.is3 && Input.touchMode) { txt('Drag the left side of the screen to move', W - 22, 250, 13, '#cfe', 'right', FONT_M); }
   else if (f.hint && f.phase === 'fight' && f.is3) {
     const lines = Input.padOn ? ['MOVE  left stick (circle around it!)', 'PUNCH  A  (tap x3 combo)', 'ROCKET  hold X, release', 'WEAPON  Y', 'BLOCK  LB  (tap = PARRY)', 'DASH  B', 'GRAB  d-pad up  (stunned monster = THROW)', 'KICK  d-pad right', 'OVERDRIVE  RB'] : ['MOVE  W A S D  (circle around it!)', 'PUNCH  J or click  (tap x4 = HAMMER SLAM)', 'KICK  R' + (Run.coop ? ' or O' : '') + '  (boot it into buildings)', 'ROCKET PUNCH  hold K', 'WEAPON  L', 'BLOCK  SHIFT  (tap just before = PARRY)', 'COUNTER  J right after a parry', 'DASH  SPACE  (J while dashing = DASH STRIKE)', 'GRAB  E  (cargo, or THROW a stunned monster)', Run.coop ? 'OVERDRIVE  Q + I together (both pilots!)' : 'OVERDRIVE  Q  (when sync is full)', F && F.training ? 'T  monster attacks on/off · P pause' : 'H hides this · P pauses'];
+    if (f.kaijus && f.kaijus.length > 1 && !f.roam) lines.splice(lines.length - 1, 0, Input.padOn ? 'SWITCH TARGET  view / back button' : 'SWITCH TARGET  TAB  (two monsters!)');
+    if (f.extraHints) lines.splice(lines.length - 1, 0, ...f.extraHints);
     const bx = W - 340, by = 262;
     ctx.fillStyle = 'rgba(4,12,20,0.55)'; ctx.fillRect(bx - 12, by - 16, 336, lines.length * 18 + 14);
     lines.forEach((l, i) => txt(l, bx, by + i * 18, 12, i === lines.length - 1 ? '#789' : '#cfe', 'left', FONT_M));
@@ -125,28 +158,35 @@ function drawFight(f) {
 }
 function drawFightOverlay(f) {
   const M = f.mech, K = f.kaiju;
-  if (f.ult) { const a = 0.85; ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, 56); ctx.fillRect(0, H - 56, W, 56); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(M.cols.glow, 0.25); ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 26; i++) { const y = rand(60, H - 60), x = rand(W); ctx.moveTo(x, y); ctx.lineTo(x - M.face * rand(80, 240), y); } ctx.stroke(); ctx.restore(); }
-  K.drawWarn();
-  if (f.phase !== 'won' && f.phase !== 'lost' || f.outT < 1) drawHUD(f);
+  if (f.ult && (!f.ult.M || f.ult.M === f.me)) { const UM = f.ult.M || M, a = 0.85; ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, 56); ctx.fillRect(0, H - 56, W, 56); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(UM.cols.glow, 0.25); ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 26; i++) { const y = rand(60, H - 60), x = rand(W); ctx.moveTo(x, y); ctx.lineTo(x - UM.face * rand(80, 240), y); } ctx.stroke(); ctx.restore(); }
+  for (const k of (f.kaijus || [K])) if (k !== f.me && k.drawWarn) k.drawWarn();
+  if (f.phase !== 'won' && f.phase !== 'lost' || f.outT < 1) (f.me && f.me.team === 'kaiju' ? drawPKHUD : drawHUD)(f);
   if (f.nameCard > 0.01) { // intro title card
     const a = f.phase === 'fight' ? Math.max(0, f.nameCard -= 0.05) : f.nameCard, x = W * 0.06 + (1 - easeOut(a)) * -200;
     ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, H * 0.25, W * 0.62 * easeOut(a), 150);
     txt('CODENAME', x, H * 0.25 + 24, 16, '#ff9a9a', 'left', FONT_M, 1, 6);
-    txtGlow(K.name, x, H * 0.25 + 76, 72, '#fff', K.def.blood, 'left', FONT_D, 1, 8);
+    const two = f.kaijus && f.kaijus.length > 1; txtGlow(two ? f.kaijus.map(k => k.name).join(' + ') : K.name, x, H * 0.25 + 76, two ? 50 : 72, '#fff', K.def.blood, 'left', FONT_D, 1, two ? 5 : 8);
     txt('THREAT CLASS ' + K.def.cls + '   ·   ' + World.env.label, x, H * 0.25 + 126, 15, '#ffd0a0', 'left', FONT_M, 1, 3);
     if (f.waveLabel) txtGlow(f.waveLabel, x, H * 0.25 + 162, 22, '#ffd23a', '#ff8a00', 'left', FONT_D, 1, 3);
     ctx.restore();
   }
   for (const b of f.banners) { const t = 1 - b.life / b.max, s = t < 0.12 ? lerp(1.8, 1, t / 0.12) : 1, a = Math.min(1, b.life * 3); txtGlow(b.t, W / 2, H * 0.4 - f.banners.indexOf(b) * 50, 54 * s, '#fff', b.col, 'center', FONT_D, a, 4); }
-  if (f.phase === 'won' && f.result) drawResults(f);
-  if (f.phase === 'lost' && f.outT > 3.6) {
+  if (f.net && (f.phase === 'won' || f.phase === 'lost')) drawNetOutro(f);
+  else if (f.phase === 'won' && f.result) drawResults(f);
+  if (f.phase === 'lost' && f.outT > 3.6 && !f.net) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
     txtGlow(Run.mode === 'rush' ? 'RUSH OVER' : 'MECH LOST', W / 2, 330, 64, '#fff', '#ff4444', 'center', FONT_D, 1, 6);
     txt(Run.mode === 'rush' ? 'You reached wave ' + Run.wave + '   ·   score ' + Run.score + '   ·   best wave ' + (Save.data.rushBest || 0) : 'Pilots ejected safely. The monster is still out there.', W / 2, 390, 16, '#ccd', 'center', FONT_M);
     f.lostOpts().forEach((o, i) => txt((f.sel === i ? '{>}  ' : '') + o[0], W / 2, 470 + i * 56, 26, f.sel === i ? '#ffd23a' : '#889', 'center', FONT_D, 1, 3));
     wrapLines('TIP: ' + (K.def.intel || ''), 900, 14).forEach((l, i) => txt(l, W / 2, 650 + i * 20, 14, '#9cc', 'center', FONT_M));
   }
-  if (f.paused) {
+  if (f.drawChat) f.drawChat();
+  if (f.paused && f.pauseOpts) { // online games: a menu over the running match
+    ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(0, 0, W, H); txtGlow('MENU', W / 2, 170, 54, '#fff', '#7ff', 'center', FONT_D, 1, 8);
+    f.pauseOpts().forEach((o, i) => { const s = typeof o[0] === 'function' ? o[0]() : o[0]; txt((f.pauseSel === i ? '{>}  ' : '') + s, W / 2, 250 + i * 50, 24, f.pauseSel === i ? '#ffd23a' : '#99a', 'center', FONT_D, 1, 3); });
+    txt('The match keeps running while this menu is open.', W / 2, H - 40, 13, '#9ab', 'center', FONT_M);
+  }
+  else if (f.paused) {
     ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, W, H);
     txtGlow('PAUSED', W / 2, 210, 60, '#fff', '#7ff', 'center', FONT_D, 1, 8);
     if (f.moveList) { drawMoveList(); return; }
@@ -155,6 +195,16 @@ function drawFightOverlay(f) {
     txt('M turns sound ' + (Save.data.mute ? 'ON' : 'OFF'), W / 2, 590, 12, '#678', 'center', FONT_M);
   }
   drawTouchButtons(f.phase === 'fight' && !f.paused);
+}
+function drawNetOutro(f) { // online match over: who won, then back to the lobby
+  if (f.outT < 2.2) return;
+  const a = Math.min(1, (f.outT - 2.2) * 2), robotsWon = f.phase === 'won', me = f.me, mine = me && (me.team === 'mech') === robotsWon;
+  const title = f.versus ? (robotsWon ? 'ROBOTS WIN!' : 'MONSTERS WIN!') : (robotsWon ? 'MISSION COMPLETE' : 'MISSION FAILED');
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(2,8,14,0.7)'; ctx.fillRect(0, H * 0.32, W, 170);
+  txtGlow(title, W / 2, H * 0.32 + 62, 64, '#fff', mine ? '#7ff' : '#ff5a5a', 'center', FONT_D, 1, 6);
+  txt(f.versus ? (mine ? 'Your team won the match!' : 'Your team lost this one. Rematch?') : (robotsWon ? 'The city is safe. Great teamwork!' : 'The monsters won this time.'), W / 2, H * 0.32 + 112, 18, '#dfe', 'center', FONT_M);
+  txt('Back to the lobby in ' + Math.max(0, Math.ceil(8 - f.outT)) + '...', W / 2, H * 0.32 + 145, 14, '#9ab', 'center', FONT_M);
+  ctx.restore();
 }
 function drawResults(f) {
   const r = f.result, a = Math.min(1, (f.outT - 4.2) * 2);

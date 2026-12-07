@@ -138,7 +138,7 @@ const TOUCH_BTNS = [
 const TOUCH_BTNS3 = [ // full-3D fights: a thumb joystick on the left, buttons on the right
   { code: 'TPunch', x: 1020, y: 630, r: 56, label: 'PUNCH' }, { code: 'TRocket', x: 1150, y: 565, r: 54, label: 'ROCKET' }, { code: 'TWeapon', x: 1050, y: 500, r: 44, label: 'WEAPON' },
   { code: 'TDash', x: 1185, y: 445, r: 42, label: 'DASH' }, { code: 'TBlock', x: 890, y: 640, r: 46, label: 'BLOCK' }, { code: 'TUlt', x: 900, y: 530, r: 38, label: 'ULT' },
-  { code: 'TGrab', x: 1185, y: 345, r: 38, label: 'GRAB' }, { code: 'TPause', x: 1236, y: 40, r: 30, label: 'II' },
+  { code: 'TGrab', x: 1185, y: 345, r: 38, label: 'GRAB' }, { code: 'TPause', x: 1236, y: 40, r: 30, label: 'II' }, { code: 'TTarget', x: 1060, y: 395, r: 34, label: 'TARGET' },
 ];
 Input.joy = { on: false, x: 0, y: 0, bx: 0, by: 0, id: undefined };
 const touchOwner = new Map();
@@ -211,7 +211,9 @@ function updateGame(dt) {
     Game.fade = approach(Game.fade, 1, dt * 3.2);
     if (Game.fade >= 1) { const s = Game.nextScene; Game.nextScene = null; Game.scene = s; s.enter && s.enter(); Game.fadeTarget = 0; }
   } else Game.fade = approach(Game.fade, 0, dt * 2.4);
-  if (Game.scene && Game.scene.update) Game.scene.update(dt);
+  const N = typeof NET !== 'undefined' ? NET : null;
+  if (Game.scene && Game.scene.update) { if (N && N.role === 'host' && N.inGame) N.rec = true; try { Game.scene.update(dt); } finally { if (N) N.rec = false; } }
+  if (N && N.active) N.step(dt); // online: send the world to friends / our buttons to the host
 }
 function drawGame() {
   ctx.setTransform(RS, 0, 0, RS, 0, 0);
@@ -221,14 +223,17 @@ function drawGame() {
 }
 const STEP = 1 / 60;
 let lastT = performance.now(), acc = 0, fpsAvg = 60;
-function frame(now) {
+function advance(now) { // run the fixed 60-per-second game steps that are due
   let dt = (now - lastT) / 1000; lastT = now;
   if (dt > 0.25) dt = 0.25; if (dt > 0) fpsAvg = lerp(fpsAvg, 1 / dt, 0.05);
   acc += dt;
-  pollGamepad();
   let steps = 0;
   while (acc >= STEP && steps < 5) { Input.step(); try { updateGame(STEP); } catch (err) { reportError(err); } acc -= STEP; steps++; Game.frame++; }
   if (steps >= 5) acc = 0;
+}
+let lastFrameT = 0;
+function frame(now) {
+  lastFrameT = performance.now(); pollGamepad(); advance(now);
   try { drawGame(); } catch (err) { reportError(err); }
   requestAnimationFrame(frame);
 }

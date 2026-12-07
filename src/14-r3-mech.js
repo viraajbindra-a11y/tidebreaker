@@ -109,6 +109,8 @@ var R3M = null;
     if (core === 'hex') { k.add(cyl(27, 27, 10, 6), 'trim', fx, 112, 0, PI / 6, 0, PI / 2); k.add(torus(19, 6, 10, 24), 'frame', fx + 4, 112, 0, 0, PI / 2); k.add(cyl(17, 17, 6, 24), 'glow', fx + 2, 112, 0, 0, 0, PI / 2); }
     else if (core === 'vent') { for (let i = 0; i < 5; i++) { k.add(B(8, 7, cz * 0.4, 2), 'glow', fx - 2, 92 + i * 11, 0); k.add(B(10, 4, cz * 0.44, 1), 'frame', fx, 97.5 + i * 11, 0); } k.mirror(B(14, 56, 14, 3), 'trim', fx, 114, cz * 0.24); }
     else if (core === 'vee') { k.mirror(B(6, 8, 56, 3), 'glow', fx + 1, 112, 20, -0.6, 0, 0); k.mirror(B(8, 12, 66, 3), 'trim', fx - 1, 114, 25, -0.6, 0, 0); k.add(cyl(11, 11, 8, 18), 'glow', fx + 1, 96, 0, 0, 0, PI / 2); k.add(torus(13, 4, 8, 20), 'trim', fx + 3, 96, 0, 0, PI / 2); }
+    else if (core === 'ring') { k.add(torus(30, 4, 8, 32), 'trim', fx + 1, 112, 0, 0, PI / 2); k.add(torus(23, 5, 10, 32), 'glow', fx + 3, 112, 0, 0, PI / 2); for (let i = 0; i < 4; i++) k.add(B(4, 42, 4, 1), 'frame', fx + 5, 112, 0, i * PI / 4, 0, 0); }
+    else if (core === 'twin') { for (const z of [-15, 15]) { k.add(cyl(13, 13, 10, 18), 'trim', fx, 112, z, 0, 0, PI / 2); k.add(cyl(9, 9, 6, 18), 'glow', fx + 3, 112, z, 0, 0, PI / 2); } k.add(B(8, 36, 8, 2), 'frame', fx + 2, 112, 0); }
     else { k.add(torus(26, 7, 10, 28), 'trim', fx + 2, 114, 0, 0, PI / 2); k.add(cyl(21, 21, 8, 28), 'glow', fx + 2, 114, 0, 0, 0, PI / 2); }
     // back: thruster pack (every robot) plus its signature piece
     k.add(B(40, 80, 92, 5), 'frame', -52, 114, 0);
@@ -122,6 +124,12 @@ var R3M = null;
       k.mirror(SP([0, 0, 18, 10, 8, 120, -6, 128], 6, 2), 'main', -52, 120, 28, 0.45, 0, 0.6);
       k.mirror(SP([0, 0, 10, 6, 6, 96, -2, 100], 7, 1), 'trim', -56, 124, 31, 0.45, 0, 0.6);
       k.mirror(cyl(14, 11, 26, 14), 'frame', -66, 88, 20, 0, 0, -0.45); k.mirror(cyl(10, 10, 3, 14), 'glow', -71, 78, 20, 0, 0, -0.45);
+    } else if (S.back === 'fins') { // three swept dorsal fins
+      for (let i = 0; i < 3; i++) k.add(SP([0, 0, 22, 8, -12, 92 - i * 18, -26, 82 - i * 18], 4, 1), i === 1 ? 'trim' : 'main', -62 - Math.abs(i - 1) * 8, 132, (i - 1) * 24, 0, 0, 0.42);
+      k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45);
+    } else if (S.back === 'reactor') { // a big glowing power cell
+      k.add(cyl(26, 26, 92, 18), 'frame', -80, 132, 0); for (let i = 0; i < 3; i++) k.add(torus(27, 3, 6, 24), 'glow', -80, 102 + i * 28, 0, PI / 2); k.add(dome(26, 18, 8), 'trim', -80, 178, 0); k.add(cyl(28, 28, 8, 18), 'trim', -80, 88, 0);
+      k.mirror(cyl(17, 12, 30, 16), 'frame', -76, 84, 34, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -82, 72, 34, 0, 0, -0.45);
     } else { k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45); }
     k.into(torso);
     // reactor heart: spins (hex/sun) or pulses
@@ -158,6 +166,15 @@ var R3M = null;
     } else if (S.head === 'fins') {
       k.add(B(46, 26, 30, 6), 'main', 4, 18, 0); k.mirror(B(6, 5, 16, 1.5), 'glow', 27, 21, 7, 0, -0.35, 0); k.add(FP([-10, 8, 10, 8, 8, -8, 0, -14, -8, -8], 10, 2), 'light', 22, 10, 0);
       k.mirror(SP([10, 0, 40, 4, -40, 30, -20, 6], 5, 1.5), 'trim', -2, 16, 16, 0, 0.18, 0); k.add(SP([20, 28, 0, 48, -30, 40, -6, 28], 4, 1), 'light');
+    } else if (S.head === 'visor') { // a wide wraparound visor
+      k.add(B(44, 30, 42, 8), 'main', 2, 18, 0); k.add(B(6, 9, 40, 2), 'glow', 24, 20, 0); k.add(TP([-6, -21, 24, -19, 28, 0, 24, 19, -6, 21], 6, 2), 'trim', 2, 34, 0);
+      k.mirror(cyl(8, 8, 12, 12), 'frame', 0, 18, 23, PI / 2); k.mirror(cyl(1.5, 1, 34, 6), 'chrome', -4, 40, 23, 0, 0, -0.2); k.add(B(14, 10, 26, 2), 'dark', 16, 4, 0);
+    } else if (S.head === 'horned') { // swept-forward horns
+      k.add(B(42, 32, 38, 7), 'main', 2, 18, 0); k.mirror(B(5, 5, 12, 1.5), 'glow', 24, 22, 9, 0, 0.25, 0); k.add(FP([-12, 10, 12, 10, 12, -8, 0, -14, -12, -8], 10, 2), 'light', 20, 12, 0);
+      k.mirror(cone(7, 46, 8), 'trim', 4, 40, 20, 0.5, 0, -0.55); k.mirror(cone(4, 24, 6), 'light', 14, 60, 31, 0.9, 0, -1.0);
+    } else if (S.head === 'knight') { // a closed helm with eye slits and a plume
+      k.add(B(40, 38, 36, 8), 'main', 2, 20, 0); for (let i = 0; i < 4; i++) k.add(B(4, 3, 26, 1), 'glow', 22, 10 + i * 6, 0);
+      k.add(SP([-20, 38, 14, 40, 8, 80, -24, 72], 4, 1.5), 'accent'); k.add(B(12, 8, 40, 2), 'trim', 18, 34, 0); k.mirror(B(26, 22, 6, 2), 'dark', 2, 16, 20);
     } else {
       k.add(B(42, 32, 36, 7), 'main', 2, 20, 0); k.add(FP([-14, 12, 14, 12, 15, -8, 0, -16, -15, -8], 10, 2), 'light', 20, 14, 0); k.add(B(5, 5, 28, 1.5), 'glow', 25, 22, 0);
       k.add(SP([24, 30, 26, 72, 8, 76, -10, 36], 5, 1.5), 'trim'); k.mirror(SP([18, 26, 10, 58, -2, 56, -6, 30], 4, 1), 'trim', 0, 0, 14, 0, 0.25, 0);
@@ -179,6 +196,13 @@ var R3M = null;
       } else if (S.paul === 'blade') {
         k.add(B(66, 36, 56, 6), 'main', 0, 12, side * 10); k.add(SP([-30, 0, 34, 6, 10, 60, -40, 30], 8, 2), 'trim', 0, 18, side * 30, side * 0.3, 0, 0); k.add(B(10, 5, 4, 1), 'glow', 24, 14, side * 38);
         dface(-6, 8, side * 38.6, 26, 15, 0, 0);
+      } else if (S.paul === 'spikes') { // dome guards lined with spikes
+        k.add(dome(42, 28, 10), 'main', 0, 8, side * 12, 0, 0, 0, 1.15, 0.9, 1); k.add(cyl(44, 44, 12, 28), 'trim', 0, 3, side * 12, 0, 0, 0, 1.15, 1, 1);
+        for (let i = 0; i < 4; i++) k.add(cone(7, 32, 6), 'light', -24 + i * 16, 42, side * (16 + (i % 2) * 8), side * 0.25, 0, 0);
+        dface(-4, -2, side * 54.6, 28, 16, 0, 0);
+      } else if (S.paul === 'shield') { // big flat slab shields
+        k.add(B(70, 40, 50, 6), 'main', 0, 10, side * 10); k.add(B(84, 92, 10, 3), 'trim', 4, 2, side * 40); k.add(B(70, 6, 12, 1), 'glow', 4, 34, side * 45);
+        dface(4, -4, side * 45.6, 40, 22, 0, 0);
       } else {
         k.add(dome(42, 28, 10), 'main', 0, 8, side * 12, 0, 0, 0, 1.15, 0.9, 1); k.add(cyl(44, 44, 12, 28), 'trim', 0, 3, side * 12, 0, 0, 0, 1.15, 1, 1);
         for (let i = 0; i < 3; i++) k.add(B(64 - i * 12, 7, 60 - i * 6, 2), i % 2 ? 'light' : 'trim', -12 - i * 8, 40 + i * 7, side * 12, 0, 0, -0.25 - i * 0.12);

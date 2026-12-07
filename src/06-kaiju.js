@@ -30,7 +30,7 @@ function eye(x, y, r, col, a = 1) { glowDot(x, y, r * 3.2, col, 0.7 * a); circ(x
 const DIFF = {
   rookie: { name: 'ROOKIE', hp: 0.62, dmg: 0.45, tele: 1.6, pace: 1.6, desc: 'Big warnings, softer hits. Great for first-timers.' },
   pilot: { name: 'PILOT', hp: 0.85, dmg: 0.78, tele: 1.18, pace: 1.18, desc: 'The intended fight. Learn the patterns.' },
-  legend: { name: 'LEGEND', hp: 1.25, dmg: 1.4, tele: 0.82, pace: 0.75, desc: 'Fast, brutal monsters. For veteran pilots.' },
+  legend: { name: 'LEGEND', hp: 1.25, dmg: 1.4, tele: 0.82, pace: 0.75, desc: 'Fast, brutal monsters. The final mission brings TWO at once.' },
 };
 
 class Kaiju {

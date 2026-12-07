@@ -64,6 +64,13 @@ var R3A = null;
       g.add(M(F.cyl(6, 2, 220, 8), dark, 0, 90 + h1 + h2 + 110, 0));
       const l = M(R3W.SPH, R3M.GLOW(0xff3b3b)); l.scale.setScalar(10); l.position.set(0, 90 + h1 + h2 + 222, 0); g.add(l); g.userData.blink = l;
     },
+    spire(g) { // the city's broadcast tower
+      const F = FORGE, M = R3M.mesh, conc = R3M.STD(0xc9ccd2, 0.1, 0.6), dark = R3M.STD(0x2a2e35, 0.6, 0.4), glass = R3M.STD(0x8fd0ff, 0.3, 0.15);
+      g.add(M(F.cyl(110, 90, 80, 16), conc, 0, 40, 0)); g.add(M(F.cyl(40, 22, 1050, 14), conc, 0, 80 + 525, 0));
+      g.add(M(F.cyl(95, 120, 70, 24), dark, 0, 1060, 0)); g.add(M(F.cyl(120, 95, 40, 24), glass, 0, 1115, 0)); g.add(M(F.cyl(80, 80, 30, 24), dark, 0, 1150, 0));
+      const ring = M(new THREE.TorusGeometry(122, 5, 6, 40), R3M.GLOW(0x5ff3ff)); ring.rotation.x = Math.PI / 2; ring.position.y = 1098; g.add(ring);
+      g.add(M(F.cyl(10, 4, 420, 8), dark, 0, 1165 + 210, 0)); const l = M(R3W.SPH, R3M.GLOW(0xff3b3b)); l.scale.setScalar(12); l.position.set(0, 1590, 0); g.add(l); g.userData.blink = l;
+    },
     highrise(g) {
       const F = FORGE, M = R3M.mesh, conc = R3M.STD(0x45484e, 0.1, 0.85), dark = R3M.STD(0x23262c, 0.4, 0.6), w = 230, d = 170, h = 420;
       g.add(M(F.rbox(270, 80, 220, 6), conc, 0, 30, 0)); g.add(M(new THREE.BoxGeometry(w, h, d), glassMat('highrise', w, h), 0, 70 + h / 2, 0));
@@ -97,11 +104,11 @@ var R3A = null;
     g.shadowColor = col; g.shadowBlur = 18; lines.forEach((l, i) => g.fillText(l, 350, 128 + (i - (lines.length - 1) / 2) * 50, 290));
     const t = new THREE.CanvasTexture(c); return t;
   }
-  function buildFun(g) {
+  function buildFun(g, ao) {
     const fun = R3A.fun = { boards: [], lasers: [], jets: [], boats: [], jetT: 6 };
     BILLBOARDS.forEach(([t, col, art], i) => { const phi = (-105 + i * 30 + (i % 2) * 6) * Math.PI / 180, R = 5000, w = 1000, h = 500;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: billboardTex(t, col, art), transparent: true, opacity: 0.95, fog: false, side: THREE.DoubleSide }));
-      m.position.set(A3.cx + Math.sin(phi) * R, 700 + (i % 3) * 260, A3.cz - Math.cos(phi) * R); m.lookAt(A3.cx, 400, A3.cz); g.add(m); fun.boards.push({ m, ph: i * 1.7 }); });
+      m.position.set(A3.cx + Math.sin(phi) * R, 700 + (i % 3) * 260, A3.cz - Math.cos(phi) * R); m.lookAt(A3.cx, 400, A3.cz); ao.add(m); fun.boards.push({ m, ph: i * 1.7 }); });
     const lg = new THREE.CylinderGeometry(6, 70, 5200, 10, 1, true); lg.translate(0, 2600, 0); const uv = lg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
     ['#ff2d6f', '#2df3ff', '#b05cff', '#7dff5a', '#ffb02d', '#2df3ff'].forEach((col, i) => { const phi = (-80 + i * 32) * Math.PI / 180, R = 6700; const b = new THREE.Mesh(lg, R3.beamMaterial(col, 0.22)); b.position.set(A3.cx + Math.sin(phi) * R, 900, A3.cz - Math.cos(phi) * R); g.add(b); fun.lasers.push({ b, ph: i * 1.3 }); });
     const jm = new THREE.MeshStandardMaterial({ color: 0x4a525e, metalness: 0.6, roughness: 0.4 }), jl = new THREE.MeshBasicMaterial({ color: 0xff4040 });
@@ -109,7 +116,7 @@ var R3A = null;
       const wing = new THREE.Mesh(new THREE.BoxGeometry(50, 3, 130), jm); wing.position.x = -8; j.add(wing); const tail = new THREE.Mesh(new THREE.BoxGeometry(24, 30, 3), jm); tail.position.set(-50, 14, 0); j.add(tail);
       const l = new THREE.Mesh(new THREE.SphereGeometry(4, 6, 4), jl); l.position.set(-56, 30, 0); j.add(l); j.visible = false; g.add(j); fun.jets.push(j); }
     const bm = new THREE.MeshStandardMaterial({ color: 0xd9d4c8, roughness: 0.6 }), bm2 = new THREE.MeshStandardMaterial({ color: 0x7a1f1f, roughness: 0.6 });
-    for (let i = 0; i < 4; i++) { const b = new THREE.Group(), hull = new THREE.Mesh(new THREE.BoxGeometry(110, 22, 36), bm2); hull.position.y = 8; b.add(hull); const cab = new THREE.Mesh(new THREE.BoxGeometry(40, 26, 30), bm); cab.position.set(-14, 32, 0); b.add(cab); const lamp = new THREE.Mesh(new THREE.SphereGeometry(4, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffe9a0 })); lamp.position.set(20, 48, 0); b.add(lamp); g.add(b); fun.boats.push({ b, a: i * TAU / 4 + 0.4, r: 2250 + i * 160, sp: (i % 2 ? 1 : -1) * (0.05 + i * 0.01) }); }
+    for (let i = 0; i < 4; i++) { const b = new THREE.Group(), hull = new THREE.Mesh(new THREE.BoxGeometry(110, 22, 36), bm2); hull.position.y = 8; b.add(hull); const cab = new THREE.Mesh(new THREE.BoxGeometry(40, 26, 30), bm); cab.position.set(-14, 32, 0); b.add(cab); const lamp = new THREE.Mesh(new THREE.SphereGeometry(4, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffe9a0 })); lamp.position.set(20, 48, 0); b.add(lamp); ao.add(b); fun.boats.push({ b, a: i * TAU / 4 + 0.4, r: 2250 + i * 160, sp: (i % 2 ? 1 : -1) * (0.05 + i * 0.01) }); }
   }
   function updateFun(dt, f) {
     const fun = R3A.fun; if (!fun) return; const t = World.t;
@@ -131,26 +138,22 @@ var R3A = null;
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
     const rnd = mulberry32(91), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     const place = (inst, i, x, y, z, w, h, d, yaw) => { e.set(0, yaw, 0); q.setFromEuler(e); v.set(x, y, z); sc.set(w, h, d); m4.compose(v, q, sc); inst.setMatrixAt(i, m4); };
-    // the city skyline wraps around three sides of the bay (silhouettes with lit windows)
+    // the city skyline wraps around three sides of the bay: real 3D towers (glass, offices, apartments, old brick) with lit windows
     const city = R3A.city = new THREE.Group(); g.add(city);
-    const N = 400, bld = new THREE.InstancedMesh(box, R3.cityMat, N); city.add(bld);
-    const wins = [], wcol = [], tops = [];
-    for (let i = 0; i < N; i++) {
-      const row = i % 3, phi = (-128 + rnd() * 256) * Math.PI / 180, R = 6600 + row * 950 + rnd() * 650;
-      const w = 160 + rnd() * 330, h = 110 + Math.pow(rnd(), 1.7) * (row === 0 ? 900 : 1350), d = 140 + rnd() * 240;
-      const x = A3.cx + Math.sin(phi) * R, z = A3.cz - Math.cos(phi) * R; place(bld, i, x, 30, z, w, h, d, -phi);
-      const n = [-Math.sin(phi), Math.cos(phi)], t = [Math.cos(phi), Math.sin(phi)];
-      for (let wy = 60; wy < h - 20; wy += 38) for (let wx = -w / 2 + 16; wx < w / 2 - 12; wx += 34) if (rnd() < 0.28) { wins.push(x + n[0] * (d / 2 + 2) + t[0] * wx, 30 + wy, z + n[1] * (d / 2 + 2) + t[1] * wx); const warm = rnd() < 0.72; wcol.push(warm ? 1 : 0.55, warm ? 0.78 + rnd() * 0.15 : 0.86, warm ? 0.45 : 1); }
-      if (h > 700 && rnd() < 0.6) tops.push(x, 30 + h + 10, z);
+    const SK = R3A.sky = new R3C.BSet(600, { fog: 0.5, env: 0.8 }); city.add(SK.group);
+    for (let i = 0; i < 560; i++) {
+      const row = i % 4, phi = (-132 + rnd() * 264) * Math.PI / 180, R = 6200 + row * 850 + rnd() * 600, w = 170 + rnd() * 290, d = 150 + rnd() * 230;
+      SK.add(R3C.recipe(rnd, A3.cx + Math.sin(phi) * R, A3.cz - Math.cos(phi) * R, w, d, 140, row === 0 ? 900 : row === 1 ? 1350 : 1900, -phi + (rnd() - 0.5) * 0.4));
     }
-    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wins, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(wcol, 3));
-    city.add(new THREE.Points(wg, R3.winMat));
-    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(tops, 3));
-    R3A.redLights = new THREE.Points(lg, new THREE.PointsMaterial({ size: 4, sizeAttenuation: false, color: 0xff3030, transparent: true, fog: false })); city.add(R3A.redLights);
+    SK.finish(true);
+    const FAR = R3A.farSky = new R3C.BSet(260, { fog: 0.75, env: 0.4 }); city.add(FAR.group); // a hazy second skyline far behind, for depth
+    for (let i = 0; i < 240; i++) { const phi = (-140 + rnd() * 280) * Math.PI / 180, R = 10500 + rnd() * 2500, w = 300 + rnd() * 500; FAR.add(R3C.recipe(rnd, A3.cx + Math.sin(phi) * R, A3.cz - Math.cos(phi) * R, w, w * 0.8, 300, 2600, -phi)); }
+    FAR.finish(false);
     const neonCols = [0xff2d6f, 0x2df3ff, 0xffb02d, 0x9b5cff];
     for (let i = 0; i < 34; i++) { const phi = (-120 + rnd() * 240) * Math.PI / 180, R = 6540; const nm = new THREE.Mesh(new THREE.BoxGeometry(14, 60 + rnd() * 90, 6), new THREE.MeshBasicMaterial({ color: neonCols[i % 4], fog: false })); nm.position.set(A3.cx + Math.sin(phi) * R, 160 + rnd() * 420, A3.cz - Math.cos(phi) * R); nm.rotation.y = -phi; city.add(nm); }
-    // harbor docks closer in: piers, stacked containers, warehouses, gantry cranes, dock lamps
-    const HN = 520, dock = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.25 }), HN); g.add(dock);
+    // harbor docks closer in: piers, stacked containers, warehouses, gantry cranes, dock lamps (arena only — the city sandbox has streets here)
+    const ao = R3A.arenaOnly = new THREE.Group(); g.add(ao);
+    const HN = 520, dock = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.25 }), HN); ao.add(dock);
     let k = 0; const tc = new THREE.Color(), lamps = [], blinks = [];
     const add = (x, y, z, w, h, d, yaw, col) => { if (k >= HN) return; place(dock, k, x, y, z, w, h, d, yaw); dock.setColorAt(k, tc.set(col)); k++; };
     for (let deg = -104; deg <= 104; deg += 7.5) {
@@ -164,35 +167,49 @@ var R3A = null;
     }
     dock.count = k; dock.instanceMatrix.needsUpdate = true; if (dock.instanceColor) dock.instanceColor.needsUpdate = true;
     const lpg = new THREE.BufferGeometry(); lpg.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3));
-    g.add(new THREE.Points(lpg, new THREE.PointsMaterial({ size: 5, sizeAttenuation: false, color: 0xffd890, transparent: true, opacity: 0.95 })));
+    ao.add(new THREE.Points(lpg, new THREE.PointsMaterial({ size: 5, sizeAttenuation: false, color: 0xffd890, transparent: true, opacity: 0.95 })));
     const bkg = new THREE.BufferGeometry(); bkg.setAttribute('position', new THREE.Float32BufferAttribute(blinks, 3));
-    R3A.craneLights = new THREE.Points(bkg, new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, color: 0xff3b3b, transparent: true })); g.add(R3A.craneLights);
+    R3A.craneLights = new THREE.Points(bkg, new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, color: 0xff3b3b, transparent: true })); ao.add(R3A.craneLights);
     // buoys mark the edge of the arena
-    const BN = 36, buoy = new THREE.InstancedMesh(new THREE.CylinderGeometry(14, 18, 60, 10), new THREE.MeshStandardMaterial({ color: 0xd23a2a, roughness: 0.6 }), BN); g.add(buoy); R3A.buoys = buoy;
+    const BN = 36, buoy = new THREE.InstancedMesh(new THREE.CylinderGeometry(14, 18, 60, 10), new THREE.MeshStandardMaterial({ color: 0xd23a2a, roughness: 0.6 }), BN); ao.add(buoy); R3A.buoys = buoy;
     const bl = []; for (let i = 0; i < BN; i++) bl.push(0, 0, 0);
     const blg = new THREE.BufferGeometry(); blg.setAttribute('position', new THREE.Float32BufferAttribute(bl, 3));
-    R3A.buoyLights = new THREE.Points(blg, new THREE.PointsMaterial({ size: 7, sizeAttenuation: false, color: 0xff4a3a, transparent: true })); R3A.buoyLights.frustumCulled = false; g.add(R3A.buoyLights);
-    buildFun(g);
+    R3A.buoyLights = new THREE.Points(blg, new THREE.PointsMaterial({ size: 7, sizeAttenuation: false, color: 0xff4a3a, transparent: true })); R3A.buoyLights.frustumCulled = false; ao.add(R3A.buoyLights);
+    buildFun(g, ao);
     R3A.built = true;
   }
   function updateArena(dt) {
     const t = World.t, m4 = R3A._m4 || (R3A._m4 = new THREE.Matrix4()), BN = R3A.buoys.count, pa = R3A.buoyLights.geometry.attributes.position, R = A3.R + 90;
     for (let i = 0; i < BN; i++) { const a = i / BN * TAU, x = A3.cx + Math.cos(a) * R, z = A3.cz + Math.sin(a) * R, y = seaY3(x, z, t) - 12; m4.makeRotationZ(Math.sin(t * 1.3 + i) * 0.12); m4.setPosition(x, y + 20, z); R3A.buoys.setMatrixAt(i, m4); pa.setXYZ(i, x, y + 62, z); }
     R3A.buoys.instanceMatrix.needsUpdate = true; pa.needsUpdate = true;
-    R3A.buoyLights.material.opacity = Math.sin(t * 3) > 0 ? 1 : 0.25; R3A.redLights.material.opacity = Math.sin(t * 4) > 0.4 ? 1 : 0.15; R3A.craneLights.material.opacity = Math.sin(t * 2.5) > 0 ? 1 : 0.2;
+    R3A.buoyLights.material.opacity = Math.sin(t * 3) > 0 ? 1 : 0.25; R3A.sky.blink(t); R3A.craneLights.material.opacity = Math.sin(t * 2.5) > 0 ? 1 : 0.2;
     R3A.city.visible = !!(R3.env && R3.env.city > 0.1);
   }
   // ---------- the chase camera ----------
+  function kaijuCam(f, K) { // playing as a monster: a high chase camera that turns with you
+    const big = K.def.height * K.scale, yaw = f.camYaw, fw = a3f(yaw), r = [Math.sin(yaw), Math.cos(yaw)], dist = 900 + big * 1.3, fly = Math.max(0, K.y);
+    if (K.state === 'dead' || K.state === 'hidden') return { px: K.x - fw[0] * dist * 1.3, py: 500 + big, pz: K.z - fw[1] * dist * 1.3, lx: K.x, ly: 100, lz: K.z, k: 1.5 };
+    return { px: K.x - fw[0] * dist + r[0] * 150, py: 240 + big * 1.05 + fly * 0.6, pz: K.z - fw[1] * dist + r[1] * 150, lx: K.x + fw[0] * 700, ly: 110 + big * 0.5 + fly * 0.7, lz: K.z + fw[1] * 700, k: 6 };
+  }
   function cameraWant(f) {
-    const M = f.mech, K = f.kaiju, big = K.def.height * K.scale;
+    const me = f.me || f.mech;
+    if (f.photo) return f.photo;
+    if (me && me.team === 'kaiju') return kaijuCam(f, me);
+    const M = me, K = f.kaiju;
+    const behind0 = (yaw, dist, h, side, lookF, lookH) => { const fw = a3f(yaw), r = [Math.sin(yaw), Math.cos(yaw)]; return { px: M.x - fw[0] * dist + r[0] * side, py: Math.max(M.y, 0) + h, pz: M.z - fw[1] * dist + r[1] * side, lx: M.x + fw[0] * lookF + r[0] * side * 0.2, ly: lookH, lz: M.z + fw[1] * lookF + r[1] * side * 0.2 }; };
+    if (f.roam && M.state === 'drop') { const w = behind0(f.camYaw, 900, 420, 180, 0, Math.max(M.y, 0) + 200); w.k = 4; return w; }
+    if (!K || (f.roam && !M.tgt())) { // nothing locked on: a free chase camera that follows where you walk
+      const w = M.state === 'ko' ? behind0(f.camYaw + 0.8, 1150, 620, 0, 0, 160) : behind0(f.camYaw, 780, 300, 210, 420, 230); w.k = M.state === 'ko' ? 1.4 : 6; return w;
+    }
+    const big = K.def.height * K.scale;
     const behind = (yaw, dist, h, side, lookF, lookH) => { const fw = a3f(yaw), r = [Math.sin(yaw), Math.cos(yaw)]; return { px: M.x - fw[0] * dist + r[0] * side, py: Math.max(M.y, 0) + h, pz: M.z - fw[1] * dist + r[1] * side, lx: M.x + fw[0] * lookF + r[0] * side * 0.2, ly: lookH, lz: M.z + fw[1] * lookF + r[1] * side * 0.2 }; };
     const orbit = (cx, cy, cz, a, dist, h, k) => ({ px: cx + Math.cos(a) * dist, py: h, pz: cz - Math.sin(a) * dist, lx: cx, ly: cy, lz: cz, k });
     if (f.phase === 'intro' && f.it < 1.75) { const fw = a3f(f.camYaw), r = [Math.sin(f.camYaw), Math.cos(f.camYaw)]; return { px: M.x - fw[0] * 760 + r[0] * 420, py: 150, pz: M.z - fw[1] * 760 + r[1] * 420, lx: M.x, ly: M.y + 220, lz: M.z, k: 5 }; }
     if (f.phase === 'intro' || K.state === 'emerge') { const yaw = yawTo(K.x - M.x, K.z - M.z), fw = a3f(yaw), r = [Math.sin(yaw), Math.cos(yaw)]; return { px: M.x - fw[0] * 560 + r[0] * 300, py: 270, pz: M.z - fw[1] * 560 + r[1] * 300, lx: K.x, ly: 280 + K.y * 0.35 + big * 0.2, lz: K.z, k: 1.8 }; }
-    if (f.finisher) { const cx = (M.x + K.x) / 2, cz = (M.z + K.z) / 2, a = yawTo(K.x - M.x, K.z - M.z) + Math.PI / 2 + Game.t * 0.5; return orbit(cx, 250 + Math.max(K.y, 0) * 0.6, cz, a, 950 + big * 0.5, 230, 3); }
-    if (f.ult) { const cx = (M.x + K.x) / 2, cz = (M.z + K.z) / 2, a = yawTo(K.x - M.x, K.z - M.z) + Math.PI / 2 * f.ult.side + f.ult.t * 0.4; return orbit(cx, 230 + Math.max(M.y, 0) * 0.4, cz, a, 760 + big * 0.6, 300, 3.5); }
+    if (f.finisher && f.finisher.M === M) { const cx = (M.x + K.x) / 2, cz = (M.z + K.z) / 2, a = yawTo(K.x - M.x, K.z - M.z) + Math.PI / 2 + Game.t * 0.5; return orbit(cx, 250 + Math.max(K.y, 0) * 0.6, cz, a, 950 + big * 0.5, 230, 3); }
+    if (f.ult && f.ult.M === M && f.ult.K) { const UK = f.ult.K, cx = (M.x + UK.x) / 2, cz = (M.z + UK.z) / 2, a = yawTo(UK.x - M.x, UK.z - M.z) + Math.PI / 2 * f.ult.side + f.ult.t * 0.4; return orbit(cx, 230 + Math.max(M.y, 0) * 0.4, cz, a, 760 + UK.def.height * UK.scale * 0.6, 300, 3.5); }
     if (f.phase === 'won' && f.outT > 2.2) return orbit(M.x, 230, M.z, f.camYaw + Math.PI * 0.85 + (f.outT - 2.2) * 0.18, 860, 280, 1.6);
-    if (f.phase === 'won' || f.koT > 0) return orbit(K.x, 200 + big * 0.25, K.z, f.camYaw + Math.PI * 0.75 - f.outT * 0.12, 1150 + big * 0.7, 360, 2);
+    if (f.phase === 'won' || f.koT > 0) { const LK = f.lastK || K; return orbit(LK.x, 200 + LK.def.height * LK.scale * 0.25, LK.z, f.camYaw + Math.PI * 0.75 - f.outT * 0.12, 1150 + LK.def.height * LK.scale * 0.7, 360, 2); }
     if (f.phase === 'lost') { const w = behind(f.camYaw + 0.8, 1150, 620, 0, 0, 160); w.k = 1.4; return w; }
     const d = Math.hypot(K.x - M.x, K.z - M.z), fly = Math.max(0, K.y);
     const w = behind(f.camYaw, clamp(690 + d * 0.22 + big * 0.35, 750, 1170), 258 + big * 0.38 + fly * 0.4, 255, Math.min(d * 0.45, 700), 205 + big * 0.28 + fly * 0.55); w.k = 7; return w;
@@ -216,13 +233,13 @@ var R3A = null;
     const see = u.alpha < 0.98; for (const m of u.mats) { const tr = see || m.userData.tr; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = m.userData.op * u.alpha; m.depthWrite = !see; }
   }
   function drawProps(f, dt) {
-    const v = f.view, M = f.mech;
+    const v = f.view, M = f.me || f.mech;
     for (const pr of f.props) {
       const g = propObj(pr), u = g.userData, sh = Math.sin(Game.t * 60) * pr.shake * 8;
-      if (v) { const tall = PROP_TALL[pr.kind], dc = Math.hypot(pr.x - v.px, pr.z - v.pz), block = segDist(pr.x, pr.z, v.px, v.pz, M.x, M.z) < pr.r + (tall ? 200 : 140) || dc < pr.r + (tall ? 560 : 300); fadeProp(g, block && !pr.broken ? (tall ? 0.1 : 0.16) : 1, dt); if (tall && !pr.broken && dc < pr.r + 280) g.visible = false; } // never film from inside a tower
+      if (v && M) { const tall = PROP_TALL[pr.kind], dc = Math.hypot(pr.x - v.px, pr.z - v.pz), block = segDist(pr.x, pr.z, v.px, v.pz, M.x, M.z) < pr.r + (tall ? 200 : 140) || dc < pr.r + (tall ? 560 : 300); fadeProp(g, block && !pr.broken ? (tall ? 0.1 : 0.16) : 1, dt); if (tall && !pr.broken && dc < pr.r + 280) g.visible = false; } // never film from inside a tower
       g.position.set(pr.x + sh, -30 - pr.fall * 70, pr.z); g.rotation.set(0, pr.fdir, 0);
       u.tip.rotation.set(0, 0, -easeIn(pr.fall) * 1.35); u.inner.rotation.set(0, pr.yaw - pr.fdir, 0);
-      const iu = u.inner.userData; if (iu.blink) iu.blink.visible = Math.sin(Game.t * 4 + pr.x) > 0; if (iu.flame) { iu.flame.visible = !pr.broken; iu.flame.scale.y = 0.8 + Math.random() * 0.4; } if (iu.spin) { iu.spin.visible = !pr.broken; iu.spin.rotation.y = Game.t * 1.4; }
+      const iu = u.inner.userData; if (iu.blink) iu.blink.visible = Math.sin(Game.t * 4 + pr.x) > 0; if (iu.flame) { iu.flame.visible = !pr.broken; iu.flame.scale.y = 0.8 + Math.random() * 0.4; } if (iu.spin) { iu.spin.visible = !pr.broken && !(R3.env && R3.env.sun); iu.spin.rotation.y = Game.t * 1.4; }
     }
   }
   function drawItems(f) {
@@ -274,7 +291,7 @@ var R3A = null;
     }
   }
   function drawBeam(f) {
-    const b = f.beam3; if (!b) return; const M = f.mech;
+    const b = f.beam3; if (!b) return; const M = f.me || f.mech;
     const g = R3W.obj('beam3', () => { const o = new THREE.Group(); const glow = R3M.mesh(new THREE.CylinderGeometry(1, 1, 1, 16, 1, true), R3W.ADD(0x3a8bff, 0.7)); glow.geometry.translate(0, 0.5, 0); o.add(glow); const core = R3M.mesh(new THREE.CylinderGeometry(0.4, 0.4, 1, 12, 1, true), R3M.GLOW(0xe8f4ff)); core.geometry.translate(0, 0.5, 0); o.add(core); o.userData = { glow, core }; return o; });
     const md = Math.max(200, Math.hypot(M.x - b.x, M.z - b.z)), pitch = Math.atan2(b.y - 210, md), L = Math.min(b.len, (b.y - 62) / Math.max(0.05, Math.sin(pitch)));
     const f3 = a3f(b.yaw), dir = R3A._bd || (R3A._bd = new THREE.Vector3()); dir.set(f3[0] * Math.cos(pitch), -Math.sin(pitch), f3[1] * Math.cos(pitch));
@@ -283,7 +300,7 @@ var R3A = null;
     const ex = b.x + dir.x * L, ez = b.z + dir.z * L; if (chance(0.7)) { FX3.splash(ex, ez, 3, 0.8); FX3.puff(ex, 80, ez, '#9fd0ff', 30, 0.3); } R3.flashAt3(b.x, b.y, b.z, '#9fd0ff', 1.2);
   }
   function drawDecals(f) {
-    for (const d of f.decals) { const a = d.fn(d.K); const g = R3W.obj(d, decalMesh); setDecal(g, a, d.col, d.t / d.dur); }
+    for (const d of f.decals) { const a = d.area || d.fn(d.K); const g = R3W.obj(d, decalMesh); setDecal(g, a, d.col, d.t / d.dur); }
     for (const m of f.marks) { const g = R3W.obj(m, decalMesh); setDecal(g, { s: 'circle', x: m.x, z: m.z, r: m.r }, m.col, m.t / m.life); }
   }
   function drawHeli(h) {
@@ -296,7 +313,9 @@ var R3A = null;
     if (c.visible) { const dy = h.y - h.item.y - 50; a.setXYZ(0, -12, -14, -10); a.setXYZ(1, 0, -dy, -h.item.len * 0.35); a.setXYZ(2, 12, -14, 10); a.setXYZ(3, 0, -dy, h.item.len * 0.35); a.needsUpdate = true; }
   }
   R3A = {
-    built: false, on: false,
+    built: false, on: false, billboardTex, BILLBOARDS,
+    setRoam(on) { if (this.arenaOnly) this.arenaOnly.visible = !on; if (this.roamGroup) this.roamGroup.visible = on; },
+    ensure() { if (!this.built) buildArena(); },
     setArena(on) {
       if (on && !this.built) buildArena();
       if (!this.group) return;
@@ -307,24 +326,31 @@ var R3A = null;
       R3.setFov(on ? 52 : 36); if (!on) { R3.seaMat.uniforms.uSpec.value = 1.1; if (R3.env) R3.setEnv(World.envName); }
     },
     render(f) {
-      const W3 = R3W; W3.begin(); if (R3.mode !== 'arena') W3.setMode('arena'); if (!R3.warmed) W3.warm();
+      const W3 = R3W; W3.begin(); if (R3.mode !== 'arena') W3.setMode('arena'); if (!R3.warmed) W3.warm(); this.setRoam(!!f.roam);
       const now = performance.now(), rdt = Math.min(0.05, (now - (R3.lastT || now)) / 1000); R3.lastT = now;
-      const M = f.mech, K = f.kaiju;
-      W3.own(M, R3M.sync(M).root);
-      if (K.state !== 'hidden') W3.own(K, R3K.sync(K).root);
+      const me = f.me || f.mech, K = f.kaiju;
+      for (const m of f.mechs) if (!m.gone) W3.own(m, R3M.sync(m).root);
+      for (const k of f.kaijus) if (k.state !== 'hidden' && !k.gone) W3.own(k, R3K.sync(k).root);
+      if (f.drawWorld) f.drawWorld(rdt);
       drawProps(f, rdt); drawItems(f); drawProjs(f); drawHazards(f); drawWaves(f); drawBeam(f); drawDecals(f);
       if (f.supply && f.supply.heli) drawHeli(f.supply.heli);
       if (f.pods) for (const p of f.pods) { const g = W3.obj(p, () => { const o = new THREE.Group(); const a = R3M.mesh(R3W.SPH, R3M.STD(0xdde3ea, 0.4, 0.3)); a.scale.setScalar(13); o.add(a); const b = R3M.mesh(R3W.SPH, R3W.ADD(0xffb347, 0.7)); b.scale.setScalar(28); o.add(b); return o; }); g.position.set(p.x, p.y, p.z); }
       const t = World.t, foam = (i, x, z, w, on) => { const fm = R3.foam[i]; fm.visible = on; if (!on) return; const s = w * (1 + Math.sin(t * 3 + i) * 0.06); fm.position.set(x, seaY3(x, z, t) + 2, z); fm.scale.set(s, s, 1); fm.material.opacity = 0.35 + 0.1 * Math.sin(t * 4 + i); };
-      foam(0, M.x, M.z, 75 * MECHS[M.id].scale, M.y < 40 && M.state !== 'ko'); foam(1, K.x, K.z, K.rad * 1.05, K.state !== 'hidden' && Math.abs(K.y) < 140);
-      for (let i = 2; i < R3.foam.length; i++) R3.foam[i].visible = false;
-      const kc = K.state === 'hidden' ? { x: M.x, y: 250, z: M.z } : K.aimPoint(); R3.focusSpots3(kc.x, kc.y, kc.z);
-      const bc = R3.parseCol(K.def.blood); R3.seaMat.uniforms.uGlowPos.value.set(K.x, 0, K.z); R3.seaMat.uniforms.uGlowCol.value.setRGB(bc[0] * 0.08, bc[1] * 0.08, bc[2] * 0.08);
-      const env = R3.env || ENVS.harbor, sd = R3.skyMat.uniforms.uSunDir.value; sd.set(env.sun ? 0.2 : 0.35, env.sun ? 0.06 : 0.12, -1).normalize(); R3.seaMat.uniforms.uLight.value.copy(sd); R3.seaMat.uniforms.uSpec.value = 0.45; R3.skyMat.uniforms.uSun.value = env.sun ? 1.1 : 0.2;
+      let fi = 0; // foam rings around every leg in the water
+      for (const m of f.mechs) if (fi < R3.foam.length) foam(fi++, m.x, m.z, 75 * MECHS[m.id].scale, !m.gone && m.y < 40 && m.state !== 'ko' && m.state !== 'drop');
+      for (const k of f.kaijus) if (fi < R3.foam.length) foam(fi++, k.x, k.z, k.rad * 1.05, !k.gone && k.state !== 'hidden' && Math.abs(k.y) < 140);
+      for (; fi < R3.foam.length; fi++) R3.foam[fi].visible = false;
+      let kc; // the helicopter spotlights find the monster you are fighting (or, when you ARE the monster, the robot you are fighting)
+      if (me && me.team === 'kaiju') { const T = me.lockOn && mechLive(me.tgt) ? me.tgt : nearestOf(f.mechs.filter(mechLive), me.x, me.z, 2600); kc = T ? T.center() : { x: me.x + a3f(f.camYaw)[0] * 900, y: 150, z: me.z + a3f(f.camYaw)[1] * 900 }; }
+      else kc = K && K.state !== 'hidden' && kaijuLive(K) ? K.aimPoint() : { x: me.x, y: 250, z: me.z };
+      R3.focusSpots3(kc.x, kc.y, kc.z);
+      const gk = K && kaijuLive(K) ? K : null, bc = R3.parseCol(gk ? gk.def.blood : '#000000'); R3.seaMat.uniforms.uGlowPos.value.set(gk ? gk.x : 0, 0, gk ? gk.z : 0); R3.seaMat.uniforms.uGlowCol.value.setRGB(bc[0] * 0.08, bc[1] * 0.08, bc[2] * 0.08);
+      const env = R3.env || ENVS.harbor, sd = R3.skyMat.uniforms.uSunDir.value; if (env.sunDir) sd.set(...env.sunDir).normalize(); else sd.set(env.sun ? 0.2 : 0.3, env.sun ? 0.06 : 0.16, -1).normalize(); R3.seaMat.uniforms.uLight.value.copy(sd); R3.seaMat.uniforms.uSpec.value = env.day ? 0.8 : 0.55; R3.skyMat.uniforms.uSun.value = env.sun ? 1.1 : 0.3; // the moon hangs low over the skyline
       updateCamera(f, rdt); W3.sweep();
       { // key light + shadows: high above, off to one side of the camera, framing both fighters
-        const cam = R3.cam.position, ang = Math.atan2(cam.z - f.view.lz, cam.x - f.view.lx) + 0.75, dd = Math.hypot(K.x - M.x, K.z - M.z);
-        R3.shadowAt((M.x + K.x) / 2, 160, (M.z + K.z) / 2, clamp(dd / 2 + K.def.height * (K.scale || 1) * 0.9 + 380, 800, 1800), Math.cos(ang), 1.35, Math.sin(ang));
+        const cam = R3.cam.position, ang = Math.atan2(cam.z - f.view.lz, cam.x - f.view.lx) + 0.75, T = me.team === 'kaiju' ? (me.lockOn && me.tgt) : me.tgt && me.tgt(), O = T || (K && !f.roam ? K : null);
+        if (O) { const dd = Math.hypot(O.x - me.x, O.z - me.z), big = Math.max(O.def ? O.def.height * (O.scale || 1) : 330, me.def ? me.def.height * (me.scale || 1) : 330); R3.shadowAt((me.x + O.x) / 2, 160, (me.z + O.z) / 2, clamp(dd / 2 + big * 0.9 + 380, 800, 1800), Math.cos(ang), 1.35, Math.sin(ang)); }
+        else { const big = me.def && me.def.height ? me.def.height * (me.scale || 1) : 330; R3.shadowAt((me.x + f.view.lx) / 2, 160, (me.z + f.view.lz) / 2, clamp(big * 1.6 + 600, 900, 1600), Math.cos(ang), 1.35, Math.sin(ang)); }
       }
       R3.updateEnv(rdt); R3.rainMat.uniforms.uCenter.value.set(f.view.lx, f.view.ly + 200, f.view.lz - 100); updateArena(rdt); updateFun(rdt, f);
       R3.updateParticles3(P3);
@@ -334,17 +360,20 @@ var R3A = null;
 })();
 // ---------- radar + the 3D fight screen ----------
 function drawRadar(f) {
-  const M = f.mech, K = f.kaiju, cx = W - 98, cy = 156, R = 72, sc = R / 2300, fw = a3f(f.camYaw), rt = [Math.sin(f.camYaw), Math.cos(f.camYaw)];
+  const M = f.me || f.mech, cx = W - 98, cy = 156, R = 72, sc = R / (f.roam ? 3400 : 2300), fw = a3f(f.camYaw), rt = [Math.sin(f.camYaw), Math.cos(f.camYaw)];
   const P = (x, z) => { const dx = x - M.x, dz = z - M.z; return [cx + (dx * rt[0] + dz * rt[1]) * sc, cy - (dx * fw[0] + dz * fw[1]) * sc]; };
+  const arrow = (x, y, yaw, size, col) => { const mf = a3f(yaw), mx = mf[0] * rt[0] + mf[1] * rt[1], my = -(mf[0] * fw[0] + mf[1] * fw[1]); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + mx * size, y + my * size); ctx.lineTo(x - my * size * 0.55 - mx * size * 0.55, y + mx * size * 0.55 - my * size * 0.55); ctx.lineTo(x + my * size * 0.55 - mx * size * 0.55, y - mx * size * 0.55 - my * size * 0.55); ctx.closePath(); ctx.fill(); };
   ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fillStyle = 'rgba(4,14,22,0.62)'; ctx.fill(); ctx.strokeStyle = 'rgba(120,240,255,0.55)'; ctx.lineWidth = 2; ctx.stroke(); ctx.clip();
   ctx.strokeStyle = 'rgba(120,240,255,0.12)'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.5, 0, TAU); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
-  const [bx, by] = P(A3.cx, A3.cz); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,90,90,0.7)'; ctx.beginPath(); ctx.arc(bx, by, A3.R * sc, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  if (f.radarWorld) f.radarWorld(P, sc);
+  else { const [bx, by] = P(A3.cx, A3.cz); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,90,90,0.7)'; ctx.beginPath(); ctx.arc(bx, by, A3.R * sc, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
   for (const pr of f.props) if (!pr.broken) { const [x, y] = P(pr.x, pr.z); ctx.fillStyle = '#6a7684'; ctx.beginPath(); ctx.arc(x, y, Math.max(3, pr.r * sc), 0, TAU); ctx.fill(); }
   for (const it of f.items) if (it.state === 'float' || it.state === 'carried' || it.state === 'fall') { const [x, y] = P(it.x, it.z); ctx.fillStyle = '#ffd23a'; ctx.fillRect(x - 3, y - 3, 6, 6); }
   for (const h of f.hazards) if (!h.fired) { const [x, y] = P(h.x, h.z); ctx.strokeStyle = '#ff4455'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, Math.max(3, h.r * sc), 0, TAU); ctx.stroke(); }
   for (const p of f.projs) if (p.own === 'kaiju' && !(p.delay > 0)) { const [x, y] = P(p.x, p.z); ctx.fillStyle = '#ff9a3a'; ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
-  if (K.state !== 'hidden' && K.state !== 'dead') { const [x, y] = P(K.x, K.z), kf = a3f(K.yaw), ax = kf[0] * rt[0] + kf[1] * rt[1], ay = -(kf[0] * fw[0] + kf[1] * fw[1]); ctx.fillStyle = K.y < -100 ? 'rgba(255,60,80,0.45)' : '#ff3c50'; ctx.beginPath(); ctx.arc(x, y, Math.max(5, K.rad * sc), 0, TAU); ctx.fill(); ctx.strokeStyle = '#ffd0d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ax * 12, y + ay * 12); ctx.stroke(); }
-  ctx.fillStyle = M.cols.glow; ctx.beginPath(); const mf = a3f(M.yaw), mx = mf[0] * rt[0] + mf[1] * rt[1], my = -(mf[0] * fw[0] + mf[1] * fw[1]); ctx.moveTo(cx + mx * 9, cy + my * 9); ctx.lineTo(cx - my * 5 - mx * 5, cy + mx * 5 - my * 5); ctx.lineTo(cx + my * 5 - mx * 5, cy - mx * 5 - my * 5); ctx.closePath(); ctx.fill();
+  for (const K of f.kaijus) if (K !== M && kaijuLive(K)) { const [x, y] = P(K.x, K.z); ctx.fillStyle = K.y < -100 ? 'rgba(255,60,80,0.45)' : K.player ? '#ff7a3c' : '#ff3c50'; ctx.beginPath(); ctx.arc(x, y, Math.max(5, K.rad * sc), 0, TAU); ctx.fill(); arrow(x, y, K.yaw, 10, '#ffd0d0'); }
+  for (const m of f.mechs) if (m !== M && !m.gone && m.state !== 'ko' && m.state !== 'drop') { const [x, y] = P(m.x, m.z); arrow(x, y, m.yaw, 8, m.cols.glow); }
+  arrow(cx, cy, M.yaw, M.team === 'kaiju' ? 11 : 9, M.team === 'kaiju' ? '#ff9a6a' : M.cols.glow);
   ctx.restore();
   txt('RADAR', cx, cy + R + 12, 10, '#7fb', 'center', FONT_M, 0.7, 3);
 }
@@ -354,11 +383,13 @@ function drawFight3(f) {
   Cam.screen();
   for (const p of f.pops) { const q = R3.project3(p.x, p.y, p.z); if (!q.behind) txt(p.t, q.x, q.y, p.size, p.col, 'center', FONT_D, Math.min(1, p.life * 2.5)); }
   const M = f.mech;
-  if (f.phase === 'fight' && M.free && !M.held) {
+  if (M && M === f.me && f.phase === 'fight' && M.free && !M.held && !f.photo) {
     let best = null, bd = 200; for (const it of f.items) if (it.state === 'float') { const d = itemDist3(it, M.x, M.z) - M.rad; if (d < bd) { bd = d; best = it; } }
     if (best) { const q = R3.project3(best.x, 250, best.z); if (!q.behind) txtGlow((Input.padOn ? '{^} D-PAD UP' : Input.touchMode ? 'TAP GRAB' : 'PRESS E') + ' — GRAB ' + best.name, q.x, q.y, 22, '#fff', '#ffd23a', 'center', FONT_D, 0.7 + 0.3 * Math.sin(Game.t * 8), 2); }
   }
+  if (f.photo) { if (f.drawPhoto) f.drawPhoto(); return; }
+  if (f.drawTags) f.drawTags();
   R3W.vignette();
   if (f.phase === 'fight') drawRadar(f);
-  drawFightOverlay(f);
+  (f.overlay || drawFightOverlay)(f);
 }
