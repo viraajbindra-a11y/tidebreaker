@@ -63,6 +63,7 @@ class Cine {
     this.ln = null; this.q = null; this.flash = null; this.card = null; this.endTitle = null; this.camOn = false; this.camNow = null; this.shotS = null;
     this.tasks = []; this.gripped = new Set(); this.slowed = false; this.stats = { perfect: 0, ok: 0, miss: 0 };
     if (!host.cineProps) host.cineProps = new Map();
+    if (typeof CFX !== 'undefined') CFX.cine(true, o.dof !== false); // film grade + soft-focus lens while a scene runs
     this.gen = script(this);
   }
   get f() { return this.host; }
@@ -92,6 +93,7 @@ class Cine {
   finish() {
     if (this.done) return; this.done = true; this.camOn = false; this.ln = null; this.q = null; this.tasks = [];
     const f = this.host; if (this.slowed && f.slow !== undefined) { f.slow = 1; f.slowT = 0; }
+    if (typeof CFX !== 'undefined') CFX.cine(false);
     if (this.o.onEnd) { try { this.o.onEnd(this); } catch (e) { reportError(e); } }
   }
   // ---------- waiting ----------
@@ -124,7 +126,7 @@ class Cine {
   // ---------- camera ----------
   cam(s) { this.shotS = Object.assign({ t0: this.t, dur: 3, ease: 'io' }, s); this.camOn = true; this.host.cineCockpit = false; this.updateCam(); }
   *shot(s) { this.cam(s); yield* this.wait(s.hold !== undefined ? s.hold : s.dur); }
-  cockpit(on = true) { this.host.cineCockpit = on; if (on) this.camOn = false; }
+  cockpit(on = true) { this.host.cineCockpit = on; if (on) this.camOn = false; if (typeof CFX !== 'undefined') CFX.dofWant = on || this.o.dof === false ? 0 : 1; }
   pt(v) {
     if (!v) return [0, 0, 0];
     if (typeof v === 'function') return v();
@@ -139,13 +141,14 @@ class Cine {
     let px, py, pz, lx, ly, lz;
     if (s.orbit) { // circle a fighter or a point: a = angles (relative to the fighter's facing when rel is set), d = distance, h = height
       const c = this.pt(s.orbit.e ? s.orbit : s.orbit.x !== undefined || Array.isArray(s.orbit) || typeof s.orbit === 'function' ? s.orbit : cAt(s.orbit)), base = s.rel ? (s.rel.yaw || 0) : 0, a = base + lerpS(s.a, e), d = lerpS(s.d, e);
-      px = c[0] + Math.cos(a) * d; pz = c[2] - Math.sin(a) * d; py = lerpS(s.h, e); const l = this.pt(s.l || c); lx = l[0]; ly = l[1]; lz = l[2];
+      px = c[0] + Math.cos(a) * d; pz = c[2] - Math.sin(a) * d; py = typeof s.h === 'function' ? s.h(e) : lerpS(s.h, e); const l = this.pt(s.l || c); lx = l[0]; ly = l[1]; lz = l[2];
     } else {
       const A = s.from || s, B = s.to || A, pa = this.pt(A.p), pb = B === A ? pa : this.pt(B.p), la = this.pt(A.l), lb = B === A ? la : this.pt(B.l);
       px = lerp(pa[0], pb[0], e); py = lerp(pa[1], pb[1], e); pz = lerp(pa[2], pb[2], e); lx = lerp(la[0], lb[0], e); ly = lerp(la[1], lb[1], e); lz = lerp(la[2], lb[2], e);
     }
     if (s.sway) { const k = s.sway, t = this.t; px += Math.sin(t * 0.9) * k + Math.sin(t * 2.3) * k * 0.3; py += Math.sin(t * 1.3) * k * 0.5; pz += Math.cos(t * 0.7) * k; lx += Math.sin(t * 1.1) * k * 0.4; ly += Math.cos(t * 1.7) * k * 0.3; }
     this.camNow = { px, py, pz, lx, ly, lz, fov: s.fov !== undefined ? lerpS(s.fov, e) : 50, roll: s.roll !== undefined ? lerpS(s.roll, e) : 0, snap: true, k: 60 };
+    if (typeof CFX !== 'undefined') { CFX.focusAt(Math.hypot(lx - px, ly - py, lz - pz)); if (this.o.dof !== false && !this.host.cineCockpit) CFX.dofWant = s.dof === false ? 0 : 1; } // the lens focuses on what the shot looks at
   }
   // ---------- actors ----------
   grip(M) { const c = M.cineCtl || (M.cineCtl = new CineCtl()); M.inv = Math.max(M.inv || 0, 999); this.gripped.add(M); return c; } // the scene drives this robot
@@ -168,7 +171,7 @@ class Cine {
   }
   prop(key, o) { const m = this.host.cineProps; const p = Object.assign(m.get(key) || { key, x: 0, y: 0, z: 0, yaw: 0 }, o); m.set(key, p); return p; }
   unprop(key) { this.host.cineProps.delete(key); }
-  slow(v) { const f = this.host; if (f.slow === undefined) return; this.slowed = v < 1; f.slow = v; f.slowT = v < 1 ? 99 : 0; }
+  slow(v) { const f = this.host; if (f.slow === undefined) return; this.slowed = v < 1; f.slow = v; f.slowT = v < 1 ? 99 : 0; if (typeof CFX !== 'undefined' && CFX.prevSlow) CFX.prevSlow = { s: v, t: f.slowT }; }
   // ---------- quick-time events ----------
   *qte(spec) {
     if (this.skipping) return true;
@@ -185,6 +188,7 @@ class Cine {
     if (grade !== 'skip') {
       this.flash = { text: ok ? (grade === 'perfect' ? 'PERFECT!' : 'NICE!') : 'MISSED!', col: ok ? (grade === 'perfect' ? '#ffd23a' : '#7ff') : '#ff4a4a', t: 0, life: 0.95 };
       Sound.play(ok ? 'qteOk' : 'qteBad'); cueSting(ok ? 'success' : 'fail');
+      if (typeof CFX !== 'undefined') { if (ok) { CFX.impact(grade === 'perfect' ? 3 : 2); CFX.zoom(0.8, 0.35); CFX.speed(0.35); } else { CFX.flash('#ff2a2a', 0.2); Cam.shake(0.6); } }
       if (ok && grade === 'perfect') { this.stats.perfect++; if (typeof Medals !== 'undefined') Medals.add('qtePerfect'); } else if (ok) this.stats.ok++; else this.stats.miss++;
     }
     this.lastQ = { ok, grade }; return ok;
@@ -394,6 +398,16 @@ const CINE_PROPS = {
     g.userData.col.material.opacity = 0.28 * k * (0.85 + 0.15 * Math.sin(Game.t * 3)); g.userData.inn.material.opacity = 0.4 * k;
     g.userData.rings.forEach((r, i) => { r.rotation.z += (0.3 + i * 0.25) * (i % 2 ? -1 : 1) / 60; r.material.opacity = (0.55 - i * 0.12) * k; const s = 1 + 0.06 * Math.sin(Game.t * 2 + i); r.scale.set(s, s, 1); });
     if (chance(0.5 * k)) FX3.embers(p.x + rand(-300, 300), rand(20, 200), p.z + rand(-300, 300), 2, '#ff5a8a');
+  },
+  slash(p, rdt) { // a glowing blade arc that flashes through the air
+    p.life = (p.life === undefined ? 0.4 : p.life) - rdt; if (p.life <= 0) { p.hide = true; return; }
+    const g = R3W.obj(p, () => { const o = new THREE.Group(), a = new THREE.Mesh(new THREE.TorusGeometry(240, 9, 6, 40, Math.PI * 0.95), R3W.ADD(0xffffff, 1)), b = new THREE.Mesh(new THREE.TorusGeometry(240, 30, 6, 40, Math.PI * 0.95), R3W.ADD(new THREE.Color(p.col || '#7ff'), 0.4)); o.add(a); o.add(b); o.userData.m = [a, b]; return o; });
+    const k = 1 - p.life / 0.4; g.position.set(p.x, p.y, p.z); g.rotation.set(p.rx || 0, p.yaw || 0, (p.rz || 0) + k * 0.6); g.scale.setScalar((p.s || 1) * (0.7 + k * 0.5)); g.userData.m[0].material.opacity = 1 - k; g.userData.m[1].material.opacity = 0.4 * (1 - k);
+  },
+  glowball(p) { // a ball of energy (a charged fist, an overdrive blast)
+    const g = R3W.obj(p, () => { const o = new THREE.Group(), m = R3M.mesh; const core = m(R3W.SPH, R3W.ADD(0xffffff, 1)), mid = m(R3W.SPH, R3W.ADD(new THREE.Color(p.col || '#7ff'), 0.6)), halo = m(R3W.SPH, R3W.ADD(new THREE.Color(p.col || '#7ff'), 0.16)); o.add(core); o.add(mid); o.add(halo); o.userData.h = [core, mid, halo]; return o; });
+    const r = p.r || 40, k = 1 + 0.12 * Math.sin(Game.t * 14); g.position.set(p.x, p.y, p.z); g.userData.h[0].scale.setScalar(r * 0.45 * k); g.userData.h[1].scale.setScalar(r * k); g.userData.h[2].scale.setScalar(r * 2.6 * k);
+    if (chance(0.5)) FX3.puff(p.x + rand(-r, r), p.y + rand(-r, r), p.z + rand(-r, r), p.col || '#7ff', r * 0.3, 0.4);
   },
   bolt(p, rdt) { // a lightning strike from the clouds to one spot (lives a moment)
     p.life = (p.life === undefined ? 0.4 : p.life) - rdt; if (p.life <= 0) { p.hide = true; return; }

@@ -10,7 +10,9 @@ Everything in the game (robots, monsters, the city, effects, icons, music and so
 - **Story mode**: six chapters that play like an action movie you're inside, scene, fight, scene, fight:
   - Every chapter opens with a 3D scene in the real arena (title card, camera shots, talking characters) that flows straight into the fight with no loading screen.
   - **Quick-time events** use the same buttons as the fight: fire your landing jets as you drop in, block a claw, ground a lightning strike, dodge a shark's ambush, catch a falling rescue helicopter, parry a beam.
-  - At its final fury each monster **clashes** with you: mash to win the struggle. When it drops, **FINISH IT!**
+  - At its final fury each monster **clashes** with you: mash to win the struggle.
+  - When it drops, a **finishing move** plays like a movie, a different one for every monster: time freezes, your pilots power up, the move's name slams onto the screen, and you launch the monster into the sky and smash it back into the sea (SHELL BREAKER, GROUNDING STRIKE, JAWBREAKER, SKYFALL, TIDE CUTTER, RIFTBREAKER).
+  - Scenes are shot like a film: letterbox bars, a movie colour grade, a soft-focus lens, freeze frames, black-and-white impact frames, speed lines and name slams when each monster appears.
   - Between chapters you get a debrief in the repair hangar and pick an upgrade. The story has a real ending, then credits.
   - Cast: you (PILOT 1), your co-pilot (PILOT 2), CMDR. HALVERSEN of Harbor Control and DR. MAREN, the Rift scientist.
   - Hold ENTER (or START) to skip a scene. After beating a chapter it shows up in **CHAPTER SELECT**.

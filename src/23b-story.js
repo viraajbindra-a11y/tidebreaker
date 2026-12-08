@@ -1,7 +1,7 @@
 // ===================== 23b STORY: six chapters — scenes, quick-time events, fights, debriefs, credits =====================
 // In 3D the story plays like an action movie you're inside: each chapter opens with a scene in the real arena (title card,
 // camera shots, dialogue, a quick-time event on a fight button), flows straight into the fight, breaks into a CLASH when
-// the monster hits its final fury, ends on a FINISH IT! prompt and a closing scene, then a debrief in the repair hangar.
+// the monster hits its final fury, ends with a finishing move played like a movie and a closing scene, then a debrief in the repair hangar.
 
 // ---------- robot poses for scenes ----------
 const SP = {
@@ -67,7 +67,7 @@ const CHAPTERS = [
       S.cam({ dur: 3.4, from: { p: [cx - 700, 108, cz - 100], l: [kx, 140, kz] }, to: { p: [cx - 520, 132, cz - 250], l: cHead(K) }, fov: [50, 34], ease: 'o' });
       yield* S.until(() => K.state === 'cine' || K.st > 2.25, 4);
       closeUp(S, K, { side: -1 });
-      yield* S.until(() => K.state === 'cine', 2.5);
+      yield* S.until(() => K.state === 'cine', 2.5); slamMonster(K); yield* S.wait(0.5);
       yield* S.line('doc', 'Sonar has a Class Two! Big. Crab-shaped. Very, very angry.');
       // high above the bay, in the drop carrier
       M.y = 950; S.pose(M, SP.jets); M.cineFace = K; S.cockpit(true);
@@ -83,8 +83,8 @@ const CHAPTERS = [
       const landed = yield* S.qte({ type: 'timing', act: 'dash', time: 1.25, slow: 0.14, after: 0.6, label: 'FIRE LANDING JETS!', glow: '#3ad7ff' });
       yield* S.until(() => M.state !== 'drop', 3); S.slow(1);
       if (landed) {
-        S.slow(0.4); heroShot(S, M, { dur: 2.6, ease: 'o' });
-        yield* S.wait(1.4); S.slow(1); yield* S.line('p2', 'Textbook landing!');
+        S.slow(0.4); heroShot(S, M, { dur: 3.2, ease: 'o' }); yield* S.wait(0.35); slamMech(M, { freeze: 0.9 }); eyeFlare(M, M.cols.glow, 1.6, 0.7);
+        yield* S.wait(1.6); S.slow(1); yield* S.line('p2', 'Textbook landing!');
       } else {
         M.set('down'); M.vx = 0; M.vz = 260; M.hp = Math.max(1, M.hp - M.maxHp * 0.08); M.flashT = 0.2; Cam.shake(0.8); Sound.play('boom', 1.2);
         S.cam({ dur: 3, from: { p: cAt(M, 520, 120, -240), l: cHead(M, -120) }, to: { p: cAt(M, 470, 130, -200), l: cHead(M, -60) }, fov: 44 });
@@ -160,7 +160,7 @@ const CHAPTERS = [
       S.cam({ dur: 3.6, from: { p: cAt(M, -180, 150, 380), l: cHead(K) }, to: { p: cAt(M, -260, 170, 420), l: cHead(K) }, fov: [52, 40], ease: 'o' });
       yield* S.until(() => K.st > 2.3 || K.state === 'cine', 4);
       closeUp(S, K, { side: 1 });
-      yield* S.until(() => K.state === 'cine', 2.5);
+      yield* S.until(() => K.state === 'cine', 2.5); slamMonster(K); yield* S.wait(0.5);
       yield* S.line('doc', "Class Three! It's eating electricity... and it is FULL.");
       S.kface(K, M); S.kanim(K, { charge: 1, coil: 0.6, jaw: 0.8 }, 4);
       S.pose(M, SP.block); M.cineFace = K;
@@ -228,7 +228,7 @@ const CHAPTERS = [
       S.kface(K, M); S.kanim(K, { jaw: 0.3, pN: 0, pF: 0 }, 6);
       yield* S.until(() => M.state === 'idle', 2.5);
       closeUp(S, K, { side: 1, dur: 3 });
-      yield* S.wait(0.3); K.roar(1.2);
+      yield* S.wait(0.3); K.roar(1.2); slamMonster(K); yield* S.wait(0.5);
       yield* S.line(dodged ? 'p2' : 'p1', dodged ? 'Missed us, fish face!' : 'Okay. That one hurt.');
       yield* S.line('cmd', 'Contact! Weapons free!');
     },
@@ -297,7 +297,7 @@ const CHAPTERS = [
       S.task(r => { lu = Math.min(1, lu + r / 2.2); const e = easeInOut(lu); K.x = lerp(l0[0], lx, e); K.z = lerp(l0[2], lz, e); K.y = lerp(l0[1], 0, e); K.yaw = turnTo(K.yaw, yawTo(M.x - K.x, M.z - K.z), r * 2); if (lu >= 1) { FX3.splash(K.x, K.z, 80, 2.4); Sound.play('splash', 2); return true; } });
       S.kanim(K, { fly: 0, spread: 1, jaw: 0.4 }, 1.2);
       S.cam({ dur: 4, from: { p: cAt(M, -300, 200, -240), l: cHead(K) }, to: { p: cAt(M, -260, 180, -210), l: cHead(K) }, fov: [46, 42] });
-      yield* S.until(() => lu >= 1, 3); K.roar(1.2); S.kface(K, M);
+      yield* S.until(() => lu >= 1, 3); K.roar(1.2); S.kface(K, M); slamMonster(K);
       yield* S.line('p1', 'Hey! Pick on someone your own size.');
       yield* S.line('p2', "...That's us. We're its size.");
       yield* S.line('cmd', 'Ground it and keep it grounded. ENGAGE!');
@@ -340,7 +340,7 @@ const CHAPTERS = [
       S.kanim(K, { upN: 0.5, upF: 0.5, armN: 0.3, armF: 0.3 }, 2); cueSting('reveal'); Sound.play('roar', 1.3, 0.75);
       S.cam({ dur: 3.6, from: { p: cAt(K, 900, 210, 0), l: cHead(K, -20) }, to: { p: cAt(K, 1650, 230, 0), l: cHead(K, -20) }, fov: [52, 30], ease: 'io' }); // the lens zooms in as the camera backs away
       yield* S.wait(3.2);
-      closeUp(S, K, { side: 1, dur: 3, k: 0.92 });
+      closeUp(S, K, { side: 1, dur: 3, k: 0.92 }); yield* S.wait(0.4); slamMonster(K); yield* S.wait(0.4);
       yield* S.line('p2', 'Is that... a squid? A building-sized squid?');
       // the reach
       S.kface(K, M); S.kanim(K, { armN: -0.5, upN: 0.5, jaw: 0.8 }, 6);
@@ -412,7 +412,7 @@ const CHAPTERS = [
       S.cam({ dur: 4.4, from: { p: cAt(K, 1150, 150, 0), l: cHead(K, -60) }, to: { p: cAt(K, 1800, 170, 0), l: cHead(K, -40) }, fov: [54, 32], ease: 'io' });
       yield* S.until(() => K.st > 2.6 || K.state === 'cine', 5);
       closeUp(S, K, { side: 1, dur: 3, k: 1.3, h: 0.95, fov: [44, 40] });
-      yield* S.until(() => K.state === 'cine', 2.5);
+      yield* S.until(() => K.state === 'cine', 2.5); slamMonster(K, { dur: 2, freeze: 1.6 }); yield* S.wait(0.6);
       yield* S.line('doc', "That's... that's the heartbeat. That's what's been sending them.");
       // the beam
       S.kface(K, M); S.kanim(K, { beam: 1, jaw: 1, upN: 0.3, upF: 0.3 }, 1.6); Sound.play('charge', 1.4);
@@ -493,7 +493,7 @@ const INTERLUDES = [ // the debrief in the repair hangar after each chapter
   [['cmd', 'All units, listen up. The Rift is opening wider. Whatever has been sending these things is coming up itself.'], ['doc', "Readings are off every scale I have. Class Five. I'm calling it... HADAL."], ['p2', "{P}... let's go home after this one, okay?"], ['p1', 'After this one.'], ['cmd', "Tidebreaker. It's been an honor."]],
 ];
 
-// ---------- the mid-fight CLASH (final fury) and the FINISH IT! prompt ----------
+// ---------- the mid-fight CLASH (final fury) ----------
 function clashScene(cl, K) {
   return function* (S) {
     const f = S.f, M = f.mech, big = K.def.height * (K.scale || 1);
@@ -518,13 +518,114 @@ function clashScene(cl, K) {
     yield* S.wait(1.0);
   };
 }
-function finisherScene(K) {
+// ---------- the finisher: when the last monster drops, a finishing move plays like a movie (no buttons) ----------
+const FINISHERS = {
+  carapex: { name: 'SHELL BREAKER', line: ['p2', 'Flip it over, {P}!'], open: 'uppercut', spin: 'flip', final: 'hammer', high: 1 },
+  voltmaw: { name: 'GROUNDING STRIKE', line: ['p1', "Let's give it back its lightning."], open: 'uppercut', spin: 'spiral', final: 'bolt', high: 1.1 },
+  ripjaw: { name: 'JAWBREAKER', line: ['p2', 'Open wide, fish face!'], open: 'catch', spin: 'spin', final: 'hammer', high: 1 },
+  stormwing: { name: 'SKYFALL', line: ['p1', 'Your turn to fall.'], open: 'uppercut', spin: 'tumble', final: 'dive', high: 1.45 },
+  tethrax: { name: 'TIDE CUTTER', line: ['p2', 'Cut it loose!'], open: 'slash', spin: 'flip', final: 'hammer', high: 1 },
+  hadal: { name: 'RIFTBREAKER', line: ['p1', 'For everyone it took.'], open: 'flurry', spin: 'flip', final: 'nova', high: 0.85 },
+};
+const SPF = { // finisher poses
+  windup: P({ aN: 0.4, eN: 2.3, aF: 1.4, eF: 1.0, lean: 0.25, crouch: 44, hN: 0.5, kN: 0.8, hF: -0.5, kF: 0.6, head: 0.12, glow: 1 }),
+  hammer: P({ aN: 2.95, eN: 0.35, aF: 2.95, eF: 0.35, lean: -0.2, crouch: -6, jets: 1, glow: 1 }),
+  smash: P({ aN: 1.05, eN: 0.15, aF: 1.05, eF: 0.15, lean: 0.7, crouch: 30, jets: 1, glow: 1 }),
+  land: P({ crouch: 100, lean: 0.45, aN: 0.25, eN: 0.5, aF: 1.3, eF: 0.6, hN: 1.05, kN: 1.6, hF: -0.15, kF: 1.25, head: 0.25, glow: 0.8 }),
+  dive: P({ lean: 0.9, crouch: -20, hN: -0.4, kN: 0.15, hF: 0.9, kF: 1.7, aN: 0.5, eN: 0.6, aF: 0.4, eF: 0.6, jets: 1, glow: 1 }),
+  slash: P({ aN: 2.3, eN: 0.08, aF: 0.4, eF: 1.7, lean: 0.38, crouch: 32, blade: 1, glow: 1 }),
+  cross: P({ aN: 0.5, eN: 1.5, aF: 1.6, eF: 0.1, lean: 0.4, crouch: 26, glow: 0.8 }),
+  charge: P({ aN: 2.9, eN: 0.3, aF: 0.9, eF: 1.2, lean: -0.1, crouch: 20, head: -0.3, glow: 1, jets: 0.5 }),
+};
+function finHit(K, n, col) { const c = K.aimPoint(); CFX.impact(n); CFX.zoom(0.5, 0.25); FX3.sparks(c.x, c.y, c.z, 34, col, 14); FX3.flash(c.x, c.y, c.z, 320, col); FX3.shock(c.x, c.y, c.z, 520, col); Sound.play('hit', 2); Sound.play('boom', 1.3); Cam.shake(0.8); K.flash = 0.2; }
+function* finOpen(S, FD, M, K, o) { // the opening blows, ending with an uppercut that throws it skyward
+  const f = S.f, big = o.big, aim = () => { const c = K.aimPoint(); return [c.x, c.y, c.z]; };
+  if (FD.open === 'flurry') { // a storm of blows, cut from every side
+    const angs = [o.side + 0.55, o.side - 0.95, o.side + Math.PI - 0.45];
+    for (let i = 0; i < 6; i++) { const a = angs[i % 3]; S.pose(M, i % 2 ? SPF.cross : SP.punch);
+      S.cam({ dur: 0.3, from: { p: () => { const m = mid2(M, K)(); return [m[0] + Math.cos(a) * 950, 200 + (i % 2) * 130, m[2] - Math.sin(a) * 950]; }, l: aim }, fov: 46 });
+      yield* S.wait(0.12); finHit(K, 1, i % 2 ? o.glow : '#ffffff'); yield* S.wait(0.16); }
+  } else if (FD.open === 'slash') { // three blade slashes
+    for (let i = 0; i < 3; i++) { S.pose(M, i % 2 ? SPF.cross : SPF.slash); const c = K.aimPoint();
+      S.prop('slash' + i, { kind: 'slash', x: c.x, y: c.y, z: c.z, yaw: M.yaw + Math.PI / 2, rx: (i - 1) * 0.7, rz: rand(-0.5, 0.5), col: o.glow, life: 0.4, hide: false, s: 1.2 });
+      const a = o.side + [0.6, -0.85, 0.2][i], dd = 950 + big * 0.45; S.cam({ dur: 0.35, from: { p: () => { const m = mid2(M, K)(); return [m[0] + Math.cos(a) * dd, 170 + i * 90, m[2] - Math.sin(a) * dd]; }, l: aim }, fov: 46 }); finHit(K, 2, o.glow); yield* S.wait(0.32); }
+  } else if (FD.open === 'catch') { // it lunges; the robot catches it by the jaw and swings it round
+    S.pose(M, SP.catch); const c0 = [K.x, K.z]; let u = 0;
+    S.task(r => { u = Math.min(1, u + r * f.slow / 0.45); K.x = lerp(c0[0], M.x + o.ux * (M.rad + K.rad * 0.7), u); K.z = lerp(c0[1], M.z + o.uz * (M.rad + K.rad * 0.7), u); K.y = u * 170; return u >= 1; });
+    S.cam({ dur: 1.4, from: { p: cAt(M, 320, 160, 600), l: cHead(M, -60) }, to: { p: cAt(M, 280, 170, 540), l: cHead(M, -50) }, fov: 50 });
+    yield* S.wait(0.5); finHit(K, 2, o.blood);
+    const yaw0 = M.yaw; let su = 0; CFX.speed(0.9);
+    S.task(r => { su = Math.min(1, su + r * f.slow / 0.8); M.yaw = yaw0 + su * TAU; const d = M.rad + K.rad * 0.8, fw = a3f(M.yaw); K.x = M.x + fw[0] * d; K.z = M.z + fw[1] * d; K.yaw = M.yaw + Math.PI; K.y = 170 + Math.sin(su * Math.PI) * 70; return su >= 1; });
+    yield* S.wait(0.85);
+  }
+  S.pose(M, SP.upper); finHit(K, 3, o.glow); Sound.play('roar', 1.2, (K.def.pitch || 1) * 1.1);
+  S.cam({ dur: 2.2, from: { p: cAt(M, -260, 70, 440), l: () => [K.x, Math.max(K.y, 0) + big * 0.5, K.z] }, to: { p: cAt(M, -330, 60, 530), l: () => [K.x, Math.max(K.y, 0) + big * 0.55, K.z] }, fov: [56, 50] });
+  const y0 = K.y, p0 = K.pitch || 0, yw0 = K.yaw, H = 560 * (FD.high || 1); let u = 0; S.slow(0.35);
+  S.task(r => { if (o.stop) return true; u = Math.min(1, u + r * f.slow / 0.8); K.y = y0 + easeOut(u) * H; if (FD.spin === 'flip') K.pitch = p0 - easeOut(u) * Math.PI; else if (FD.spin === 'tumble') { K.pitch = p0 - u * 2.4; K.yaw = yw0 + u * 1.5; } else K.yaw = yw0 + easeOut(u) * TAU * 1.25; if (chance(0.5)) FX3.blood(K.x, K.y + 100, K.z, 2, o.blood); return u >= 1; });
+  yield* S.wait(0.95);
+}
+function* finFinal(S, FD, M, K, o) { // up after it, the last blow, and the sea explodes
+  const f = S.f, big = o.big, above = FD.final === 'dive' ? big * 0.95 : FD.final === 'nova' ? 0 : big * 0.35, my0 = M.y; let ju = 0;
+  S.slow(0.5); S.pose(M, FD.final === 'nova' ? SPF.charge : SPF.hammer); Sound.play('ultStart', 0.8); FX3.splash(M.x, M.z, 60, 2);
+  S.task(r => { ju = Math.min(1, ju + r / 0.5); M.y = lerp(my0, Math.max(0, K.y + above), easeOut(ju)); if (chance(0.7)) FX3.embers(M.x, M.y + 40, M.z, 2, o.glow); return ju >= 1; });
+  S.cam({ orbit: () => [(M.x + K.x) / 2, 0, (M.z + K.z) / 2], a: [o.side + 0.7, o.side + 1.6], d: [1300 + big * 0.4, 1150 + big * 0.35], h: () => Math.max(K.y, 0) * 0.8 + 160, l: () => [(M.x + K.x) / 2, (Math.max(M.y, 0) + K.y) / 2 + big * 0.3, (M.z + K.z) / 2], dur: 1.7, fov: [46, 40] });
+  yield* S.wait(0.75);
+  if (FD.final === 'nova') { // a ball of light built over its head, then hurled
+    const nb = S.prop('nova', { kind: 'glowball', col: o.glow, r: 10, hide: false, thrown: false }); let nu = 0;
+    S.task(r => { if (nb.thrown) return true; nu = Math.min(1, nu + r / 1.1); const hp = handPos(M, 110); nb.x = hp[0]; nb.y = hp[1]; nb.z = hp[2]; nb.r = 10 + nu * 120; });
+    eyeFlare(M, o.glow, 1.8, 1.1); Sound.play('charge', 1.6); CFX.aura(M, 1.6, o.glow);
+    S.cam({ dur: 1.3, from: { p: cAt(M, -560, 60, 480), l: () => [nb.x, nb.y - 40, nb.z] }, to: { p: cAt(M, -500, 90, 420), l: () => [nb.x, nb.y - 60, nb.z] }, fov: [48, 42] }); // over the shoulder: the ball, then the monster beyond it
+    yield* S.wait(1.15); nb.thrown = true; S.pose(M, SPF.smash); const b0 = [nb.x, nb.y, nb.z]; let bu = 0;
+    S.task(r => { bu = Math.min(1, bu + r / 0.25); const c = K.aimPoint(); nb.x = lerp(b0[0], c.x, bu); nb.y = lerp(b0[1], c.y, bu); nb.z = lerp(b0[2], c.z, bu); return bu >= 1; });
+    yield* S.wait(0.26); S.unprop('nova'); CFX.flash('#ffffff', 0.55);
+  } else S.pose(M, FD.final === 'dive' ? SPF.dive : SPF.smash);
+  const c = K.aimPoint(); CFX.impact(4); CFX.zoom(0.75, 0.28); FX3.flash(c.x, c.y, c.z, 560, '#ffffff', 0.4); FX3.shock(c.x, c.y, c.z, 950, o.glow); FX3.sparks(c.x, c.y, c.z, 60, o.glow, 18); Sound.play('boom', 2.5); Sound.play('hit', 2.2); Cam.shake(1); World.flash = Math.max(World.flash, 0.5);
+  if (FD.final === 'bolt') { S.prop('fbolt', { kind: 'bolt', x: K.x, y: 0, z: K.z, life: 0.7, hide: false }); World.flash = 1; Sound.play('thunder', 1.4); Sound.play('zap'); }
+  o.stop = true; S.slow(1); const ky0 = K.y; let du = 0;
+  S.task(r => { du = Math.min(1, du + r / 0.38); K.y = lerp(ky0, -big * 0.35, easeIn(du)); if (FD.final === 'dive') M.y = Math.max(0, K.y + 140); return du >= 1; });
+  const sa = o.side + 0.35, hx = K.x, hz = K.z, hd = 1500 + big * 0.5;
+  S.cam({ dur: 1.6, from: { p: [hx + Math.cos(sa) * hd, 210, hz - Math.sin(sa) * hd], l: [hx, 300 + big * 0.2, hz] }, to: { p: [hx + Math.cos(sa) * hd * 0.92, 180, hz - Math.sin(sa) * hd * 0.92], l: [hx, 250, hz] }, fov: [46, 43] });
+  yield* S.until(() => du >= 1, 0.8);
+  FX3.splash(K.x, K.z, 220, 4); FX3.ring(K.x, K.z, 900, 'rgba(230,245,255,0.9)'); FX3.shock(K.x, 60, K.z, 1300, '#cfe8ff'); Sound.play('splash', 3); Sound.play('boom', 2.2); Cam.shake(1); CFX.impact(2);
+  const my2 = M.y; let lu = 0; S.task(r => { lu = Math.min(1, lu + r / 0.45); M.y = lerp(my2, 0, easeIn(lu)); if (lu >= 1) { FX3.splash(M.x, M.z, 90, 2.4); FX3.shock(M.x, 50, M.z, 420, '#cfe8ff'); Sound.play('splash', 2); } return lu >= 1; });
+  yield* S.wait(0.5);
+}
+function finisherCine(K) {
+  const FD = FINISHERS[K.def.id] || FINISHERS.carapex;
   return function* (S) {
-    const f = S.f, M = f.mech, big = K.def.height * (K.scale || 1);
-    S.pose(M, SP.brace); M.cineFace = K; cueSting('impact'); Sound.play('roar', 0.9, (K.def.pitch || 1) * 0.8);
-    S.task(r => { if (K.y > 0) K.y = Math.max(0, K.y - r * 900); else if (K.y < 0) K.y = Math.min(0, K.y + r * 900); }); // down to the waterline, where it can be grabbed
-    S.cam({ orbit: K, rel: K, a: [0.75, 1.15], d: [900 + big * 0.9, 760 + big * 0.7], h: [180 + big * 0.35, 160 + big * 0.3], l: cHead(K, -40), dur: 3.2, fov: [48, 40], ease: 'o' });
-    S.finOk = yield* S.qte({ type: 'press', act: 'grab', time: 2.4, slow: 0.22, label: 'FINISH IT!', glow: '#ff5a5a' });
+    const f = S.f, M = f.mech, big = K.def.height * (K.scale || 1), sc = M.d.scale || 1, glow = (M.cols && M.cols.glow) || '#77ffff', blood = K.def.blood || '#ff5a5a';
+    S.gripK(K); S.grip(M); K.cineGo = null; K.cineFace = null; K.vx = K.vz = 0; M.vx = M.vz = 0; K.pitch = 0;
+    f.projs = f.projs.filter(p => p.own === 'mech'); f.hazards = []; f.waves = []; f.decals = []; f.beam3 = null; f.abyss = null; f.inks = [];
+    const d0 = Math.hypot(K.x - M.x, K.z - M.z) || 1, ux = (K.x - M.x) / d0, uz = (K.z - M.z) / d0, side = yawTo(ux, uz) + Math.PI / 2, stand = K.rad + M.rad + 30, o = { ux, uz, big, glow, blood, side };
+    M.yaw = yawTo(ux, uz); S.pose(M, SP.brace); S.kanim(K, { jaw: 1, lean: -0.45 }, 8);
+    if (K.y > 10 || K.y < -10) S.task(r => { K.y = K.y > 0 ? Math.max(0, K.y - r * 1400) : Math.min(0, K.y + r * 1400); return Math.abs(K.y) < 1; }); // fliers and divers come to the waterline first
+    // 1) the last hit stops time
+    CFX.impact(3); CFX.freeze(0.85, blood); CFX.zoom(1, 0.5); Sound.play('boom', 1.5); if (Music.duck) Music.duck(0.45, 3);
+    S.cam({ orbit: mid2(M, K), a: [side + 0.3, side + 0.12], d: [1250 + big * 0.6, 1080 + big * 0.5], h: [170, 150], l: () => { const m = mid2(M, K)(); return [m[0], 200 + big * 0.2, m[2]]; }, dur: 1.3, fov: [44, 40] });
+    yield* S.wait(1.05);
+    // 2) the pilots power up
+    S.pose(M, SPF.windup); eyeFlare(M, glow, 1.8, 0.9); CFX.aura(M, 2, glow); Sound.play('charge', 1.4);
+    S.cam({ dur: 2.2, from: { p: cAt(M, 600, 250 * sc, -430), l: cHead(M, -70) }, to: { p: cAt(M, 500, 290 * sc, -330), l: cHead(M, -45) }, fov: [40, 33] });
+    S.say(FD.line[0], FD.line[1], { hold: 1.0 });
+    yield* S.wait(1.3);
+    CFX.slam({ title: FD.name, tag: 'FINISHER', sub: M.d.name + '   ·   ' + (Run.pilot || 'PILOT') + ' + ' + (M.d.copilot || 'ECHO'), col: glow, side: 'left', small: true, dur: 1.15, freeze: 0.55, quiet: true });
+    yield* S.wait(0.95);
+    // 3) the dash
+    const sx = M.x, sz = M.z, tx = K.x - ux * stand, tz = K.z - uz * stand; let du = 0;
+    S.pose(M, SP.punch);
+    S.task(r => { du = Math.min(1, du + r * f.slow / 0.3); M.x = lerp(sx, tx, easeIn(du)); M.z = lerp(sz, tz, easeIn(du)); if (chance(0.8)) FX3.splash(M.x, M.z, 4, 1.1); return du >= 1; });
+    CFX.whip(1); CFX.speed(0.45); Sound.play('dashSfx');
+    S.cam({ dur: 0.5, from: { p: () => [M.x + Math.sin(M.yaw) * 640, 170, M.z + Math.cos(M.yaw) * 640], l: () => [M.x + ux * 220, 210, M.z + uz * 220] }, fov: 54 });
+    yield* S.until(() => du >= 1, 0.8);
+    yield* finOpen(S, FD, M, K, o);
+    yield* finFinal(S, FD, M, K, o);
+    // 4) the robot rises from the spray; the monster is finished
+    K.inv = 0; K.cineHold = false; K.cineAnim = null; if (K.state !== 'dead') { K.hp = 0; f.quietKO = true; K.die(); }
+    S.pose(M, SPF.land); boil(S, K.x, K.z, 2.8, 220);
+    S.cam({ dur: 3.2, from: { p: cAt(M, 600, 45, -330), l: cHead(M, -170) }, to: { p: cAt(M, 500, 70, -270), l: cHead(M, -95) }, fov: [44, 37] });
+    yield* S.wait(0.75); S.pose(M, SP.stand); eyeFlare(M, glow, 2.2, 0.75); Sound.play('servo');
+    yield* S.wait(0.4); CFX.slam({ title: 'NEUTRALIZED', tag: K.def.name + '  DOWN', sub: 'THE TIDE IS BROKEN', col: '#77ffff', side: 'right', dur: 1.8, quiet: true });
+    yield* S.wait(1.9);
   };
 }
 
@@ -578,27 +679,22 @@ const STORY3 = {
     f.cine = null; f.overlay = null; f.cineCockpit = false; f.slow = 1; f.slowT = 0;
     if (f.phase === 'cine') { f.phase = 'fight'; f.controlsLocked = false; }
   },
-  spare(f, K) { // the last monster drops to its knees instead of dying: FINISH IT!
+  spare(f, K) { // the last monster drops: instead of dying it becomes the target of a directed finishing move
     if (f.phase !== 'fight' || f.cine || f.ult || K.mem.throwFin || K.state === 'held' || K.state === 'thrown' || K.spared) return false;
     if (f.kaijus.some(o => o !== K && kaijuLive(o))) return false;
     const M = f.mech; if (!mechLive(M) || M.state === 'grabbed' || M.state === 'grapple') return false;
     K.spared = true; K.hp = 1;
     if (K.grabbed) { const G = K.grabbed; K.grabbed = null; if (G.state === 'grabbed') { G.grabber = null; G.set('idle'); } }
-    K.move = null; K.mem.m = {}; K.tele = 0; K.warn = null; K.vx = K.vz = 0; K.set('stagger'); K.stunT = 99; K.inv = 999;
-    f.beam3 = null; f.abyss = null; f.decals = f.decals.filter(d => d.K !== K); f.hazards = []; f.waves = []; f.projs = f.projs.filter(p => p.own === 'mech'); f.inks = [];
+    K.move = null; K.mem.m = {}; K.tele = 0; K.warn = null; K.vx = K.vz = 0; K.set('cine'); K.inv = 999; K.cineHold = true;
     f.phase = 'cine'; f.controlsLocked = true; f.overlay = drawCineOverlay;
-    f.cine = new Cine(f, finisherScene(K), { skip: false, onEnd: S => STORY3.endFinisher(f, K, S) });
+    f.cine = new Cine(f, finisherCine(K), { barsIn: false, onEnd: () => STORY3.endFinisher(f, K) });
     return true;
   },
-  endFinisher(f, K, S) {
+  endFinisher(f, K) {
     const M = f.mech; f.cine = null; f.overlay = null; f.slow = 1; f.slowT = 0; f.cineCockpit = false;
-    if (M) { M.cineCtl = null; M.cinePose = null; M.cineFace = null; if (M.state === 'cine') M.set('idle'); }
-    K.inv = 0; K.y = 0; if (K.state === 'dead' || f.phase === 'won') return; // it went down some other way meanwhile
-    f.phase = 'fight'; f.controlsLocked = false;
-    if (S.finOk && M && kaijuLive(K)) { // snap to arm's reach and do the real grapple finisher (hoist, throw, splash)
-      const d = Math.hypot(M.x - K.x, M.z - K.z) || 1, want = K.rad + M.rad + 60; M.x = K.x + (M.x - K.x) / d * want; M.z = K.z + (M.z - K.z) / d * want; M.yaw = yawTo(K.x - M.x, K.z - M.z); M.lock = K; K.stunT = 3; M.inv = 0;
-      if (!M.tryGrapple()) { K.hp = 0; K.die(); }
-    } else { K.hp = 0; K.die(); }
+    if (M) { M.cineCtl = null; M.cinePose = null; M.cineFace = null; M.y = 0; if (M.state === 'cine') M.set('idle'); }
+    if (K.state !== 'dead') { K.inv = 0; K.cineHold = false; K.hp = 0; f.quietKO = true; K.die(); } // (skipped: it still goes down)
+    if (f.phase === 'cine') { f.phase = 'fight'; f.controlsLocked = false; }
   },
   outroStep(f, rdt) {
     const ch = f.chapter; if (!ch || f.phase !== 'won' || !ch.outro || f.outroDone) return false;
@@ -620,7 +716,7 @@ class InterludeScene extends HangarScene {
   constructor(lines) { super(); this.lines = lines || []; }
   enter() {
     super.enter(); this.talk = this.lines.length > 0; const lines = this.lines;
-    if (this.talk) this.cine = new Cine(this, function* (S) { yield* S.wait(0.7); for (const [w, t] of lines) yield* S.line(w, t); yield* S.wait(0.4); }, { onEnd: () => { this.talk = false; this.cine = null; this.t = 0; } });
+    if (this.talk) this.cine = new Cine(this, function* (S) { yield* S.wait(0.7); for (const [w, t] of lines) yield* S.line(w, t); yield* S.wait(0.4); }, { dof: false, onEnd: () => { this.talk = false; this.cine = null; this.t = 0; } });
   }
   update(dt) { if (this.talk && this.cine) { this.t += dt; this.cine.step(dt); return; } super.update(dt); }
   draw() {

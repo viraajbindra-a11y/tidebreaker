@@ -35,14 +35,21 @@ var R3 = null;
             gl_FragColor = vec4(vec3(clamp(1.0 - uStrength * ao * uRadius / 7.5, 0.0, 1.0)), 1.0);
           }` });
       this.mixMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
-        uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2(10, 40000) } },
+        uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2(10, 40000) }, uDof: { value: 0 }, uFocus: { value: 1200 }, uRange: { value: 150 }, uMaxR: { value: 7 } },
         vertexShader: FSQ_VS,
-        fragmentShader: `uniform sampler2D tDiffuse, tAO, tDepth; uniform vec2 uTexel, uNF; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D tDiffuse, tAO, tDepth; uniform vec2 uTexel, uNF; uniform float uDof, uFocus, uRange, uMaxR; varying vec2 vUv;
           float lz(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - z * (uNF.y - uNF.x)); }
           void main() {
             float cz = lz(vUv), a = 0.0, ws = 0.0;
             for (int x = -1; x <= 2; x++) for (int y = -1; y <= 2; y++) { vec2 o = (vec2(float(x), float(y)) - 0.5) * uTexel; float w = 1.0 / (1.0 + abs(lz(vUv + o) - cz) / (cz * 0.015)); a += texture2D(tAO, vUv + o).r * w; ws += w; }
-            vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(c.rgb * (a / ws), c.a);
+            vec4 c = texture2D(tDiffuse, vUv);
+            if (uDof > 0.001) { // movie lens: everything nearer or further than the subject goes soft
+              float coc = clamp((abs(cz - uFocus) - uRange) / (uFocus * 0.85 + 1.0), 0.0, 1.0) * uDof * uMaxR;
+              if (coc > 0.6) { vec3 acc = c.rgb; float an0 = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+                for (int i = 0; i < 12; i++) { float t = (float(i) + 0.5) / 12.0, an = an0 + float(i) * 2.39996; acc += texture2D(tDiffuse, vUv + vec2(cos(an), sin(an)) * sqrt(t) * coc * uTexel * 0.5).rgb; }
+                c.rgb = acc / 13.0; }
+            }
+            gl_FragColor = vec4(c.rgb * (a / ws), c.a);
           }` });
       this.q1 = new THREE.FullScreenQuad(this.aoMat); this.q2 = new THREE.FullScreenQuad(this.mixMat);
     }
@@ -58,9 +65,10 @@ var R3 = null;
   // ---------- the final pass: shockwave ripples, lens fringing, god rays, anamorphic streaks, then each place's color grade ----------
   const GRADE_SHADER = { uniforms: { tDiffuse: { value: null }, uLift: { value: new V3() }, uGamma: { value: new V3(1, 1, 1) }, uGain: { value: new V3(1, 1, 1) }, uSat: { value: 1 }, uCon: { value: 1 }, uExpo: { value: 1 }, uTime: { value: 0 }, uGrain: { value: 0.03 },
       uR: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uAspect: { value: 16 / 9 }, uCA: { value: 0 },
-      uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uStreak: { value: 0 }, uRed: { value: 0 } },
+      uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uStreak: { value: 0 }, uRed: { value: 0 },
+      uCine: { value: 0 }, uFreeze: { value: 0 }, uFreezeTint: { value: new V3(1, 1, 1) }, uImpact: { value: 0 }, uZoom: { value: 0 }, uZoomC: { value: new THREE.Vector2(0.5, 0.5) } },
     vertexShader: FSQ_VS,
-    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain; uniform float uSat, uCon, uExpo, uTime, uGrain, uAspect, uCA, uRays, uStreak, uRed; uniform vec4 uR[6]; uniform vec2 uSunUV; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain, uFreezeTint; uniform float uSat, uCon, uExpo, uTime, uGrain, uAspect, uCA, uRays, uStreak, uRed, uCine, uFreeze, uImpact, uZoom; uniform vec4 uR[6]; uniform vec2 uSunUV, uZoomC; varying vec2 vUv;
       float gh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       vec3 tap(vec2 uv){ return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
       void main(){
@@ -69,6 +77,7 @@ var R3 = null;
         uv -= off;
         vec2 cd = uv - 0.5; float ca = uCA * 0.01 + length(off) * 2.0;
         vec3 c = vec3(tap(uv + cd * ca).r, tap(uv).g, tap(uv - cd * ca).b);
+        if (uZoom > 0.001) { vec2 zd = (uv - uZoomC) * uZoom * 0.045; vec3 za = c; for (int i = 1; i < 9; i++) za += tap(uv - zd * float(i)); c = za / 9.0; } // speed: the frame streaks toward its focus
         if (uRays > 0.001) { vec2 dir = (uSunUV - uv) / 18.0; vec2 p = uv + dir * gh(uv * 997.0 + uTime); float dec = 1.0; vec3 acc = vec3(0.0);
           for (int i = 0; i < 18; i++) { p += dir; vec3 sm = tap(p); float b = max(max(sm.r, sm.g), sm.b); acc += sm * smoothstep(0.5, 1.0, b) * dec; dec *= 0.888; }
           c += acc * uRays * 0.108; }                                                            // light shafts toward the moon / sun
@@ -78,7 +87,13 @@ var R3 = null;
         c *= uExpo; c = c * uGain + uLift * (1.0 - c); c = pow(max(c, 0.0), 1.0 / uGamma);
         float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, uSat); c = (c - 0.5) * uCon + 0.5;
         c = mix(c, c * vec3(1.15, 0.55, 0.5) + vec3(0.06, 0.0, 0.0), uRed * (0.55 + 0.45 * smoothstep(0.2, 0.8, length(cd) * 1.4))); // alarm red at the edges
-        c += (gh(vUv * 913.7 + fract(uTime * 7.31)) - 0.5) * uGrain;
+        if (uCine > 0.001) { // movie grade: teal shadows, warm highlights, a little more punch, a heavy vignette
+          float lc = dot(c, vec3(0.299, 0.587, 0.114)); vec3 tone = mix(vec3(0.03, 0.30, 0.40), vec3(1.0, 0.64, 0.34), smoothstep(0.12, 0.8, lc));
+          c = mix(c, mix(c, tone * (lc * 1.2 + 0.04), 0.3), uCine); c = (c - 0.5) * (1.0 + 0.14 * uCine) + 0.5;
+          c *= 1.0 - uCine * 0.55 * smoothstep(0.4, 1.0, length(cd * vec2(1.0, 0.8)) * 1.3); }
+        if (uFreeze > 0.001) { float lf = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, vec3(lf) * uFreezeTint * 1.25, uFreeze * 0.8); c = (c - 0.5) * (1.0 + 0.5 * uFreeze) + 0.5; } // freeze frame: drained to one tint
+        if (uImpact > 0.001) { float li = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, vec3(1.0 - step(0.3, li)), uImpact); }         // impact frame: inverted black and white ink
+        c += (gh(vUv * 913.7 + fract(uTime * 7.31)) - 0.5) * (uGrain + uCine * 0.035);
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` };
   const GRADE0 = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 1, expo: 1 };
   // ---------- POTATO MODE (for Chromebooks and other slow computers) ----------
@@ -472,6 +487,10 @@ var R3 = null;
       const onScreen = p.z < 1 && Math.abs(p.x) < 1.6 && Math.abs(p.y) < 1.6;
       u.uSunUV.value.set((p.x + 1) / 2, (p.y + 1) / 2); u.uRays.value = low || !onScreen || this.mode === 'room' ? 0 : (e.rays ?? 0.5) * (this.glare ?? 1) * (1 - clamp((Math.max(Math.abs(p.x), Math.abs(p.y)) - 1) / 0.6, 0, 1));
       u.uStreak.value = low || this.mode === 'room' ? 0 : (e.streaks ?? 0.6) * (this.glare ?? 1);
+      const X = typeof CFX !== 'undefined' ? CFX : null; // cinematic effects (23c-cfx.js)
+      u.uCine.value = X ? X.cineV : 0; u.uFreeze.value = X ? X.freezeV : 0; u.uImpact.value = X ? X.impactV : 0; u.uZoom.value = X ? X.zoomV : 0;
+      if (X) { u.uFreezeTint.value.set(X.tint[0], X.tint[1], X.tint[2]); u.uZoomC.value.set(X.zoomC[0], X.zoomC[1]); }
+      if (this.ao) { const m = this.ao.mixMat.uniforms; m.uDof.value = X ? X.dofV : 0; m.uFocus.value = X ? X.focus : 1200; m.uRange.value = X ? X.range : 150; m.uMaxR.value = 4 + 4 * clamp(this.r.domElement.height / 1080, 0.5, 1.6); }
     },
     makeEnvTex() { // reflections for metal (not needed in potato mode, so not even made there)
       if (typeof FORGE === 'undefined' || !FORGE || this.potato) { this.envTex = null; if (this.scene) this.scene.environment = null; return; }
@@ -513,7 +532,7 @@ var R3 = null;
         let add = true, size = 0, alpha = 0, col = p.col;
         switch (p.type) {
           case 'spark': size = p.size * 7; alpha = k; break;
-          case 'glow': size = p.slick ? p.size * 7 : p.size * 5; alpha = p.slick ? k * 0.35 : Math.min(1, k * 1.4); break;
+          case 'glow': size = p.slick ? p.size * 7 : p.size * 5; alpha = (p.slick ? k * 0.35 : Math.min(1, k * 1.4)) * (p.a || 1); break;
           case 'ember': size = p.size * 6; alpha = k; break;
           case 'flash': size = p.size * 3.4; alpha = k * 0.85; break;
           case 'drop': add = false; size = p.size * 4.2; alpha = Math.min(1, k * 1.5) * 0.85; col = '#d8ecff'; break;
@@ -541,7 +560,7 @@ var R3 = null;
         let add = true, size = 0, alpha = 0, col = p.col;
         switch (p.type) {
           case 'spark': size = p.size * 7; alpha = k; break;
-          case 'glow': size = p.slick ? p.size * 7 : p.size * 5; alpha = p.slick ? k * 0.35 : Math.min(1, k * 1.4); break;
+          case 'glow': size = p.slick ? p.size * 7 : p.size * 5; alpha = (p.slick ? k * 0.35 : Math.min(1, k * 1.4)) * (p.a || 1); break;
           case 'ember': size = p.size * 6; alpha = k; break;
           case 'flash': size = p.size * 3.4; alpha = k * 0.85; break;
           case 'drop': add = false; size = p.size * 4.2; alpha = Math.min(1, k * 1.5) * 0.85; col = '#d8ecff'; break;

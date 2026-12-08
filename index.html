@@ -248,7 +248,9 @@ function updateGame(dt) {
 function drawGame() {
   ctx.setTransform(RS, 0, 0, RS, 0, 0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (typeof CFX !== 'undefined') CFX.frame(); // cinematic effects: timers + shader values for this frame
   if (Game.scene && Game.scene.draw) Game.scene.draw();
+  if (typeof CFX !== 'undefined') CFX.draw();  // impact ink, speed lines, name slams, lens flares
   if (Game.fade > 0.001) { ctx.fillStyle = `rgba(0,0,0,${Game.fade})`; ctx.fillRect(0, 0, W, H); }
   if (typeof drawToasts === 'function') drawToasts(); // medals earned
 }
@@ -4064,14 +4066,21 @@ var R3 = null;
             gl_FragColor = vec4(vec3(clamp(1.0 - uStrength * ao * uRadius / 7.5, 0.0, 1.0)), 1.0);
           }` });
       this.mixMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
-        uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2(10, 40000) } },
+        uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2(10, 40000) }, uDof: { value: 0 }, uFocus: { value: 1200 }, uRange: { value: 150 }, uMaxR: { value: 7 } },
         vertexShader: FSQ_VS,
-        fragmentShader: `uniform sampler2D tDiffuse, tAO, tDepth; uniform vec2 uTexel, uNF; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D tDiffuse, tAO, tDepth; uniform vec2 uTexel, uNF; uniform float uDof, uFocus, uRange, uMaxR; varying vec2 vUv;
           float lz(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - z * (uNF.y - uNF.x)); }
           void main() {
             float cz = lz(vUv), a = 0.0, ws = 0.0;
             for (int x = -1; x <= 2; x++) for (int y = -1; y <= 2; y++) { vec2 o = (vec2(float(x), float(y)) - 0.5) * uTexel; float w = 1.0 / (1.0 + abs(lz(vUv + o) - cz) / (cz * 0.015)); a += texture2D(tAO, vUv + o).r * w; ws += w; }
-            vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(c.rgb * (a / ws), c.a);
+            vec4 c = texture2D(tDiffuse, vUv);
+            if (uDof > 0.001) { // movie lens: everything nearer or further than the subject goes soft
+              float coc = clamp((abs(cz - uFocus) - uRange) / (uFocus * 0.85 + 1.0), 0.0, 1.0) * uDof * uMaxR;
+              if (coc > 0.6) { vec3 acc = c.rgb; float an0 = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+                for (int i = 0; i < 12; i++) { float t = (float(i) + 0.5) / 12.0, an = an0 + float(i) * 2.39996; acc += texture2D(tDiffuse, vUv + vec2(cos(an), sin(an)) * sqrt(t) * coc * uTexel * 0.5).rgb; }
+                c.rgb = acc / 13.0; }
+            }
+            gl_FragColor = vec4(c.rgb * (a / ws), c.a);
           }` });
       this.q1 = new THREE.FullScreenQuad(this.aoMat); this.q2 = new THREE.FullScreenQuad(this.mixMat);
     }
@@ -4087,9 +4096,10 @@ var R3 = null;
   // ---------- the final pass: shockwave ripples, lens fringing, god rays, anamorphic streaks, then each place's color grade ----------
   const GRADE_SHADER = { uniforms: { tDiffuse: { value: null }, uLift: { value: new V3() }, uGamma: { value: new V3(1, 1, 1) }, uGain: { value: new V3(1, 1, 1) }, uSat: { value: 1 }, uCon: { value: 1 }, uExpo: { value: 1 }, uTime: { value: 0 }, uGrain: { value: 0.03 },
       uR: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uAspect: { value: 16 / 9 }, uCA: { value: 0 },
-      uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uStreak: { value: 0 }, uRed: { value: 0 } },
+      uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uRays: { value: 0 }, uStreak: { value: 0 }, uRed: { value: 0 },
+      uCine: { value: 0 }, uFreeze: { value: 0 }, uFreezeTint: { value: new V3(1, 1, 1) }, uImpact: { value: 0 }, uZoom: { value: 0 }, uZoomC: { value: new THREE.Vector2(0.5, 0.5) } },
     vertexShader: FSQ_VS,
-    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain; uniform float uSat, uCon, uExpo, uTime, uGrain, uAspect, uCA, uRays, uStreak, uRed; uniform vec4 uR[6]; uniform vec2 uSunUV; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain, uFreezeTint; uniform float uSat, uCon, uExpo, uTime, uGrain, uAspect, uCA, uRays, uStreak, uRed, uCine, uFreeze, uImpact, uZoom; uniform vec4 uR[6]; uniform vec2 uSunUV, uZoomC; varying vec2 vUv;
       float gh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       vec3 tap(vec2 uv){ return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
       void main(){
@@ -4098,6 +4108,7 @@ var R3 = null;
         uv -= off;
         vec2 cd = uv - 0.5; float ca = uCA * 0.01 + length(off) * 2.0;
         vec3 c = vec3(tap(uv + cd * ca).r, tap(uv).g, tap(uv - cd * ca).b);
+        if (uZoom > 0.001) { vec2 zd = (uv - uZoomC) * uZoom * 0.045; vec3 za = c; for (int i = 1; i < 9; i++) za += tap(uv - zd * float(i)); c = za / 9.0; } // speed: the frame streaks toward its focus
         if (uRays > 0.001) { vec2 dir = (uSunUV - uv) / 18.0; vec2 p = uv + dir * gh(uv * 997.0 + uTime); float dec = 1.0; vec3 acc = vec3(0.0);
           for (int i = 0; i < 18; i++) { p += dir; vec3 sm = tap(p); float b = max(max(sm.r, sm.g), sm.b); acc += sm * smoothstep(0.5, 1.0, b) * dec; dec *= 0.888; }
           c += acc * uRays * 0.108; }                                                            // light shafts toward the moon / sun
@@ -4107,7 +4118,13 @@ var R3 = null;
         c *= uExpo; c = c * uGain + uLift * (1.0 - c); c = pow(max(c, 0.0), 1.0 / uGamma);
         float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, uSat); c = (c - 0.5) * uCon + 0.5;
         c = mix(c, c * vec3(1.15, 0.55, 0.5) + vec3(0.06, 0.0, 0.0), uRed * (0.55 + 0.45 * smoothstep(0.2, 0.8, length(cd) * 1.4))); // alarm red at the edges
-        c += (gh(vUv * 913.7 + fract(uTime * 7.31)) - 0.5) * uGrain;
+        if (uCine > 0.001) { // movie grade: teal shadows, warm highlights, a little more punch, a heavy vignette
+          float lc = dot(c, vec3(0.299, 0.587, 0.114)); vec3 tone = mix(vec3(0.03, 0.30, 0.40), vec3(1.0, 0.64, 0.34), smoothstep(0.12, 0.8, lc));
+          c = mix(c, mix(c, tone * (lc * 1.2 + 0.04), 0.3), uCine); c = (c - 0.5) * (1.0 + 0.14 * uCine) + 0.5;
+          c *= 1.0 - uCine * 0.55 * smoothstep(0.4, 1.0, length(cd * vec2(1.0, 0.8)) * 1.3); }
+        if (uFreeze > 0.001) { float lf = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, vec3(lf) * uFreezeTint * 1.25, uFreeze * 0.8); c = (c - 0.5) * (1.0 + 0.5 * uFreeze) + 0.5; } // freeze frame: drained to one tint
+        if (uImpact > 0.001) { float li = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, vec3(1.0 - step(0.3, li)), uImpact); }         // impact frame: inverted black and white ink
+        c += (gh(vUv * 913.7 + fract(uTime * 7.31)) - 0.5) * (uGrain + uCine * 0.035);
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }` };
   const GRADE0 = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 1, expo: 1 };
   // ---------- POTATO MODE (for Chromebooks and other slow computers) ----------
@@ -4501,6 +4518,10 @@ var R3 = null;
       const onScreen = p.z < 1 && Math.abs(p.x) < 1.6 && Math.abs(p.y) < 1.6;
       u.uSunUV.value.set((p.x + 1) / 2, (p.y + 1) / 2); u.uRays.value = low || !onScreen || this.mode === 'room' ? 0 : (e.rays ?? 0.5) * (this.glare ?? 1) * (1 - clamp((Math.max(Math.abs(p.x), Math.abs(p.y)) - 1) / 0.6, 0, 1));
       u.uStreak.value = low || this.mode === 'room' ? 0 : (e.streaks ?? 0.6) * (this.glare ?? 1);
+      const X = typeof CFX !== 'undefined' ? CFX : null; // cinematic effects (23c-cfx.js)
+      u.uCine.value = X ? X.cineV : 0; u.uFreeze.value = X ? X.freezeV : 0; u.uImpact.value = X ? X.impactV : 0; u.uZoom.value = X ? X.zoomV : 0;
+      if (X) { u.uFreezeTint.value.set(X.tint[0], X.tint[1], X.tint[2]); u.uZoomC.value.set(X.zoomC[0], X.zoomC[1]); }
+      if (this.ao) { const m = this.ao.mixMat.uniforms; m.uDof.value = X ? X.dofV : 0; m.uFocus.value = X ? X.focus : 1200; m.uRange.value = X ? X.range : 150; m.uMaxR.value = 4 + 4 * clamp(this.r.domElement.height / 1080, 0.5, 1.6); }
     },
     makeEnvTex() { // reflections for metal (not needed in potato mode, so not even made there)
       if (typeof FORGE === 'undefined' || !FORGE || this.potato) { this.envTex = null; if (this.scene) this.scene.environment = null; return; }
@@ -4542,7 +4563,7 @@ var R3 = null;
         let add = true, size = 0, alpha = 0, col = p.col;
         switch (p.type) {
           case 'spark': size = p.size * 7; alpha = k; break;
-          case 'glow': size = p.slick ? p.size * 7 : p.size * 5; alpha = p.slick ? k * 0.35 : Math.min(1, k * 1.4); break;
+          case 'glow': size = p.slick ? p.size * 7 : p.size * 5; alpha = (p.slick ? k * 0.35 : Math.min(1, k * 1.4)) * (p.a || 1); break;
           case 'ember': size = p.size * 6; alpha = k; break;
           case 'flash': size = p.size * 3.4; alpha = k * 0.85; break;
           case 'drop': add = false; size = p.size * 4.2; alpha = Math.min(1, k * 1.5) * 0.85; col = '#d8ecff'; break;
@@ -4570,7 +4591,7 @@ var R3 = null;
         let add = true, size = 0, alpha = 0, col = p.col;
         switch (p.type) {
           case 'spark': size = p.size * 7; alpha = k; break;
-          case 'glow': size = p.slick ? p.size * 7 : p.size * 5; alpha = p.slick ? k * 0.35 : Math.min(1, k * 1.4); break;
+          case 'glow': size = p.slick ? p.size * 7 : p.size * 5; alpha = (p.slick ? k * 0.35 : Math.min(1, k * 1.4)) * (p.a || 1); break;
           case 'ember': size = p.size * 6; alpha = k; break;
           case 'flash': size = p.size * 3.4; alpha = k * 0.85; break;
           case 'drop': add = false; size = p.size * 4.2; alpha = Math.min(1, k * 1.5) * 0.85; col = '#d8ecff'; break;
@@ -6561,7 +6582,7 @@ class Mech3 {
   perfectDodge() {
     if (this === F.me) Medals.add('dodges');
     this.pdCd = 1.1; this.dashCd = 0; this.counterT = 0.7; this.addSync(10); this.stats.parries++;
-    F.banner('PERFECT DODGE!  J TO COUNTER', '#7ff', 1, this.seat); Sound.play('whoosh', 1.6); Sound.play('parry');
+    F.banner('PERFECT DODGE!  J TO COUNTER', '#7ff', 1, this.seat); Sound.play('whoosh', 1.6); Sound.play('parry'); if (this === F.me) CFX.mine(() => { CFX.zoom(0.7, 0.4); CFX.speed(0.45, { col: '#7ff' }); });
     for (let i = 0; i < 6; i++) FX3.puff(this.x - this.dashX * i * 26, this.y + 200 * this.d.scale, this.z - this.dashZ * i * 26, this.cols.glow, 26 - i * 3, 0.5); // after-images
     if (!F.net) { F.slow = 0.3; F.slowT = 0.45; } if (this === F.me && R3) R3.punch(0.6, 4);
   }
@@ -7457,28 +7478,35 @@ class Fight3 extends Fight {
       if (!M.saidLow && M.hp < M.maxHp * 0.3) { M.saidLow = true; this.radio('lowhp', M); if (mine) Sound.play('alarm'); } else if (chance(0.15)) this.radio('ouch', M); }
     const f = a3f(M.yaw);
     if (r === 'block') { this.hitstop = Math.max(this.hitstop, mine ? 0.04 : 0.02); if (mine) Cam.shake(0.15); FX3.sparks(c.x + f[0] * 70, c.y - 20, c.z + f[1] * 70, 10, '#cfe8ff', 8, f[0], f[1]); }
-    if (r === 'parry') { this.hitstop = mine ? 0.14 : Math.max(this.hitstop, 0.05); const px = c.x + f[0] * 80, pz = c.z + f[1] * 80; FX3.flash(px, c.y - 20, pz, 180, '#7ff', 0.25); FX3.shock(px, c.y - 20, pz, 160, '#7ff'); if (!M.saidParry) { M.saidParry = true; this.radio('parry', M); } }
+    if (r === 'parry') { this.hitstop = mine ? 0.14 : Math.max(this.hitstop, 0.05); const px = c.x + f[0] * 80, pz = c.z + f[1] * 80; FX3.flash(px, c.y - 20, pz, 180, '#7ff', 0.25); FX3.shock(px, c.y - 20, pz, 160, '#7ff'); if (mine) CFX.mine(() => { CFX.impact(1); CFX.zoom(0.6, 0.25); CFX.speed(0.3, { col: '#7ff' }); }); if (!M.saidParry) { M.saidParry = true; this.radio('parry', M); } }
     if (r === 'grab') { this.banner('MASH TO BREAK FREE!', '#ff6a6a', 1.2, M.seat); this.radio('grab', M); }
   }
   onSyncFull(M) { M = M || this.mech; this.banner('SYNC 100%', '#7ff', 1.2, M.seat); this.radio('sync3', M); if (M === this.me) Sound.play('ultStart'); }
-  onPhase(p, K) { this.radio(p >= 3 ? 'phase3' : 'phase2'); Music.intensity = p - 1; this.banner((this.kaijus.length > 1 && K ? K.name + ': ' : '') + (p >= 3 ? 'FINAL FURY' : 'ENRAGED'), '#ff5a5a'); World.flash = 0.5; if (this.storyPhase) this.storyPhase(p, K); }
+  onPhase(p, K) {
+    this.radio(p >= 3 ? 'phase3' : 'phase2'); Music.intensity = p - 1; World.flash = 0.5; K = K || this.kaiju;
+    if (p >= 3 && K && !this.storyPhase) { CFX.slam({ title: 'FINAL FURY', tag: K.name, sub: EPITHET[K.def.id] || 'IT WILL NOT GO QUIETLY', col: K.def.blood || '#ff5a5a', side: 'right', dur: 1.6, freeze: 0.6, y: H * 0.24 }); CFX.speed(0.7, { col: '#ff3a3a' }); }
+    else { this.banner((this.kaijus.length > 1 && K ? K.name + ': ' : '') + (p >= 3 ? 'FINAL FURY' : 'ENRAGED'), '#ff5a5a'); CFX.zoom(0.7, 0.4); CFX.speed(0.45, { col: '#ff3a3a' }); }
+    if (this.storyPhase) this.storyPhase(p, K);
+  }
   onKaijuDead(K) {
     K = K || this.kaiju; if (this.finisher && this.finisher.K === K) this.finisher = null;
     if (this.ult && this.ult.K === K) this.ult.K = null;
     const left = this.kaijus.filter(k => k !== K && k.state !== 'dead' && !k.gone);
     if (left.length) { // one of two down: the fight goes on
       const c = K.aimPoint(); FX3.shock(c.x, c.y, c.z, 600, K.def.blood); World.flash = Math.max(World.flash, 0.6); this.slow = 0.4; this.slowT = 0.9;
-      this.banner(K.name + ' DOWN! ONE LEFT!', '#7ff', 2.4); this.radio('onedown'); Sound.play('ultStart');
+      this.banner(K.name + ' DOWN! ONE LEFT!', '#7ff', 2.4); this.radio('onedown'); Sound.play('ultStart'); CFX.impact(2); CFX.zoom(0.8, 0.4);
       for (const M of this.mechs) if (mechLive(M)) { M.hp = Math.min(M.maxHp, M.hp + M.maxHp * 0.25); this.popup('+25% HULL', M.x, M.y + 420, M.z, '#3fe08a', 30); } // a breather before round two
       this.decals = this.decals.filter(d => d.K !== K); this.hazards = this.hazards.filter(h => h.by !== K); this.waves = this.waves.filter(w => w.by !== K); this.inks = (this.inks || []).filter(c => c.by !== K);
       for (const M of this.mechs) if (M.lock === K) M.lock = null;
       return;
     }
     for (const M of this.mechs) if (M.hp <= 0) { M.hp = 1; M.set('idle'); M.y = 0; }
-    const c = K.aimPoint();
-    this.phase = 'won'; this.outT = 0; this.koT = 2.6; World.flash = 0.9; FX3.shock(c.x, c.y, c.z, 700, K.def.blood); this.slow = 0.3; this.slowT = 1.6; this.controlsLocked = true; this.beam3 = null; this.abyss = null; this.lastK = K;
+    const c = K.aimPoint(), quiet = this.quietKO; this.quietKO = false;
+    this.phase = 'won'; this.outT = 0; this.koT = 2.6; this.controlsLocked = true; this.beam3 = null; this.abyss = null; this.lastK = K;
+    if (!quiet) { World.flash = 0.9; FX3.shock(c.x, c.y, c.z, 700, K.def.blood); this.slow = 0.3; this.slowT = 1.6; }
     this.projs = this.projs.filter(p => p.own === 'mech'); this.hazards = []; this.waves = []; this.decals = []; this.marks = []; this.inks = [];
-    this.banner('THREAT NEUTRALIZED', '#7ff', 3); Music.play('victory'); this.radio('win'); Medals.onWin(this);
+    if (!quiet) { CFX.impact(3); CFX.slam({ title: 'NEUTRALIZED', tag: K.name + '  DOWN', sub: 'THREAT ELIMINATED', col: '#77ffff', side: 'right', dur: 2.4, freeze: 0.8 }); this.radio('win'); }
+    Music.play('victory'); Medals.onWin(this);
     Run.time += this.time;
   }
   startUlt(M) {
@@ -7487,14 +7515,14 @@ class Fight3 extends Fight {
     if (K) { K.move = null; K.mem.m = {}; K.mem.shell = false; K.set('ultstun'); K.tele = 0; K.warn = null; if (K.grabbed) { const G = K.grabbed; K.grabbed = null; if (G.state === 'grabbed') { G.grabber = null; G.set('idle'); } } }
     this.ult = { t: 0, side: pick([-1, 1]), M, K }; if (this.abyss && this.abyss.K === K) this.abyss = null; if (this.beam3 && this.beam3.K === K) this.beam3 = null;
     this.slow = 0.35; this.slowT = 0.5; this.decals = this.decals.filter(d => d.K !== K);
-    this.banner(M.d.ult + '!', M.cols.glow, 1.6); Sound.play('ultStart'); World.flash = 0.4; this.hazards = this.hazards.filter(h => h.by && h.by !== K); this.waves = this.waves.filter(w => w.by && w.by !== K);
+    CFX.slam({ title: M.d.ult, tag: 'OVERDRIVE', sub: M.d.name, col: M.cols.glow, side: 'left', small: true, dur: 1.25, quiet: true, y: H * 0.24 }); CFX.speed(0.6, { col: M.cols.glow }); Sound.play('ultStart'); World.flash = 0.4; this.hazards = this.hazards.filter(h => h.by && h.by !== K); this.waves = this.waves.filter(w => w.by && w.by !== K);
   }
   ultHit(dmg, kb, label, quiet) {
     const U = this.ult, K = U && U.K; if (!kaijuLive(K)) return;
     const M = U.M, c = K.aimPoint(), f = a3f(M.yaw), pt = { x: c.x - f[0] * 60, y: c.y + rand(-60, 60), z: c.z - f[1] * 60 };
     K.takeHit({ dmg, kb, poise: 0, dx: f[0], dz: f[1], kind: 'ult', by: M }, pt);
     this.impact(pt, { kind: quiet ? 'punch' : 'ult', dx: f[0], dz: f[1], by: M }, K);
-    if (label) { this.banner(label, M.cols.glow); this.hitstop = 0.14; if (M === this.me) Cam.shake(0.7); }
+    if (label) { this.banner(label, M.cols.glow); this.hitstop = 0.14; if (M === this.me) Cam.shake(0.7); CFX.impact(label === 'FINISH' ? 3 : 2); CFX.zoom(0.9, 0.3); CFX.speed(0.3, { col: M.cols.glow }); }
   }
   endUlt(M) { const U = this.ult; this.ult = null; const K = U && U.K; if (K && K.state === 'ultstun') { K.set('stagger'); K.stunT = 0.7; } }
   mark(x, z, r, col, life) { this.marks.push({ x, z, r, col, t: 0, life }); }
@@ -7575,7 +7603,8 @@ class Fight3 extends Fight {
   updateDrop(M, dt) { // a robot falling out of the sky on its jets, then splashing down
     M.dropT = (M.dropT || 0) + dt; M.st += dt;
     if (M.dropT < 1.6) { const u = clamp((M.dropT - 0.2) / 1.4, 0, 1); M.y = 950 * (1 - easeIn(u)); M.tpose = P({ jets: 1, aN: 0.8, eN: 1.3, aF: 0.9, eF: 1.3, crouch: -10, lean: 0 }); for (const k in POSE0) M.pose[k] = damp(M.pose[k], M.tpose[k], 10, dt); if (chance(0.6)) FX3.embers(M.x, M.y + 40, M.z, 1, M.cols.glow); return; }
-    M.y = 0; M.set('idle'); M.inv = 1; M.pose = P({ crouch: 80, lean: 0.35, aN: 1.2, eN: 0.6, aF: 1.4, eF: 0.4 }); FX3.splash(M.x, M.z, 110, 2.6); FX3.shock(M.x, 64, M.z, 320, '#cfe8ff'); Sound.play('boom', 1.4); Sound.play('splash', 2.6); Cam.shake(M === this.me ? 0.9 : 0.25);
+    M.y = 0; M.set('idle'); M.inv = 1; M.pose = P({ crouch: 80, lean: 0.35, aN: 1.2, eN: 0.6, aF: 1.4, eF: 0.4 }); if (M === this.me) CFX.mine(() => { CFX.impact(1); CFX.zoom(0.6, 0.3); });
+    if (this.phase === 'intro' && !this.chapter && M === this.mech && !this.slamM) { this.slamM = true; slamMech(M, { freeze: 0.6, dur: 1.5 }); } FX3.splash(M.x, M.z, 110, 2.6); FX3.shock(M.x, 64, M.z, 320, '#cfe8ff'); Sound.play('boom', 1.4); Sound.play('splash', 2.6); Cam.shake(M === this.me ? 0.9 : 0.25);
   }
   updateRespawns(dt) { // online co-op: a knocked-out robot drops back in while a teammate is still standing
     if (this.mechs.length < 2 || this.phase !== 'fight' || this.training) return;
@@ -7593,7 +7622,7 @@ class Fight3 extends Fight {
     this.it += dt; const ks = this.kaijus;
     if (hit('confirm') && this.it > 0.3 && this.it < 6.5) { this.it = Math.max(this.it, 6.5); for (const M of this.mechs) if (M.state === 'drop') { M.y = 0; M.set('idle'); } for (const K of ks) if (K.state === 'hidden' || K.state === 'emerge') { K.set('idle'); K.y = 0; K.aiT = 1.2; K.mem.e0 = K.mem.e1 = 0; } }
     ks.forEach((K, i) => { if (this.it > 2.4 + i * 0.8 && K.state === 'hidden') { K.set('emerge'); this.nameCard = 0; } });
-    if (ks.some(K => K.state === 'emerge' && K.st > 2.2)) this.nameCard = Math.min(1, this.nameCard + dt * 2);
+    for (const K of ks) if (K.state === 'emerge' && K.st > 2.2 && !K.slammed) { K.slammed = true; slamMonster(K, this.waveLabel ? { tag: this.waveLabel } : {}); }
     if (ks.every(K => K.state !== 'hidden' && K.state !== 'emerge') && this.it > 2.5) { this.phase = 'fight'; this.controlsLocked = false; this.banner('ENGAGE!', '#ffd23a', 1.3); Sound.play('confirm'); this.radio(this.double ? 'double' : 'start'); }
   }
   updateOutro(rdt) {
@@ -9198,6 +9227,7 @@ const NETVIEW = {
       case 'r': this.radio(e[1], e[2] >= 0 ? { seat: e[2] } : null); break;
       case 'm': Music.play(e[1]); break;
       case 'l': World.lightning(); break;
+      case 'x': if (typeof CFX !== 'undefined' && CFX[e[1]]) { try { CFX[e[1]](...JSON.parse(e[2])); } catch (er) { } } break;
     }
   },
 };
@@ -9398,6 +9428,7 @@ class Cine {
     this.ln = null; this.q = null; this.flash = null; this.card = null; this.endTitle = null; this.camOn = false; this.camNow = null; this.shotS = null;
     this.tasks = []; this.gripped = new Set(); this.slowed = false; this.stats = { perfect: 0, ok: 0, miss: 0 };
     if (!host.cineProps) host.cineProps = new Map();
+    if (typeof CFX !== 'undefined') CFX.cine(true, o.dof !== false); // film grade + soft-focus lens while a scene runs
     this.gen = script(this);
   }
   get f() { return this.host; }
@@ -9427,6 +9458,7 @@ class Cine {
   finish() {
     if (this.done) return; this.done = true; this.camOn = false; this.ln = null; this.q = null; this.tasks = [];
     const f = this.host; if (this.slowed && f.slow !== undefined) { f.slow = 1; f.slowT = 0; }
+    if (typeof CFX !== 'undefined') CFX.cine(false);
     if (this.o.onEnd) { try { this.o.onEnd(this); } catch (e) { reportError(e); } }
   }
   // ---------- waiting ----------
@@ -9459,7 +9491,7 @@ class Cine {
   // ---------- camera ----------
   cam(s) { this.shotS = Object.assign({ t0: this.t, dur: 3, ease: 'io' }, s); this.camOn = true; this.host.cineCockpit = false; this.updateCam(); }
   *shot(s) { this.cam(s); yield* this.wait(s.hold !== undefined ? s.hold : s.dur); }
-  cockpit(on = true) { this.host.cineCockpit = on; if (on) this.camOn = false; }
+  cockpit(on = true) { this.host.cineCockpit = on; if (on) this.camOn = false; if (typeof CFX !== 'undefined') CFX.dofWant = on || this.o.dof === false ? 0 : 1; }
   pt(v) {
     if (!v) return [0, 0, 0];
     if (typeof v === 'function') return v();
@@ -9474,13 +9506,14 @@ class Cine {
     let px, py, pz, lx, ly, lz;
     if (s.orbit) { // circle a fighter or a point: a = angles (relative to the fighter's facing when rel is set), d = distance, h = height
       const c = this.pt(s.orbit.e ? s.orbit : s.orbit.x !== undefined || Array.isArray(s.orbit) || typeof s.orbit === 'function' ? s.orbit : cAt(s.orbit)), base = s.rel ? (s.rel.yaw || 0) : 0, a = base + lerpS(s.a, e), d = lerpS(s.d, e);
-      px = c[0] + Math.cos(a) * d; pz = c[2] - Math.sin(a) * d; py = lerpS(s.h, e); const l = this.pt(s.l || c); lx = l[0]; ly = l[1]; lz = l[2];
+      px = c[0] + Math.cos(a) * d; pz = c[2] - Math.sin(a) * d; py = typeof s.h === 'function' ? s.h(e) : lerpS(s.h, e); const l = this.pt(s.l || c); lx = l[0]; ly = l[1]; lz = l[2];
     } else {
       const A = s.from || s, B = s.to || A, pa = this.pt(A.p), pb = B === A ? pa : this.pt(B.p), la = this.pt(A.l), lb = B === A ? la : this.pt(B.l);
       px = lerp(pa[0], pb[0], e); py = lerp(pa[1], pb[1], e); pz = lerp(pa[2], pb[2], e); lx = lerp(la[0], lb[0], e); ly = lerp(la[1], lb[1], e); lz = lerp(la[2], lb[2], e);
     }
     if (s.sway) { const k = s.sway, t = this.t; px += Math.sin(t * 0.9) * k + Math.sin(t * 2.3) * k * 0.3; py += Math.sin(t * 1.3) * k * 0.5; pz += Math.cos(t * 0.7) * k; lx += Math.sin(t * 1.1) * k * 0.4; ly += Math.cos(t * 1.7) * k * 0.3; }
     this.camNow = { px, py, pz, lx, ly, lz, fov: s.fov !== undefined ? lerpS(s.fov, e) : 50, roll: s.roll !== undefined ? lerpS(s.roll, e) : 0, snap: true, k: 60 };
+    if (typeof CFX !== 'undefined') { CFX.focusAt(Math.hypot(lx - px, ly - py, lz - pz)); if (this.o.dof !== false && !this.host.cineCockpit) CFX.dofWant = s.dof === false ? 0 : 1; } // the lens focuses on what the shot looks at
   }
   // ---------- actors ----------
   grip(M) { const c = M.cineCtl || (M.cineCtl = new CineCtl()); M.inv = Math.max(M.inv || 0, 999); this.gripped.add(M); return c; } // the scene drives this robot
@@ -9503,7 +9536,7 @@ class Cine {
   }
   prop(key, o) { const m = this.host.cineProps; const p = Object.assign(m.get(key) || { key, x: 0, y: 0, z: 0, yaw: 0 }, o); m.set(key, p); return p; }
   unprop(key) { this.host.cineProps.delete(key); }
-  slow(v) { const f = this.host; if (f.slow === undefined) return; this.slowed = v < 1; f.slow = v; f.slowT = v < 1 ? 99 : 0; }
+  slow(v) { const f = this.host; if (f.slow === undefined) return; this.slowed = v < 1; f.slow = v; f.slowT = v < 1 ? 99 : 0; if (typeof CFX !== 'undefined' && CFX.prevSlow) CFX.prevSlow = { s: v, t: f.slowT }; }
   // ---------- quick-time events ----------
   *qte(spec) {
     if (this.skipping) return true;
@@ -9520,6 +9553,7 @@ class Cine {
     if (grade !== 'skip') {
       this.flash = { text: ok ? (grade === 'perfect' ? 'PERFECT!' : 'NICE!') : 'MISSED!', col: ok ? (grade === 'perfect' ? '#ffd23a' : '#7ff') : '#ff4a4a', t: 0, life: 0.95 };
       Sound.play(ok ? 'qteOk' : 'qteBad'); cueSting(ok ? 'success' : 'fail');
+      if (typeof CFX !== 'undefined') { if (ok) { CFX.impact(grade === 'perfect' ? 3 : 2); CFX.zoom(0.8, 0.35); CFX.speed(0.35); } else { CFX.flash('#ff2a2a', 0.2); Cam.shake(0.6); } }
       if (ok && grade === 'perfect') { this.stats.perfect++; if (typeof Medals !== 'undefined') Medals.add('qtePerfect'); } else if (ok) this.stats.ok++; else this.stats.miss++;
     }
     this.lastQ = { ok, grade }; return ok;
@@ -9730,6 +9764,16 @@ const CINE_PROPS = {
     g.userData.rings.forEach((r, i) => { r.rotation.z += (0.3 + i * 0.25) * (i % 2 ? -1 : 1) / 60; r.material.opacity = (0.55 - i * 0.12) * k; const s = 1 + 0.06 * Math.sin(Game.t * 2 + i); r.scale.set(s, s, 1); });
     if (chance(0.5 * k)) FX3.embers(p.x + rand(-300, 300), rand(20, 200), p.z + rand(-300, 300), 2, '#ff5a8a');
   },
+  slash(p, rdt) { // a glowing blade arc that flashes through the air
+    p.life = (p.life === undefined ? 0.4 : p.life) - rdt; if (p.life <= 0) { p.hide = true; return; }
+    const g = R3W.obj(p, () => { const o = new THREE.Group(), a = new THREE.Mesh(new THREE.TorusGeometry(240, 9, 6, 40, Math.PI * 0.95), R3W.ADD(0xffffff, 1)), b = new THREE.Mesh(new THREE.TorusGeometry(240, 30, 6, 40, Math.PI * 0.95), R3W.ADD(new THREE.Color(p.col || '#7ff'), 0.4)); o.add(a); o.add(b); o.userData.m = [a, b]; return o; });
+    const k = 1 - p.life / 0.4; g.position.set(p.x, p.y, p.z); g.rotation.set(p.rx || 0, p.yaw || 0, (p.rz || 0) + k * 0.6); g.scale.setScalar((p.s || 1) * (0.7 + k * 0.5)); g.userData.m[0].material.opacity = 1 - k; g.userData.m[1].material.opacity = 0.4 * (1 - k);
+  },
+  glowball(p) { // a ball of energy (a charged fist, an overdrive blast)
+    const g = R3W.obj(p, () => { const o = new THREE.Group(), m = R3M.mesh; const core = m(R3W.SPH, R3W.ADD(0xffffff, 1)), mid = m(R3W.SPH, R3W.ADD(new THREE.Color(p.col || '#7ff'), 0.6)), halo = m(R3W.SPH, R3W.ADD(new THREE.Color(p.col || '#7ff'), 0.16)); o.add(core); o.add(mid); o.add(halo); o.userData.h = [core, mid, halo]; return o; });
+    const r = p.r || 40, k = 1 + 0.12 * Math.sin(Game.t * 14); g.position.set(p.x, p.y, p.z); g.userData.h[0].scale.setScalar(r * 0.45 * k); g.userData.h[1].scale.setScalar(r * k); g.userData.h[2].scale.setScalar(r * 2.6 * k);
+    if (chance(0.5)) FX3.puff(p.x + rand(-r, r), p.y + rand(-r, r), p.z + rand(-r, r), p.col || '#7ff', r * 0.3, 0.4);
+  },
   bolt(p, rdt) { // a lightning strike from the clouds to one spot (lives a moment)
     p.life = (p.life === undefined ? 0.4 : p.life) - rdt; if (p.life <= 0) { p.hide = true; return; }
     const g = R3W.obj(p, () => { const o = new THREE.Group(); let x = p.x + rand(-400, 400), y = 3400, z = p.z + rand(-400, 400); const pts = [];
@@ -9744,7 +9788,7 @@ const CINE_PROPS = {
 // ===================== 23b STORY: six chapters — scenes, quick-time events, fights, debriefs, credits =====================
 // In 3D the story plays like an action movie you're inside: each chapter opens with a scene in the real arena (title card,
 // camera shots, dialogue, a quick-time event on a fight button), flows straight into the fight, breaks into a CLASH when
-// the monster hits its final fury, ends on a FINISH IT! prompt and a closing scene, then a debrief in the repair hangar.
+// the monster hits its final fury, ends with a finishing move played like a movie and a closing scene, then a debrief in the repair hangar.
 
 // ---------- robot poses for scenes ----------
 const SP = {
@@ -9810,7 +9854,7 @@ const CHAPTERS = [
       S.cam({ dur: 3.4, from: { p: [cx - 700, 108, cz - 100], l: [kx, 140, kz] }, to: { p: [cx - 520, 132, cz - 250], l: cHead(K) }, fov: [50, 34], ease: 'o' });
       yield* S.until(() => K.state === 'cine' || K.st > 2.25, 4);
       closeUp(S, K, { side: -1 });
-      yield* S.until(() => K.state === 'cine', 2.5);
+      yield* S.until(() => K.state === 'cine', 2.5); slamMonster(K); yield* S.wait(0.5);
       yield* S.line('doc', 'Sonar has a Class Two! Big. Crab-shaped. Very, very angry.');
       // high above the bay, in the drop carrier
       M.y = 950; S.pose(M, SP.jets); M.cineFace = K; S.cockpit(true);
@@ -9826,8 +9870,8 @@ const CHAPTERS = [
       const landed = yield* S.qte({ type: 'timing', act: 'dash', time: 1.25, slow: 0.14, after: 0.6, label: 'FIRE LANDING JETS!', glow: '#3ad7ff' });
       yield* S.until(() => M.state !== 'drop', 3); S.slow(1);
       if (landed) {
-        S.slow(0.4); heroShot(S, M, { dur: 2.6, ease: 'o' });
-        yield* S.wait(1.4); S.slow(1); yield* S.line('p2', 'Textbook landing!');
+        S.slow(0.4); heroShot(S, M, { dur: 3.2, ease: 'o' }); yield* S.wait(0.35); slamMech(M, { freeze: 0.9 }); eyeFlare(M, M.cols.glow, 1.6, 0.7);
+        yield* S.wait(1.6); S.slow(1); yield* S.line('p2', 'Textbook landing!');
       } else {
         M.set('down'); M.vx = 0; M.vz = 260; M.hp = Math.max(1, M.hp - M.maxHp * 0.08); M.flashT = 0.2; Cam.shake(0.8); Sound.play('boom', 1.2);
         S.cam({ dur: 3, from: { p: cAt(M, 520, 120, -240), l: cHead(M, -120) }, to: { p: cAt(M, 470, 130, -200), l: cHead(M, -60) }, fov: 44 });
@@ -9903,7 +9947,7 @@ const CHAPTERS = [
       S.cam({ dur: 3.6, from: { p: cAt(M, -180, 150, 380), l: cHead(K) }, to: { p: cAt(M, -260, 170, 420), l: cHead(K) }, fov: [52, 40], ease: 'o' });
       yield* S.until(() => K.st > 2.3 || K.state === 'cine', 4);
       closeUp(S, K, { side: 1 });
-      yield* S.until(() => K.state === 'cine', 2.5);
+      yield* S.until(() => K.state === 'cine', 2.5); slamMonster(K); yield* S.wait(0.5);
       yield* S.line('doc', "Class Three! It's eating electricity... and it is FULL.");
       S.kface(K, M); S.kanim(K, { charge: 1, coil: 0.6, jaw: 0.8 }, 4);
       S.pose(M, SP.block); M.cineFace = K;
@@ -9971,7 +10015,7 @@ const CHAPTERS = [
       S.kface(K, M); S.kanim(K, { jaw: 0.3, pN: 0, pF: 0 }, 6);
       yield* S.until(() => M.state === 'idle', 2.5);
       closeUp(S, K, { side: 1, dur: 3 });
-      yield* S.wait(0.3); K.roar(1.2);
+      yield* S.wait(0.3); K.roar(1.2); slamMonster(K); yield* S.wait(0.5);
       yield* S.line(dodged ? 'p2' : 'p1', dodged ? 'Missed us, fish face!' : 'Okay. That one hurt.');
       yield* S.line('cmd', 'Contact! Weapons free!');
     },
@@ -10040,7 +10084,7 @@ const CHAPTERS = [
       S.task(r => { lu = Math.min(1, lu + r / 2.2); const e = easeInOut(lu); K.x = lerp(l0[0], lx, e); K.z = lerp(l0[2], lz, e); K.y = lerp(l0[1], 0, e); K.yaw = turnTo(K.yaw, yawTo(M.x - K.x, M.z - K.z), r * 2); if (lu >= 1) { FX3.splash(K.x, K.z, 80, 2.4); Sound.play('splash', 2); return true; } });
       S.kanim(K, { fly: 0, spread: 1, jaw: 0.4 }, 1.2);
       S.cam({ dur: 4, from: { p: cAt(M, -300, 200, -240), l: cHead(K) }, to: { p: cAt(M, -260, 180, -210), l: cHead(K) }, fov: [46, 42] });
-      yield* S.until(() => lu >= 1, 3); K.roar(1.2); S.kface(K, M);
+      yield* S.until(() => lu >= 1, 3); K.roar(1.2); S.kface(K, M); slamMonster(K);
       yield* S.line('p1', 'Hey! Pick on someone your own size.');
       yield* S.line('p2', "...That's us. We're its size.");
       yield* S.line('cmd', 'Ground it and keep it grounded. ENGAGE!');
@@ -10083,7 +10127,7 @@ const CHAPTERS = [
       S.kanim(K, { upN: 0.5, upF: 0.5, armN: 0.3, armF: 0.3 }, 2); cueSting('reveal'); Sound.play('roar', 1.3, 0.75);
       S.cam({ dur: 3.6, from: { p: cAt(K, 900, 210, 0), l: cHead(K, -20) }, to: { p: cAt(K, 1650, 230, 0), l: cHead(K, -20) }, fov: [52, 30], ease: 'io' }); // the lens zooms in as the camera backs away
       yield* S.wait(3.2);
-      closeUp(S, K, { side: 1, dur: 3, k: 0.92 });
+      closeUp(S, K, { side: 1, dur: 3, k: 0.92 }); yield* S.wait(0.4); slamMonster(K); yield* S.wait(0.4);
       yield* S.line('p2', 'Is that... a squid? A building-sized squid?');
       // the reach
       S.kface(K, M); S.kanim(K, { armN: -0.5, upN: 0.5, jaw: 0.8 }, 6);
@@ -10155,7 +10199,7 @@ const CHAPTERS = [
       S.cam({ dur: 4.4, from: { p: cAt(K, 1150, 150, 0), l: cHead(K, -60) }, to: { p: cAt(K, 1800, 170, 0), l: cHead(K, -40) }, fov: [54, 32], ease: 'io' });
       yield* S.until(() => K.st > 2.6 || K.state === 'cine', 5);
       closeUp(S, K, { side: 1, dur: 3, k: 1.3, h: 0.95, fov: [44, 40] });
-      yield* S.until(() => K.state === 'cine', 2.5);
+      yield* S.until(() => K.state === 'cine', 2.5); slamMonster(K, { dur: 2, freeze: 1.6 }); yield* S.wait(0.6);
       yield* S.line('doc', "That's... that's the heartbeat. That's what's been sending them.");
       // the beam
       S.kface(K, M); S.kanim(K, { beam: 1, jaw: 1, upN: 0.3, upF: 0.3 }, 1.6); Sound.play('charge', 1.4);
@@ -10236,7 +10280,7 @@ const INTERLUDES = [ // the debrief in the repair hangar after each chapter
   [['cmd', 'All units, listen up. The Rift is opening wider. Whatever has been sending these things is coming up itself.'], ['doc', "Readings are off every scale I have. Class Five. I'm calling it... HADAL."], ['p2', "{P}... let's go home after this one, okay?"], ['p1', 'After this one.'], ['cmd', "Tidebreaker. It's been an honor."]],
 ];
 
-// ---------- the mid-fight CLASH (final fury) and the FINISH IT! prompt ----------
+// ---------- the mid-fight CLASH (final fury) ----------
 function clashScene(cl, K) {
   return function* (S) {
     const f = S.f, M = f.mech, big = K.def.height * (K.scale || 1);
@@ -10261,13 +10305,114 @@ function clashScene(cl, K) {
     yield* S.wait(1.0);
   };
 }
-function finisherScene(K) {
+// ---------- the finisher: when the last monster drops, a finishing move plays like a movie (no buttons) ----------
+const FINISHERS = {
+  carapex: { name: 'SHELL BREAKER', line: ['p2', 'Flip it over, {P}!'], open: 'uppercut', spin: 'flip', final: 'hammer', high: 1 },
+  voltmaw: { name: 'GROUNDING STRIKE', line: ['p1', "Let's give it back its lightning."], open: 'uppercut', spin: 'spiral', final: 'bolt', high: 1.1 },
+  ripjaw: { name: 'JAWBREAKER', line: ['p2', 'Open wide, fish face!'], open: 'catch', spin: 'spin', final: 'hammer', high: 1 },
+  stormwing: { name: 'SKYFALL', line: ['p1', 'Your turn to fall.'], open: 'uppercut', spin: 'tumble', final: 'dive', high: 1.45 },
+  tethrax: { name: 'TIDE CUTTER', line: ['p2', 'Cut it loose!'], open: 'slash', spin: 'flip', final: 'hammer', high: 1 },
+  hadal: { name: 'RIFTBREAKER', line: ['p1', 'For everyone it took.'], open: 'flurry', spin: 'flip', final: 'nova', high: 0.85 },
+};
+const SPF = { // finisher poses
+  windup: P({ aN: 0.4, eN: 2.3, aF: 1.4, eF: 1.0, lean: 0.25, crouch: 44, hN: 0.5, kN: 0.8, hF: -0.5, kF: 0.6, head: 0.12, glow: 1 }),
+  hammer: P({ aN: 2.95, eN: 0.35, aF: 2.95, eF: 0.35, lean: -0.2, crouch: -6, jets: 1, glow: 1 }),
+  smash: P({ aN: 1.05, eN: 0.15, aF: 1.05, eF: 0.15, lean: 0.7, crouch: 30, jets: 1, glow: 1 }),
+  land: P({ crouch: 100, lean: 0.45, aN: 0.25, eN: 0.5, aF: 1.3, eF: 0.6, hN: 1.05, kN: 1.6, hF: -0.15, kF: 1.25, head: 0.25, glow: 0.8 }),
+  dive: P({ lean: 0.9, crouch: -20, hN: -0.4, kN: 0.15, hF: 0.9, kF: 1.7, aN: 0.5, eN: 0.6, aF: 0.4, eF: 0.6, jets: 1, glow: 1 }),
+  slash: P({ aN: 2.3, eN: 0.08, aF: 0.4, eF: 1.7, lean: 0.38, crouch: 32, blade: 1, glow: 1 }),
+  cross: P({ aN: 0.5, eN: 1.5, aF: 1.6, eF: 0.1, lean: 0.4, crouch: 26, glow: 0.8 }),
+  charge: P({ aN: 2.9, eN: 0.3, aF: 0.9, eF: 1.2, lean: -0.1, crouch: 20, head: -0.3, glow: 1, jets: 0.5 }),
+};
+function finHit(K, n, col) { const c = K.aimPoint(); CFX.impact(n); CFX.zoom(0.5, 0.25); FX3.sparks(c.x, c.y, c.z, 34, col, 14); FX3.flash(c.x, c.y, c.z, 320, col); FX3.shock(c.x, c.y, c.z, 520, col); Sound.play('hit', 2); Sound.play('boom', 1.3); Cam.shake(0.8); K.flash = 0.2; }
+function* finOpen(S, FD, M, K, o) { // the opening blows, ending with an uppercut that throws it skyward
+  const f = S.f, big = o.big, aim = () => { const c = K.aimPoint(); return [c.x, c.y, c.z]; };
+  if (FD.open === 'flurry') { // a storm of blows, cut from every side
+    const angs = [o.side + 0.55, o.side - 0.95, o.side + Math.PI - 0.45];
+    for (let i = 0; i < 6; i++) { const a = angs[i % 3]; S.pose(M, i % 2 ? SPF.cross : SP.punch);
+      S.cam({ dur: 0.3, from: { p: () => { const m = mid2(M, K)(); return [m[0] + Math.cos(a) * 950, 200 + (i % 2) * 130, m[2] - Math.sin(a) * 950]; }, l: aim }, fov: 46 });
+      yield* S.wait(0.12); finHit(K, 1, i % 2 ? o.glow : '#ffffff'); yield* S.wait(0.16); }
+  } else if (FD.open === 'slash') { // three blade slashes
+    for (let i = 0; i < 3; i++) { S.pose(M, i % 2 ? SPF.cross : SPF.slash); const c = K.aimPoint();
+      S.prop('slash' + i, { kind: 'slash', x: c.x, y: c.y, z: c.z, yaw: M.yaw + Math.PI / 2, rx: (i - 1) * 0.7, rz: rand(-0.5, 0.5), col: o.glow, life: 0.4, hide: false, s: 1.2 });
+      const a = o.side + [0.6, -0.85, 0.2][i], dd = 950 + big * 0.45; S.cam({ dur: 0.35, from: { p: () => { const m = mid2(M, K)(); return [m[0] + Math.cos(a) * dd, 170 + i * 90, m[2] - Math.sin(a) * dd]; }, l: aim }, fov: 46 }); finHit(K, 2, o.glow); yield* S.wait(0.32); }
+  } else if (FD.open === 'catch') { // it lunges; the robot catches it by the jaw and swings it round
+    S.pose(M, SP.catch); const c0 = [K.x, K.z]; let u = 0;
+    S.task(r => { u = Math.min(1, u + r * f.slow / 0.45); K.x = lerp(c0[0], M.x + o.ux * (M.rad + K.rad * 0.7), u); K.z = lerp(c0[1], M.z + o.uz * (M.rad + K.rad * 0.7), u); K.y = u * 170; return u >= 1; });
+    S.cam({ dur: 1.4, from: { p: cAt(M, 320, 160, 600), l: cHead(M, -60) }, to: { p: cAt(M, 280, 170, 540), l: cHead(M, -50) }, fov: 50 });
+    yield* S.wait(0.5); finHit(K, 2, o.blood);
+    const yaw0 = M.yaw; let su = 0; CFX.speed(0.9);
+    S.task(r => { su = Math.min(1, su + r * f.slow / 0.8); M.yaw = yaw0 + su * TAU; const d = M.rad + K.rad * 0.8, fw = a3f(M.yaw); K.x = M.x + fw[0] * d; K.z = M.z + fw[1] * d; K.yaw = M.yaw + Math.PI; K.y = 170 + Math.sin(su * Math.PI) * 70; return su >= 1; });
+    yield* S.wait(0.85);
+  }
+  S.pose(M, SP.upper); finHit(K, 3, o.glow); Sound.play('roar', 1.2, (K.def.pitch || 1) * 1.1);
+  S.cam({ dur: 2.2, from: { p: cAt(M, -260, 70, 440), l: () => [K.x, Math.max(K.y, 0) + big * 0.5, K.z] }, to: { p: cAt(M, -330, 60, 530), l: () => [K.x, Math.max(K.y, 0) + big * 0.55, K.z] }, fov: [56, 50] });
+  const y0 = K.y, p0 = K.pitch || 0, yw0 = K.yaw, H = 560 * (FD.high || 1); let u = 0; S.slow(0.35);
+  S.task(r => { if (o.stop) return true; u = Math.min(1, u + r * f.slow / 0.8); K.y = y0 + easeOut(u) * H; if (FD.spin === 'flip') K.pitch = p0 - easeOut(u) * Math.PI; else if (FD.spin === 'tumble') { K.pitch = p0 - u * 2.4; K.yaw = yw0 + u * 1.5; } else K.yaw = yw0 + easeOut(u) * TAU * 1.25; if (chance(0.5)) FX3.blood(K.x, K.y + 100, K.z, 2, o.blood); return u >= 1; });
+  yield* S.wait(0.95);
+}
+function* finFinal(S, FD, M, K, o) { // up after it, the last blow, and the sea explodes
+  const f = S.f, big = o.big, above = FD.final === 'dive' ? big * 0.95 : FD.final === 'nova' ? 0 : big * 0.35, my0 = M.y; let ju = 0;
+  S.slow(0.5); S.pose(M, FD.final === 'nova' ? SPF.charge : SPF.hammer); Sound.play('ultStart', 0.8); FX3.splash(M.x, M.z, 60, 2);
+  S.task(r => { ju = Math.min(1, ju + r / 0.5); M.y = lerp(my0, Math.max(0, K.y + above), easeOut(ju)); if (chance(0.7)) FX3.embers(M.x, M.y + 40, M.z, 2, o.glow); return ju >= 1; });
+  S.cam({ orbit: () => [(M.x + K.x) / 2, 0, (M.z + K.z) / 2], a: [o.side + 0.7, o.side + 1.6], d: [1300 + big * 0.4, 1150 + big * 0.35], h: () => Math.max(K.y, 0) * 0.8 + 160, l: () => [(M.x + K.x) / 2, (Math.max(M.y, 0) + K.y) / 2 + big * 0.3, (M.z + K.z) / 2], dur: 1.7, fov: [46, 40] });
+  yield* S.wait(0.75);
+  if (FD.final === 'nova') { // a ball of light built over its head, then hurled
+    const nb = S.prop('nova', { kind: 'glowball', col: o.glow, r: 10, hide: false, thrown: false }); let nu = 0;
+    S.task(r => { if (nb.thrown) return true; nu = Math.min(1, nu + r / 1.1); const hp = handPos(M, 110); nb.x = hp[0]; nb.y = hp[1]; nb.z = hp[2]; nb.r = 10 + nu * 120; });
+    eyeFlare(M, o.glow, 1.8, 1.1); Sound.play('charge', 1.6); CFX.aura(M, 1.6, o.glow);
+    S.cam({ dur: 1.3, from: { p: cAt(M, -560, 60, 480), l: () => [nb.x, nb.y - 40, nb.z] }, to: { p: cAt(M, -500, 90, 420), l: () => [nb.x, nb.y - 60, nb.z] }, fov: [48, 42] }); // over the shoulder: the ball, then the monster beyond it
+    yield* S.wait(1.15); nb.thrown = true; S.pose(M, SPF.smash); const b0 = [nb.x, nb.y, nb.z]; let bu = 0;
+    S.task(r => { bu = Math.min(1, bu + r / 0.25); const c = K.aimPoint(); nb.x = lerp(b0[0], c.x, bu); nb.y = lerp(b0[1], c.y, bu); nb.z = lerp(b0[2], c.z, bu); return bu >= 1; });
+    yield* S.wait(0.26); S.unprop('nova'); CFX.flash('#ffffff', 0.55);
+  } else S.pose(M, FD.final === 'dive' ? SPF.dive : SPF.smash);
+  const c = K.aimPoint(); CFX.impact(4); CFX.zoom(0.75, 0.28); FX3.flash(c.x, c.y, c.z, 560, '#ffffff', 0.4); FX3.shock(c.x, c.y, c.z, 950, o.glow); FX3.sparks(c.x, c.y, c.z, 60, o.glow, 18); Sound.play('boom', 2.5); Sound.play('hit', 2.2); Cam.shake(1); World.flash = Math.max(World.flash, 0.5);
+  if (FD.final === 'bolt') { S.prop('fbolt', { kind: 'bolt', x: K.x, y: 0, z: K.z, life: 0.7, hide: false }); World.flash = 1; Sound.play('thunder', 1.4); Sound.play('zap'); }
+  o.stop = true; S.slow(1); const ky0 = K.y; let du = 0;
+  S.task(r => { du = Math.min(1, du + r / 0.38); K.y = lerp(ky0, -big * 0.35, easeIn(du)); if (FD.final === 'dive') M.y = Math.max(0, K.y + 140); return du >= 1; });
+  const sa = o.side + 0.35, hx = K.x, hz = K.z, hd = 1500 + big * 0.5;
+  S.cam({ dur: 1.6, from: { p: [hx + Math.cos(sa) * hd, 210, hz - Math.sin(sa) * hd], l: [hx, 300 + big * 0.2, hz] }, to: { p: [hx + Math.cos(sa) * hd * 0.92, 180, hz - Math.sin(sa) * hd * 0.92], l: [hx, 250, hz] }, fov: [46, 43] });
+  yield* S.until(() => du >= 1, 0.8);
+  FX3.splash(K.x, K.z, 220, 4); FX3.ring(K.x, K.z, 900, 'rgba(230,245,255,0.9)'); FX3.shock(K.x, 60, K.z, 1300, '#cfe8ff'); Sound.play('splash', 3); Sound.play('boom', 2.2); Cam.shake(1); CFX.impact(2);
+  const my2 = M.y; let lu = 0; S.task(r => { lu = Math.min(1, lu + r / 0.45); M.y = lerp(my2, 0, easeIn(lu)); if (lu >= 1) { FX3.splash(M.x, M.z, 90, 2.4); FX3.shock(M.x, 50, M.z, 420, '#cfe8ff'); Sound.play('splash', 2); } return lu >= 1; });
+  yield* S.wait(0.5);
+}
+function finisherCine(K) {
+  const FD = FINISHERS[K.def.id] || FINISHERS.carapex;
   return function* (S) {
-    const f = S.f, M = f.mech, big = K.def.height * (K.scale || 1);
-    S.pose(M, SP.brace); M.cineFace = K; cueSting('impact'); Sound.play('roar', 0.9, (K.def.pitch || 1) * 0.8);
-    S.task(r => { if (K.y > 0) K.y = Math.max(0, K.y - r * 900); else if (K.y < 0) K.y = Math.min(0, K.y + r * 900); }); // down to the waterline, where it can be grabbed
-    S.cam({ orbit: K, rel: K, a: [0.75, 1.15], d: [900 + big * 0.9, 760 + big * 0.7], h: [180 + big * 0.35, 160 + big * 0.3], l: cHead(K, -40), dur: 3.2, fov: [48, 40], ease: 'o' });
-    S.finOk = yield* S.qte({ type: 'press', act: 'grab', time: 2.4, slow: 0.22, label: 'FINISH IT!', glow: '#ff5a5a' });
+    const f = S.f, M = f.mech, big = K.def.height * (K.scale || 1), sc = M.d.scale || 1, glow = (M.cols && M.cols.glow) || '#77ffff', blood = K.def.blood || '#ff5a5a';
+    S.gripK(K); S.grip(M); K.cineGo = null; K.cineFace = null; K.vx = K.vz = 0; M.vx = M.vz = 0; K.pitch = 0;
+    f.projs = f.projs.filter(p => p.own === 'mech'); f.hazards = []; f.waves = []; f.decals = []; f.beam3 = null; f.abyss = null; f.inks = [];
+    const d0 = Math.hypot(K.x - M.x, K.z - M.z) || 1, ux = (K.x - M.x) / d0, uz = (K.z - M.z) / d0, side = yawTo(ux, uz) + Math.PI / 2, stand = K.rad + M.rad + 30, o = { ux, uz, big, glow, blood, side };
+    M.yaw = yawTo(ux, uz); S.pose(M, SP.brace); S.kanim(K, { jaw: 1, lean: -0.45 }, 8);
+    if (K.y > 10 || K.y < -10) S.task(r => { K.y = K.y > 0 ? Math.max(0, K.y - r * 1400) : Math.min(0, K.y + r * 1400); return Math.abs(K.y) < 1; }); // fliers and divers come to the waterline first
+    // 1) the last hit stops time
+    CFX.impact(3); CFX.freeze(0.85, blood); CFX.zoom(1, 0.5); Sound.play('boom', 1.5); if (Music.duck) Music.duck(0.45, 3);
+    S.cam({ orbit: mid2(M, K), a: [side + 0.3, side + 0.12], d: [1250 + big * 0.6, 1080 + big * 0.5], h: [170, 150], l: () => { const m = mid2(M, K)(); return [m[0], 200 + big * 0.2, m[2]]; }, dur: 1.3, fov: [44, 40] });
+    yield* S.wait(1.05);
+    // 2) the pilots power up
+    S.pose(M, SPF.windup); eyeFlare(M, glow, 1.8, 0.9); CFX.aura(M, 2, glow); Sound.play('charge', 1.4);
+    S.cam({ dur: 2.2, from: { p: cAt(M, 600, 250 * sc, -430), l: cHead(M, -70) }, to: { p: cAt(M, 500, 290 * sc, -330), l: cHead(M, -45) }, fov: [40, 33] });
+    S.say(FD.line[0], FD.line[1], { hold: 1.0 });
+    yield* S.wait(1.3);
+    CFX.slam({ title: FD.name, tag: 'FINISHER', sub: M.d.name + '   ·   ' + (Run.pilot || 'PILOT') + ' + ' + (M.d.copilot || 'ECHO'), col: glow, side: 'left', small: true, dur: 1.15, freeze: 0.55, quiet: true });
+    yield* S.wait(0.95);
+    // 3) the dash
+    const sx = M.x, sz = M.z, tx = K.x - ux * stand, tz = K.z - uz * stand; let du = 0;
+    S.pose(M, SP.punch);
+    S.task(r => { du = Math.min(1, du + r * f.slow / 0.3); M.x = lerp(sx, tx, easeIn(du)); M.z = lerp(sz, tz, easeIn(du)); if (chance(0.8)) FX3.splash(M.x, M.z, 4, 1.1); return du >= 1; });
+    CFX.whip(1); CFX.speed(0.45); Sound.play('dashSfx');
+    S.cam({ dur: 0.5, from: { p: () => [M.x + Math.sin(M.yaw) * 640, 170, M.z + Math.cos(M.yaw) * 640], l: () => [M.x + ux * 220, 210, M.z + uz * 220] }, fov: 54 });
+    yield* S.until(() => du >= 1, 0.8);
+    yield* finOpen(S, FD, M, K, o);
+    yield* finFinal(S, FD, M, K, o);
+    // 4) the robot rises from the spray; the monster is finished
+    K.inv = 0; K.cineHold = false; K.cineAnim = null; if (K.state !== 'dead') { K.hp = 0; f.quietKO = true; K.die(); }
+    S.pose(M, SPF.land); boil(S, K.x, K.z, 2.8, 220);
+    S.cam({ dur: 3.2, from: { p: cAt(M, 600, 45, -330), l: cHead(M, -170) }, to: { p: cAt(M, 500, 70, -270), l: cHead(M, -95) }, fov: [44, 37] });
+    yield* S.wait(0.75); S.pose(M, SP.stand); eyeFlare(M, glow, 2.2, 0.75); Sound.play('servo');
+    yield* S.wait(0.4); CFX.slam({ title: 'NEUTRALIZED', tag: K.def.name + '  DOWN', sub: 'THE TIDE IS BROKEN', col: '#77ffff', side: 'right', dur: 1.8, quiet: true });
+    yield* S.wait(1.9);
   };
 }
 
@@ -10321,27 +10466,22 @@ const STORY3 = {
     f.cine = null; f.overlay = null; f.cineCockpit = false; f.slow = 1; f.slowT = 0;
     if (f.phase === 'cine') { f.phase = 'fight'; f.controlsLocked = false; }
   },
-  spare(f, K) { // the last monster drops to its knees instead of dying: FINISH IT!
+  spare(f, K) { // the last monster drops: instead of dying it becomes the target of a directed finishing move
     if (f.phase !== 'fight' || f.cine || f.ult || K.mem.throwFin || K.state === 'held' || K.state === 'thrown' || K.spared) return false;
     if (f.kaijus.some(o => o !== K && kaijuLive(o))) return false;
     const M = f.mech; if (!mechLive(M) || M.state === 'grabbed' || M.state === 'grapple') return false;
     K.spared = true; K.hp = 1;
     if (K.grabbed) { const G = K.grabbed; K.grabbed = null; if (G.state === 'grabbed') { G.grabber = null; G.set('idle'); } }
-    K.move = null; K.mem.m = {}; K.tele = 0; K.warn = null; K.vx = K.vz = 0; K.set('stagger'); K.stunT = 99; K.inv = 999;
-    f.beam3 = null; f.abyss = null; f.decals = f.decals.filter(d => d.K !== K); f.hazards = []; f.waves = []; f.projs = f.projs.filter(p => p.own === 'mech'); f.inks = [];
+    K.move = null; K.mem.m = {}; K.tele = 0; K.warn = null; K.vx = K.vz = 0; K.set('cine'); K.inv = 999; K.cineHold = true;
     f.phase = 'cine'; f.controlsLocked = true; f.overlay = drawCineOverlay;
-    f.cine = new Cine(f, finisherScene(K), { skip: false, onEnd: S => STORY3.endFinisher(f, K, S) });
+    f.cine = new Cine(f, finisherCine(K), { barsIn: false, onEnd: () => STORY3.endFinisher(f, K) });
     return true;
   },
-  endFinisher(f, K, S) {
+  endFinisher(f, K) {
     const M = f.mech; f.cine = null; f.overlay = null; f.slow = 1; f.slowT = 0; f.cineCockpit = false;
-    if (M) { M.cineCtl = null; M.cinePose = null; M.cineFace = null; if (M.state === 'cine') M.set('idle'); }
-    K.inv = 0; K.y = 0; if (K.state === 'dead' || f.phase === 'won') return; // it went down some other way meanwhile
-    f.phase = 'fight'; f.controlsLocked = false;
-    if (S.finOk && M && kaijuLive(K)) { // snap to arm's reach and do the real grapple finisher (hoist, throw, splash)
-      const d = Math.hypot(M.x - K.x, M.z - K.z) || 1, want = K.rad + M.rad + 60; M.x = K.x + (M.x - K.x) / d * want; M.z = K.z + (M.z - K.z) / d * want; M.yaw = yawTo(K.x - M.x, K.z - M.z); M.lock = K; K.stunT = 3; M.inv = 0;
-      if (!M.tryGrapple()) { K.hp = 0; K.die(); }
-    } else { K.hp = 0; K.die(); }
+    if (M) { M.cineCtl = null; M.cinePose = null; M.cineFace = null; M.y = 0; if (M.state === 'cine') M.set('idle'); }
+    if (K.state !== 'dead') { K.inv = 0; K.cineHold = false; K.hp = 0; f.quietKO = true; K.die(); } // (skipped: it still goes down)
+    if (f.phase === 'cine') { f.phase = 'fight'; f.controlsLocked = false; }
   },
   outroStep(f, rdt) {
     const ch = f.chapter; if (!ch || f.phase !== 'won' || !ch.outro || f.outroDone) return false;
@@ -10363,7 +10503,7 @@ class InterludeScene extends HangarScene {
   constructor(lines) { super(); this.lines = lines || []; }
   enter() {
     super.enter(); this.talk = this.lines.length > 0; const lines = this.lines;
-    if (this.talk) this.cine = new Cine(this, function* (S) { yield* S.wait(0.7); for (const [w, t] of lines) yield* S.line(w, t); yield* S.wait(0.4); }, { onEnd: () => { this.talk = false; this.cine = null; this.t = 0; } });
+    if (this.talk) this.cine = new Cine(this, function* (S) { yield* S.wait(0.7); for (const [w, t] of lines) yield* S.line(w, t); yield* S.wait(0.4); }, { dof: false, onEnd: () => { this.talk = false; this.cine = null; this.t = 0; } });
   }
   update(dt) { if (this.talk && this.cine) { this.t += dt; this.cine.step(dt); return; } super.update(dt); }
   draw() {
@@ -10423,6 +10563,143 @@ class ChapterSelectScene {
     txt((this.sel === CHAPTERS.length ? '{>}  ' : '') + 'BACK', W / 2, 200 + CHAPTERS.length * 66, 20, this.sel === CHAPTERS.length ? '#ffd23a' : '#a9b8c8', 'center', FONT_D, 1, 3);
     txt('Later chapters start with some upgrades already fitted.', W / 2, H - 26, 13, '#8ab', 'center', FONT_M, 1, 2);
   }
+}
+
+// ===================== 23c CFX: cinematic screen effects =====================
+// Impact frames (a flash of inverted black-and-white ink), freeze frames (time stops, colours drain to one tint), name slams
+// (a slanted colour band with huge type crashing in), anime speed lines, whip pans, anamorphic lens flares, energy rising off
+// a fighter, a movie grade with a soft-focus lens. The shader side lives in 13-r3-core (read every frame from CFX); in potato
+// mode (no effect passes) impact and freeze fall back to CSS filters on the 3D canvas.
+const CFX = {
+  cineV: 0, cineWant: 0, dofV: 0, dofWant: 0, freezeV: 0, impactV: 0, zoomV: 0, zoomC: [0.5, 0.5], tint: [1, 1, 1], focus: 1200, range: 150,
+  impactT: 0, freezeT: 0, freezeMax: 0, rampT: 0, prevSlow: null, zoomT: 0, zoomMax: 0, zoomAmt: 0, whipT: 0, whipDir: 1, flashT: 0, flashMax: 0, flashCol: '#ffffff',
+  lines: [], slams: [], flares: [], auras: [], lastT: 0, dt: 1 / 60, time: 0, css: '',
+  // ---------- triggers ----------
+  impact(frames = 2) { this.impactT = Math.max(this.impactT, frames / 60); },
+  freeze(dur = 0.9, col) { this.freezeT = Math.max(this.freezeT, dur); this.freezeMax = Math.max(this.freezeMax, dur); if (col) this.setTint(col); },
+  setTint(col) { const n = parseInt(String(col).slice(1), 16); if (isNaN(n)) return; const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, m = Math.max(r, g, b, 0.01); this.tint = [lerp(1, r / m, 0.55), lerp(1, g / m, 0.55), lerp(1, b / m, 0.55)]; },
+  zoom(amt = 1, dur = 0.35, at) { this.zoomAmt = Math.max(this.zoomT > 0 ? this.zoomAmt : 0, amt); this.zoomT = dur; this.zoomMax = dur; this.zoomC = at || [0.5, 0.5]; },
+  speed(dur = 0.4, o = {}) { this.lines.push({ t: 0, dur, x: o.x !== undefined ? o.x : W / 2, y: o.y !== undefined ? o.y : H / 2, col: o.col || '#ffffff', n: o.n || 48, ink: !!o.ink }); if (this.lines.length > 4) this.lines.shift(); },
+  whip(dir = 1) { this.whipT = 0.22; this.whipDir = dir; Sound.play('whoosh', 1.6); },
+  flash(col = '#ffffff', dur = 0.14) { this.flashCol = col; this.flashT = dur; this.flashMax = dur; },
+  slam(o) { // a name slams in: { title, tag, sub, col, side: 'left'|'right', dur, freeze, small }
+    const s = Object.assign({ t: 0, dur: 1.6, col: '#3ad7ff', side: 'right' }, o); this.slams = [s];
+    this.impact(s.small ? 1 : 2); if (s.freeze) this.freeze(s.freeze, s.col); this.zoom(s.small ? 0.5 : 0.9, 0.3);
+    Sound.play('boom', s.small ? 0.6 : 1); Sound.play('whoosh', 1.3); if (typeof Music !== 'undefined' && Music.sting && !s.quiet) Music.sting('impact'); Cam.shake(s.small ? 0.25 : 0.5);
+  },
+  flare(o) { this.flares.push(Object.assign({ t: 0, life: 1.6, size: 1, col: '#9fe8ff', alpha: 1 }, o)); if (this.flares.length > 6) this.flares.shift(); }, // o.p: [x,y,z], a function giving one, or {x,y} on screen
+  aura(E, dur = 2.5, col) { this.auras = this.auras.filter(a => a.E !== E); this.auras.push({ E, t: 0, dur, col: col || '#7ff', ring: 0 }); },
+  cine(on, dof) { this.cineWant = on ? 1 : 0; this.dofWant = on && dof !== false ? 1 : 0; },
+  focusAt(d) { this.focus = Math.max(80, d); this.range = Math.max(50, d * 0.1); },
+  reset() { Object.assign(this, { impactT: 0, freezeT: 0, freezeMax: 0, rampT: 0, zoomT: 0, whipT: 0, flashT: 0, cineWant: 0, dofWant: 0, cineV: 0, dofV: 0, freezeV: 0, impactV: 0, zoomV: 0, lines: [], slams: [], flares: [], auras: [], prevSlow: null }); this.applyCss(''); },
+  // ---------- every frame (from drawGame) ----------
+  frame() {
+    const now = performance.now(), dt = this.lastT ? Math.min(0.1, (now - this.lastT) / 1000) : 1 / 60; this.lastT = now; this.dt = dt; this.time += dt;
+    const f = typeof F !== 'undefined' && F && Game.scene === F && F.slow !== undefined ? F : null, net = f && f.net;
+    if (this.freezeT > 0) { // freeze frame: time nearly stops, then ramps back up
+      this.freezeT -= dt; if (f && !net) { if (!this.prevSlow) this.prevSlow = { s: f.slow, t: f.slowT }; f.slow = 0.03; f.slowT = Math.max(f.slowT, 0.2); }
+      if (this.freezeT <= 0) { this.freezeMax = 0; this.rampT = 0.4; }
+    } else if (this.rampT > 0) {
+      this.rampT -= dt; if (f && !net && this.prevSlow) { const u = 1 - Math.max(0, this.rampT) / 0.4; f.slow = lerp(0.1, this.prevSlow.s, easeIn(u)); f.slowT = Math.max(f.slowT, 0.05); }
+      if (this.rampT <= 0) { if (f && this.prevSlow) { f.slow = this.prevSlow.s; f.slowT = this.prevSlow.t; } this.prevSlow = null; }
+    } else if (this.prevSlow) this.prevSlow = null;
+    this.freezeV = this.freezeT > 0 ? Math.min(1, this.freezeV + dt * 14) : Math.max(0, this.freezeV - dt * 5);
+    this.impactT = Math.max(0, this.impactT - dt); this.impactV = this.impactT > 0 ? 1 : 0;
+    if (this.zoomT > 0) { this.zoomT -= dt; this.zoomV = this.zoomAmt * Math.max(0, this.zoomT / this.zoomMax); } else this.zoomV = 0;
+    this.whipT = Math.max(0, this.whipT - dt); this.flashT = Math.max(0, this.flashT - dt);
+    this.cineV = approach(this.cineV, this.cineWant, dt * 1.5); this.dofV = approach(this.dofV, this.dofWant, dt * 2);
+    for (const L of this.lines) L.t += dt; this.lines = this.lines.filter(L => L.t < L.dur);
+    for (const S of this.slams) S.t += dt; this.slams = this.slams.filter(S => S.t < S.dur);
+    for (const Fl of this.flares) Fl.t += dt; this.flares = this.flares.filter(Fl => Fl.t < Fl.life);
+    for (const A of this.auras) { A.t += dt; this.auraFx(A, dt); } this.auras = this.auras.filter(A => A.t < A.dur && A.E && !A.E.gone);
+    const R = typeof R3 !== 'undefined' && R3 && R3.on, noFx = R && (!R3.composer || R3.potato); // potato: no effect passes, so CSS filters stand in
+    this.applyCss(!noFx ? '' : this.impactV > 0 ? 'grayscale(1) contrast(9) invert(1)' : this.freezeV > 0.05 ? `grayscale(${(0.85 * this.freezeV).toFixed(2)}) contrast(${(1 + 0.4 * this.freezeV).toFixed(2)})` : '');
+  },
+  applyCss(v) { if (v === this.css) return; this.css = v; const c = document.getElementById('gl'); if (c) c.style.filter = v; },
+  auraFx(A, dt) { // energy rising off a fighter: glowing motes, a ring at its feet, little arcs
+    const E = A.E, k = Math.min(1, A.t * 3, (A.dur - A.t) * 2), big = E.hgt || (E.def && E.def.height) || 330, rad = E.rad || 60;
+    if (typeof sp3 === 'undefined' || !(typeof R3 !== 'undefined' && R3 && R3.on)) return;
+    const n = Math.ceil(60 * dt * k * (R3.potato ? 0.6 : 1.4));
+    for (let i = 0; i < n; i++) { const a = rand(TAU), r = rad * rand(0.5, 1.5); sp3({ type: 'glow', x: E.x + Math.cos(a) * r, y: (E.y || 0) + rand(0, big * 1.05), z: E.z + Math.sin(a) * r, vx: -Math.cos(a) * 20, vy: rand(160, 380), vz: -Math.sin(a) * 20, life: rand(0.35, 0.8), size: rand(4, 10), a: 0.45, col: A.col }); }
+    A.ring -= dt; if (A.ring <= 0 && k > 0.5) { A.ring = 0.32; FX3.ring(E.x, E.z, rad * 2.2, hexA(A.col, 0.75)); }
+    if (chance(dt * 6 * k)) FX3.sparks(E.x + rand(-rad, rad), (E.y || 0) + rand(big * 0.3, big), E.z + rand(-rad, rad), 3, A.col, 6);
+  },
+  // ---------- 2D overlays (after the scene is drawn) ----------
+  draw() {
+    if (!this.lines.length && !this.slams.length && !this.flares.length && this.whipT <= 0 && this.flashT <= 0 && this.impactV <= 0) return;
+    ctx.save(); ctx.setTransform(RS, 0, 0, RS, 0, 0);
+    for (const Fl of this.flares) this.drawFlare(Fl);
+    for (const L of this.lines) this.drawLines(L);
+    if (this.whipT > 0) this.drawWhip();
+    if (this.impactV > 0) this.drawImpactInk();
+    for (const S of this.slams) this.drawSlam(S);
+    if (this.flashT > 0) { ctx.globalAlpha = (this.flashT / this.flashMax) * 0.6; ctx.fillStyle = this.flashCol; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    ctx.restore();
+  },
+  rnd(i, s) { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); },
+  drawLines(L) { // anime speed lines rushing in toward a point
+    const a = 1 - L.t / L.dur, seed = Math.floor(this.time * 24); if (a <= 0) return;
+    ctx.globalAlpha = Math.min(1, a * 1.8) * (L.ink ? 0.9 : 0.75); ctx.fillStyle = L.ink ? '#000' : L.col; ctx.beginPath();
+    for (let i = 0; i < L.n; i++) {
+      const r1 = this.rnd(i, seed), r2 = this.rnd(i + 57, seed), ang = (i + r1) / L.n * TAU, inner = W * (0.22 + r2 * 0.28), outer = W * 1.25, w = 1 + r1 * 6, c = Math.cos(ang), s = Math.sin(ang);
+      ctx.moveTo(L.x + c * inner, L.y + s * inner); ctx.lineTo(L.x + c * outer - s * w, L.y + s * outer + c * w); ctx.lineTo(L.x + c * outer + s * w, L.y + s * outer - c * w);
+    }
+    ctx.fill(); ctx.globalAlpha = 1;
+  },
+  drawWhip() { // a whip pan: the frame smears sideways
+    const a = this.whipT / 0.22, seed = Math.floor(this.time * 30);
+    const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, `rgba(255,255,255,${0.08 * a})`); g.addColorStop(0.5, `rgba(255,255,255,${0.22 * a})`); g.addColorStop(1, `rgba(255,255,255,${0.08 * a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = `rgba(255,255,255,${0.5 * a})`; for (let i = 0; i < 60; i++) { const y = this.rnd(i, seed) * H, len = 200 + this.rnd(i + 9, seed) * 700, x = ((this.rnd(i + 31, seed) * W * 1.6 + this.time * 6000 * this.whipDir) % (W * 1.6)) - W * 0.3; ctx.fillRect(x, y, len, 1 + this.rnd(i + 3, seed) * 2.5); }
+  },
+  drawImpactInk() { // a few hard ink slashes across the impact frame
+    const seed = Math.floor(this.time * 60); ctx.fillStyle = '#000'; ctx.globalAlpha = 0.85;
+    for (let i = 0; i < 9; i++) { const y = this.rnd(i, seed) * H, ang = (this.rnd(i + 4, seed) - 0.5) * 0.5, w = 2 + this.rnd(i + 8, seed) * 9; ctx.save(); ctx.translate(W / 2, y); ctx.rotate(ang); ctx.fillRect(-W, -w / 2, W * 2, w); ctx.restore(); }
+    ctx.globalAlpha = 1;
+  },
+  drawFlare(Fl) { // anamorphic lens flare: hot core, a long horizontal streak, ghosts across the frame
+    let p = typeof Fl.p === 'function' ? Fl.p() : Fl.p, x, y; if (!p) return;
+    if (Array.isArray(p)) { if (!(typeof R3 !== 'undefined' && R3 && R3.on)) return; const q = R3.project3(p[0], p[1], p[2]); if (q.behind) return; x = q.x; y = q.y; } else { x = p.x; y = p.y; }
+    if (x < -300 || x > W + 300 || y < -300 || y > H + 300) return;
+    const a = Math.min(1, Fl.t * 5, (Fl.life - Fl.t) * 2.5) * Fl.alpha, s = Fl.size * (0.92 + 0.08 * Math.sin(this.time * 23)); if (a <= 0.01) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    let g = ctx.createRadialGradient(x, y, 0, x, y, 110 * s); g.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); g.addColorStop(0.12, hexA(Fl.col, 0.55 * a)); g.addColorStop(1, hexA(Fl.col, 0)); ctx.fillStyle = g; ctx.fillRect(x - 110 * s, y - 110 * s, 220 * s, 220 * s);
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.03); g = ctx.createRadialGradient(0, 0, 0, 0, 0, 640 * s); g.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); g.addColorStop(0.25, hexA(Fl.col, 0.5 * a)); g.addColorStop(1, hexA(Fl.col, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 640 * s, 0, TAU); ctx.fill(); ctx.restore();
+    if (Fl.star) { ctx.save(); ctx.translate(x, y); ctx.scale(0.025, 1); g = ctx.createRadialGradient(0, 0, 0, 0, 0, 150 * s); g.addColorStop(0, `rgba(255,255,255,${0.8 * a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 150 * s, 0, TAU); ctx.fill(); ctx.restore(); }
+    const dx = W / 2 - x, dy = H / 2 - y; for (const [k, r, al] of [[0.55, 18, 0.18], [0.95, 42, 0.1], [1.35, 12, 0.22], [1.75, 70, 0.06]]) { const gx = x + dx * k, gy = y + dy * k; g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r * s); g.addColorStop(0, hexA(Fl.col, al * a)); g.addColorStop(0.7, hexA(Fl.col, al * a * 0.6)); g.addColorStop(1, hexA(Fl.col, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, r * s, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  },
+  drawSlam(S) { // a slanted colour band, a giant name crashing in with a chromatic split, a typed subtitle
+    const t = S.t, d = S.dur, dir = S.side === 'left' ? -1 : 1, inA = easeOut(clamp(t / 0.16, 0, 1)), out = t > d - 0.22 ? easeIn(clamp((t - (d - 0.22)) / 0.22, 0, 1)) : 0;
+    const cy = S.y !== undefined ? S.y : H * 0.46, bh = S.small ? 92 : 148, sk = -0.24, col = S.col, ox = dir * out * W * 1.2;
+    ctx.save(); ctx.translate(W / 2 + ox, cy); ctx.transform(1, 0, sk, 1, 0, 0);
+    const bw = W * 1.7 * inA; ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(-bw / 2 + dir * 40, -bh / 2 - 58, bw, bh + 116);
+    const gr = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0); gr.addColorStop(0, hexA(col, 0)); gr.addColorStop(0.16, hexA(col, 0.92)); gr.addColorStop(0.84, hexA(col, 0.92)); gr.addColorStop(1, hexA(col, 0)); ctx.fillStyle = gr; ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-bw / 2, bh / 2 - 10, bw, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'; for (let i = 0; i < 16; i++) { const ly = -bh / 2 + ((i * 37) % bh), span = W * 1.7, lx = ((i * 211 + t * 2400 * dir) % span + span) % span - span / 2, lw = 50 + (i * 53) % 230; ctx.fillRect(lx, ly, lw, 2); }
+    ctx.restore();
+    const k = t < 0.13 ? lerp(2.7, 1, easeOut(t / 0.13)) : 1 + (t - 0.13) * 0.03, ta = Math.min(1, t / 0.04), size = S.size || (S.small ? 70 : 116);
+    ctx.save(); ctx.translate(W / 2 + ox * 1.15, cy - (S.small ? 2 : 6)); ctx.transform(1, 0, sk * 0.55, 1, 0, 0); ctx.scale(k, k);
+    ctx.font = `${size}px ${FONT_D}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if ('letterSpacing' in ctx) ctx.letterSpacing = (S.small ? 5 : 9) + 'px';
+    const shake = t < 0.3 ? (1 - t / 0.3) * 6 : 0, jx = rand(-shake, shake), jy = rand(-shake, shake);
+    ctx.globalAlpha = ta * 0.75; ctx.fillStyle = '#ff2a5a'; ctx.fillText(S.title, 7 + jx, jy); ctx.fillStyle = '#2af0ff'; ctx.fillText(S.title, -7 - jx, -jy);
+    ctx.globalAlpha = ta; ctx.lineWidth = S.small ? 8 : 12; ctx.lineJoin = 'round'; ctx.strokeStyle = '#05070a'; ctx.strokeText(S.title, 0, 0); ctx.fillStyle = '#ffffff'; ctx.fillText(S.title, 0, 0);
+    ctx.restore();
+    const fa = 1 - out;
+    if (S.tag) txt(S.tag, W / 2 + ox * 0.9, cy - bh / 2 - 30, S.small ? 13 : 16, '#ffffff', 'center', FONT_M, ta * fa, 10);
+    if (S.sub) { const n = Math.floor(clamp((t - 0.16) * 42, 0, S.sub.length)); txt(S.sub.slice(0, n), W / 2 + ox * 0.8, cy + bh / 2 + 30, S.small ? 15 : 20, col, 'center', FONT_D, fa, 5); }
+    if (t < 0.08) { ctx.fillStyle = `rgba(255,255,255,${(1 - t / 0.08) * 0.5})`; ctx.fillRect(0, 0, W, H); }
+  },
+};
+// ---------- name slams for robots and monsters ----------
+const EPITHET = { carapex: 'THE ARMORED TIDE', voltmaw: 'THE STORM THAT EATS', ripjaw: 'TERROR OF THE SHOALS', stormwing: 'REAVER OF THE SKY', tethrax: 'THE GRASPER OF THE DEEP', hadal: 'THE HEART OF THE RIFT' };
+function slamMonster(K, o = {}) { const d = K.def; CFX.slam(Object.assign({ title: d.name, tag: 'THREAT CLASS ' + d.cls, sub: EPITHET[d.id] || '', col: d.blood || '#ff5a5a', side: 'right', dur: 1.75, freeze: 1.35, y: H * 0.28 }, o)); } // upper third: the face stays in view
+function slamMech(M, o = {}) { const md = M.d || MECHS[M.id] || MECHS.aegis; CFX.slam(Object.assign({ title: md.name, tag: 'TIDEBREAKER  ·  ' + (md.role || ''), sub: 'PILOTS  ' + (Run.pilot || M.name || 'PILOT') + '  +  ' + (md.copilot || 'ECHO'), col: (M.cols && M.cols.glow) || '#3ad7ff', side: 'left', dur: 1.75, freeze: 1.35, y: H * 0.7 }, o)); } // lower third: the hero stays in view
+function eyeFlare(E, col, life = 1.6, size = 0.8) { CFX.flare({ p: () => cineHead(E, 10), col: col || '#9fe8ff', life, size, star: true }); }
+// ---------- online: the host's screen effects reach friends' screens; CFX.mine() keeps one to this screen only ----------
+CFX.mine = function (fn) { const N = typeof NET !== 'undefined' ? NET : null, m = N && N.mute; if (N) N.mute = true; try { fn(); } finally { if (N) N.mute = m; } };
+if (typeof NET !== 'undefined') for (const k of ['impact', 'freeze', 'zoom', 'speed', 'whip', 'flash', 'slam']) {
+  const fn = CFX[k];
+  CFX[k] = function (...a) { const rec = NET.rec && !NET.mute, m = NET.mute; if (rec) { NET.ev.push(['x', k, JSON.stringify(a)]); NET.mute = true; } try { return fn.apply(CFX, a); } finally { NET.mute = m; } }; // (its own sounds ride along inside it)
 }
 
 // ===================== 12 BOOT + debug handle =====================

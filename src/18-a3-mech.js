@@ -468,7 +468,7 @@ class Mech3 {
   perfectDodge() {
     if (this === F.me) Medals.add('dodges');
     this.pdCd = 1.1; this.dashCd = 0; this.counterT = 0.7; this.addSync(10); this.stats.parries++;
-    F.banner('PERFECT DODGE!  J TO COUNTER', '#7ff', 1, this.seat); Sound.play('whoosh', 1.6); Sound.play('parry');
+    F.banner('PERFECT DODGE!  J TO COUNTER', '#7ff', 1, this.seat); Sound.play('whoosh', 1.6); Sound.play('parry'); if (this === F.me) CFX.mine(() => { CFX.zoom(0.7, 0.4); CFX.speed(0.45, { col: '#7ff' }); });
     for (let i = 0; i < 6; i++) FX3.puff(this.x - this.dashX * i * 26, this.y + 200 * this.d.scale, this.z - this.dashZ * i * 26, this.cols.glow, 26 - i * 3, 0.5); // after-images
     if (!F.net) { F.slow = 0.3; F.slowT = 0.45; } if (this === F.me && R3) R3.punch(0.6, 4);
   }

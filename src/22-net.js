@@ -412,6 +412,7 @@ const NETVIEW = {
       case 'r': this.radio(e[1], e[2] >= 0 ? { seat: e[2] } : null); break;
       case 'm': Music.play(e[1]); break;
       case 'l': World.lightning(); break;
+      case 'x': if (typeof CFX !== 'undefined' && CFX[e[1]]) { try { CFX[e[1]](...JSON.parse(e[2])); } catch (er) { } } break;
     }
   },
 };

@@ -219,7 +219,9 @@ function updateGame(dt) {
 function drawGame() {
   ctx.setTransform(RS, 0, 0, RS, 0, 0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if (typeof CFX !== 'undefined') CFX.frame(); // cinematic effects: timers + shader values for this frame
   if (Game.scene && Game.scene.draw) Game.scene.draw();
+  if (typeof CFX !== 'undefined') CFX.draw();  // impact ink, speed lines, name slams, lens flares
   if (Game.fade > 0.001) { ctx.fillStyle = `rgba(0,0,0,${Game.fade})`; ctx.fillRect(0, 0, W, H); }
   if (typeof drawToasts === 'function') drawToasts(); // medals earned
 }
