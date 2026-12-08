@@ -82,8 +82,8 @@ function drawRadioBox(f, M) { // the co-pilot / harbor control radio
   const r = f.radioCur;
   if (r) {
     const a = Math.min(1, r.age * 5, (r.life - r.age) * 3), lines = wrapLines(r.t, 380, 15);
-    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(4,12,20,0.78)'; ctx.fillRect(18, 74, 444, 30 + lines.length * 19); ctx.fillStyle = r.who === 'cmd' ? '#ffb347' : M.cols.glow; ctx.fillRect(18, 74, 4, 30 + lines.length * 19);
-    txt((r.who === 'cmd' ? '{o} ' : '{d} ') + r.sp, 32, 88, 12, r.who === 'cmd' ? '#ffb347' : M.cols.glow, 'left', FONT_M, 1, 2);
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(4,12,20,0.78)'; ctx.fillRect(18, 74, 444, 30 + lines.length * 19); const rc = r.who === 'cmd' ? '#ffb347' : r.who === 'doc' ? '#7dffc0' : M.cols.glow; ctx.fillStyle = rc; ctx.fillRect(18, 74, 4, 30 + lines.length * 19);
+    txt((r.who === 'pilot' ? '{d} ' : '{o} ') + r.sp, 32, 88, 12, rc, 'left', FONT_M, 1, 2);
     lines.forEach((l, i) => txt(l, 32, 108 + i * 19, 15, '#e8f4ff', 'left', FONT_M));
     ctx.restore();
   }

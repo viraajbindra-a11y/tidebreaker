@@ -24,6 +24,7 @@ const COCKPIT = {
   // ---------- is the cockpit on screen right now? ----------
   active(f) {
     const M = f.mech; if (!M || f.me !== M || f.photo || !R3 || !R3.on) return false;
+    if (f.cineCockpit) return true;                                                      // a story scene wants the inside view
     if (M.state === 'grabbed') { this.holdT = 0.45; return true; }                     // a monster has you: look it in the eye
     if (this.holdT > 0) return true;
     if (f.phase === 'intro' && M.state === 'drop') return true;                           // the drop is seen from inside
@@ -147,7 +148,7 @@ const COCKPIT = {
       txt('GRAPPLED  -  MASH TO BREAK FREE', W / 2, y + 20, 18, '#ff7070', 'center', FONT_D, 0.6 + 0.4 * p, 1); bar(W / 2 - 220, y + 36, 440, 10, clamp(1 - G.grabT / (G.mem.grabLen || 2), 0, 1), null, '#ffd23a'); } }
     if (fr < 0.3 && M.state !== 'ko' && Math.floor(t / 0.85) !== this.beat) { this.beat = Math.floor(t / 0.85); Sound.play('heartbeat'); }
     if (fr < 0.25 && M.state !== 'ko') { R3.redAlarm = Math.max(R3.redAlarm, 0.18 + 0.18 * Math.sin(t * 8)); if (Math.sin(t * 6) > 0) txtGlow('HULL CRITICAL', W / 2, H - 140, 20, '#fff', '#ff3b3b', 'center', FONT_D, 1, 4); }
-    if (f.phase === 'intro' && M.state === 'drop') this.drawBoot(f, M);
+    if ((f.phase === 'intro' || f.phase === 'cine') && M.state === 'drop') this.drawBoot(f, M);
     if (this.staticT > 0) { this.staticT -= 1 / 60; const a = Math.min(1, this.staticT) * 0.5; for (let i = 0; i < 70; i++) { const v = 200 + Math.floor(Math.random() * 55); ctx.fillStyle = `rgba(${v},${v},${v},${a * Math.random()})`; ctx.fillRect(Math.random() * W, Math.random() * H, 20 + Math.random() * 140, 1 + Math.random() * 2); } if (Math.sin(t * 20) > 0) txtGlow('COCKPIT BREACH — SYSTEMS REBOOTING', W / 2, H * 0.3, 24, '#fff', '#ff5a5a', 'center', FONT_D, 1, 3); }
     if (this.shatterT > 0) { this.shatterT -= 1 / 60; ctx.fillStyle = `rgba(255,255,255,${Math.max(0, this.shatterT)})`; ctx.fillRect(0, 0, W, H); }
     ctx.restore();

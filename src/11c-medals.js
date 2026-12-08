@@ -20,6 +20,7 @@ const MEDALS = [
   { id: 'forge', name: 'FORGED', desc: 'Save your own robot in the Mech Forge.' },
   { id: 'online', name: 'FRIENDS IN THE DEEP', desc: 'Finish an online match.' },
   { id: 'potato', name: 'SPUD PILOT', desc: 'Win a fight in POTATO graphics.' },
+  { id: 'reflex', name: 'QUICK REFLEXES', desc: 'Get PERFECT on 10 story quick-time events.', stat: 'qtePerfect', need: 10 },
 ];
 const TOASTS = [];
 const Medals = {
@@ -79,7 +80,7 @@ class MedalsScene {
     drawHangar(this.t); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H);
     txtGlow('MEDALS', W / 2, 62, 48, '#fff', '#ffd23a', 'center', FONT_D, 1, 8);
     txt(Medals.count() + ' / ' + MEDALS.length + ' EARNED', W / 2, 102, 14, '#ffd23a', 'center', FONT_M, 1, 4);
-    const cols = 3, cw = 400, ch = 86, x0 = W / 2 - cols * cw / 2, y0 = 126;
+    const cols = 3, cw = 400, ch = Math.min(86, Math.floor((H - 150) / Math.ceil(MEDALS.length / cols))), x0 = W / 2 - cols * cw / 2, y0 = 126;
     MEDALS.forEach((m, i) => {
       const cx = x0 + (i % cols) * cw, cy = y0 + Math.floor(i / cols) * (ch + 2), got = Medals.has(m.id);
       ctx.fillStyle = got ? 'rgba(40,34,10,0.75)' : 'rgba(10,14,20,0.7)'; ctx.fillRect(cx + 6, cy, cw - 12, ch - 6); ctx.strokeStyle = got ? 'rgba(255,210,58,0.7)' : 'rgba(120,140,160,0.25)'; ctx.lineWidth = 1.5; ctx.strokeRect(cx + 6.5, cy + 0.5, cw - 13, ch - 7);

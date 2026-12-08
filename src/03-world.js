@@ -120,6 +120,7 @@ const World = {
       g.fillStyle = gr; g.fillRect(0, 0, W / 2, H / 2); this.vignette = c;
     }
     if (typeof Sound !== 'undefined') Sound.setRain(0.07 * this.env.rain);
+    if (typeof R3C !== 'undefined' && R3C) R3C.lights = 1; // a story scene may have blacked the city out
     if (R3 && R3.on) R3.setEnv(name);
   },
   buildSkyline(name) {

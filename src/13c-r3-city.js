@@ -118,6 +118,7 @@ var R3C = null;
   }
   R3C = {
     U, mat, BSet, recipe, PAL,
-    update(t, env) { U.uTime.value = t; U.uNight.value = env ? (env.day ? 0.05 : env.sun ? 0.35 : 1) : 1; },
+    lights: 1, // story scenes black the city out (0) and switch it back on (1)
+    update(t, env) { U.uTime.value = t; U.uNight.value = (env ? (env.day ? 0.05 : env.sun ? 0.35 : 1) : 1) * this.lights; },
   };
 })();

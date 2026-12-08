@@ -202,7 +202,7 @@ var R3W = null;
       R.root.rotation.y = opts.spin === false ? 0.35 : t * 0.45; room.userData.pad.position.x = room.userData.rim.position.x = x;
       for (const s of room.userData.spots) s.target.position.set(x, 150, 0);
       updateParts(1 / 60);
-      R3.setView(opts.cx !== undefined ? opts.cx : x, 220, 920, 0.12, 0.1, 6); R3.snapView();
+      const v = opts.view; R3.setView(v ? v[0] : opts.cx !== undefined ? opts.cx : x, v ? v[1] : 220, v ? v[2] : 920, v ? v[3] : 0.12, v ? v[4] : 0.1, 6); R3.snapView();
       R3.shadowAt(x, 200, 0, 480, 0.55, 1.4, 0.9); sweep(); R3.r.setClearColor(0x05080d, 1); R3.render();
     },
     renderKaijuShowroom(k, t, opts = {}) { // a monster standing on the hangar pad (character select)

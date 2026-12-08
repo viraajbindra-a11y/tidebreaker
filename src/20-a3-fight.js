@@ -89,6 +89,7 @@ class Fight3 extends Fight {
     if (this.retry) { this.it = 0.9; for (const M of this.mechs) M.dropT = 0.9; }
     this.knid = 0; for (const K of this.kaijus) K.nid = ++this.knid;
     COCKPIT.reset();
+    if (typeof STORY3 !== 'undefined') STORY3.fightEnter(this);
   }
   // ---------------- who is fighting ----------------
   setupRoster() {
@@ -171,7 +172,7 @@ class Fight3 extends Fight {
     if (mine && R3 && R3.on) { if (pow >= 1.15) R3.ripple(pt.x, pt.y, pt.z, pow * 0.8); R3.punch(pow * 0.3, -pow * 1.8); if (atk.breaker || pow >= 1.6) R3.impactT = 0.09; } // heavy hits warp the air
     if (atk.breaker) { this.banner('BREAKER!', '#ffd23a'); FX3.shock(pt.x, pt.y, pt.z, 220, '#ffd23a'); }
   }
-  shockArc(pt) { if (!pt) return; FX3.sparks(pt.x, pt.y, pt.z, 6, '#9ff', 10); const K = pt.K || this.kaiju; if (kaijuLive(K) && chance(0.35)) { K.hp -= 3; this.popup('ZAP', pt.x + 20, pt.y + 60, pt.z, '#9ff', 18); if (K.hp <= 0) { K.hp = 0; K.die(); } } }
+  shockArc(pt) { if (!pt) return; FX3.sparks(pt.x, pt.y, pt.z, 6, '#9ff', 10); const K = pt.K || this.kaiju; if (kaijuLive(K) && !(K.inv > 0) && chance(0.35)) { K.hp -= 3; this.popup('ZAP', pt.x + 20, pt.y + 60, pt.z, '#9ff', 18); if (K.hp <= 0) { K.hp = 0; K.die(); } } }
   crawlerPop(p, by) { FX3.blood(p.x, p.y + 20, p.z, 14, p.col); FX3.flash(p.x, p.y + 20, p.z, 60, p.col); Sound.play('hit', 0.5); const M = by || this.mech; if (M && M.addSync) M.addSync(3); }
   onPickup(M) { if (!this.saidPick && (!M || M === this.mech)) { this.saidPick = true; this.radio('pickup3'); } }
   onMechHit(r, atk, M) {
@@ -184,7 +185,7 @@ class Fight3 extends Fight {
     if (r === 'grab') { this.banner('MASH TO BREAK FREE!', '#ff6a6a', 1.2, M.seat); this.radio('grab', M); }
   }
   onSyncFull(M) { M = M || this.mech; this.banner('SYNC 100%', '#7ff', 1.2, M.seat); this.radio('sync3', M); if (M === this.me) Sound.play('ultStart'); }
-  onPhase(p, K) { this.radio(p >= 3 ? 'phase3' : 'phase2'); Music.intensity = p - 1; this.banner((this.kaijus.length > 1 && K ? K.name + ': ' : '') + (p >= 3 ? 'FINAL FURY' : 'ENRAGED'), '#ff5a5a'); World.flash = 0.5; }
+  onPhase(p, K) { this.radio(p >= 3 ? 'phase3' : 'phase2'); Music.intensity = p - 1; this.banner((this.kaijus.length > 1 && K ? K.name + ': ' : '') + (p >= 3 ? 'FINAL FURY' : 'ENRAGED'), '#ff5a5a'); World.flash = 0.5; if (this.storyPhase) this.storyPhase(p, K); }
   onKaijuDead(K) {
     K = K || this.kaiju; if (this.finisher && this.finisher.K === K) this.finisher = null;
     if (this.ult && this.ult.K === K) this.ult.K = null;
@@ -247,7 +248,7 @@ class Fight3 extends Fight {
     Cam.update(rdt, Cam.x, 1);
     if (this.hitstop > 0) { this.hitstop -= rdt; return; }
     const dt = rdt * this.slow;
-    for (const E of this.mechs.concat(this.kaijus)) if (E.ctl && E.ctl.step) E.ctl.step(); // friends' / bots' buttons for this step
+    for (const E of this.mechs.concat(this.kaijus)) { if (E.ctl && E.ctl.step) E.ctl.step(); if (E.cineCtl) E.cineCtl.step(); } // friends' / bots' buttons for this step
     if (this.bots) this.bots(dt);
     updateP3(dt);
     if (this.phase === 'intro') this.updateIntro(dt);
@@ -268,6 +269,7 @@ class Fight3 extends Fight {
       if (!this.trainAtk && K.state === 'idle') K.aiT = Math.max(K.aiT, 0.5);
       if (K.hp < K.maxHp * 0.1 && K.state === 'idle') { K.hp = K.maxHp; this.popup('RESET', K.x, 420, K.z, '#7ff', 30); }
     }
+    if (this.cine) { this.cine.step(rdt); if (this.cine && this.cine.done) this.cine = null; } // a story scene is running
     this.kaiju = this.focusK();
     this.updateCamYaw(rdt);
   }
@@ -319,6 +321,7 @@ class Fight3 extends Fight {
     if (ks.every(K => K.state !== 'hidden' && K.state !== 'emerge') && this.it > 2.5) { this.phase = 'fight'; this.controlsLocked = false; this.banner('ENGAGE!', '#ffd23a', 1.3); Sound.play('confirm'); this.radio(this.double ? 'double' : 'start'); }
   }
   updateOutro(rdt) {
+    if (this.storyOutro && this.storyOutro(rdt)) return;
     this.outT += rdt; const M = this.mech;
     if (this.phase === 'won') {
       if (this.outT > 1.8) for (const m of this.mechs) if (m.state !== 'win' && m.state !== 'ko' && !m.gone) m.set('win');

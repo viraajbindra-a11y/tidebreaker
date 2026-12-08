@@ -238,7 +238,7 @@ const NET = {
   for (const k of Object.keys(FX3)) { const fn = FX3[k]; FX3[k] = function (...a) { if (NET.rec && !NET.mute && !NET.depth) NET.ev.push(['f', k].concat(a.map(netNum))); NET.depth++; try { return fn.apply(this, a); } finally { NET.depth--; } }; }
   const sp = Sound.play; Sound.play = function (n, a, b) { if (NET.rec && !NET.mute) NET.ev.push(['s', n, netNum(a), netNum(b)]); return sp.call(Sound, n, a, b); };
   const cs = Cam.shake; Cam.shake = function (a) { if (NET.rec && !NET.mute) NET.ev.push(['c', netNum(a)]); return cs.call(Cam, a); };
-  const mp = Music.play; Music.play = function (n) { if (NET.rec && Music.cur !== n) NET.ev.push(['m', n]); return mp.call(Music, n); };
+  const mp = Music.play; Music.play = function (n, o) { const was = Music.cur, r = mp.call(Music, n, o); if (NET.rec && Music.cur && Music.cur !== was) NET.ev.push(['m', Music.cur]); return r; }; // friends get the track that actually plays (e.g. 'fight' -> 'fight_storm')
   const wl = World.lightning; World.lightning = function (f) { if (NET.rec) NET.ev.push(['l']); return wl.call(World, f); };
   const P = Fight3.prototype, bn = P.banner, pu = P.popup, ra = P.radio;
   P.banner = function (t, col, life, seat) { if (NET.rec && !NET.mute) NET.ev.push(['b', t, col || '#fff', netNum(life === undefined ? 1.2 : life), seat === undefined ? null : seat]); return bn.call(this, t, col, life, seat); };

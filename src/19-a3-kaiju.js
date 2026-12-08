@@ -97,11 +97,13 @@ class Kaiju3 {
     if (this.mem.hwT > 0) { this.mem.hwT -= dt; if (this.mem.hwT <= 0) this.mem.hw = 0; }
     if (this.state !== 'stagger' && this.poise < this.maxPoise && this.poise < 5000) this.poise = Math.min(this.maxPoise, this.poise + dt * this.maxPoise * 0.1);
     if (this.d3.passive) this.d3.passive(this, dt);
+    if (this.cineAnim) for (const k in this.cineAnim) { const v = this.cineAnim[k]; this.a[k] = damp(this.a[k] || 0, v[0], v[1], dt); } // a story scene posing it
     const rel = this.rel(), gap = this.gap();
     if (this.state === 'idle' && !this.player && !M.phantom && Math.abs(rel) > 2.0 && gap < 260) this.behindT += dt; else this.behindT = Math.max(0, this.behindT - dt * 2);
     switch (this.state) {
       case 'emerge': (this.d3.emerge || emerge3)(this, dt); break;
       case 'idle': {
+        if (this.cineHold) { this.set('cine'); break; } // a story scene has it
         if (this.player) { this.pkIdle(dt); break; }
         if (M.phantom) { this.wander(dt); break; }
         this.track(dt);
@@ -171,11 +173,19 @@ class Kaiju3 {
         }
         break;
       }
+      case 'cine': { // a story scene is moving this monster (no AI)
+        const G = this.cineGo;
+        if (G) { const dx = G.x - this.x, dz = G.z - this.z, d = Math.hypot(dx, dz); if (d > 30) { this.yaw = turnTo(this.yaw, yawTo(dx, dz), (this.cineTurn || 2.6) * dt); const s = Math.min(G.sp, d * 2.5); approach2(this, dx / d * s, dz / d * s, 1100 * dt); } else { approach2(this, 0, 0, 1100 * dt); this.cineGo = null; } }
+        else approach2(this, 0, 0, 800 * dt);
+        const T = this.cineFace; if (T && !G) this.yaw = turnTo(this.yaw, yawTo((T.x !== undefined ? T.x : T[0]) - this.x, (T.z !== undefined ? T.z : T[1]) - this.z), (this.cineTurn || 2.6) * dt);
+        const sp = Math.hypot(this.vx, this.vz); if (sp > 20) { this.walkD += sp * dt; this.a.walk += sp * dt * 0.03; if (Math.abs(this.y) < 60) this.stepFx(); }
+        break;
+      }
       case 'dead': if (this.d3.death) this.d3.death(this, dt); else this.deathAnim(dt); break;
       case 'emote': this.pkEmote(dt); break; // a player monster roaring / stomping / spinning / resting
       case 'ultstun': approach2(this, 0, 0, 2000 * dt); this.a.lean = damp(this.a.lean, -0.2, 5, dt); if (this.y > 0) this.y = Math.max(0, this.y - dt * 500); break;
     }
-    if (this.y < 0 && this.state !== 'move' && this.state !== 'thrown' && this.state !== 'emerge' && this.state !== 'dead' && this.state !== 'hidden') { this.y = Math.min(0, this.y + dt * 600); if (this.a.dive) this.a.dive = Math.max(0, this.a.dive - dt * 3); } // resurface if a dive was interrupted
+    if (this.y < 0 && this.state !== 'move' && this.state !== 'thrown' && this.state !== 'emerge' && this.state !== 'dead' && this.state !== 'hidden' && this.state !== 'cine') { this.y = Math.min(0, this.y + dt * 600); if (this.a.dive) this.a.dive = Math.max(0, this.a.dive - dt * 3); } // resurface if a dive was interrupted
     this.x += this.vx * dt; this.z += this.vz * dt;
     F.boundK(this);
     for (const K2 of F.kaijus) if (K2 !== this && kaijuLive(K2) && Math.abs(K2.y - this.y) < 150 && this.state !== 'held' && this.state !== 'thrown' && K2.state !== 'held' && K2.state !== 'thrown') { const bx = this.x - K2.x, bz = this.z - K2.z, e = Math.hypot(bx, bz) || 1, mn = (this.rad + K2.rad) * 0.85; if (e < mn) { const push = (mn - e) * 0.5; this.x += bx / e * push; this.z += bz / e * push; } } // monsters shoulder past each other
@@ -256,7 +266,7 @@ class Kaiju3 {
     } else { this.vx += kx * (atk.kb || 60) * 0.15; this.vz += kz * (atk.kb || 60) * 0.15; }
     return true;
   }
-  die() { if (this.grabbed) { const M = this.grabbed; this.grabbed = null; if (M.state === 'grabbed') { M.grabber = null; M.set('idle'); } } this.move = null; this.set('dead'); this.tele = 0; this.warn = null; this.vx = 0; this.vz = 0; this.mem.m = {}; if (F.beam3 && F.beam3.K === this) F.beam3 = null; if (F.abyss && F.abyss.K === this) F.abyss = null; F.onKaijuDead(this); }
+  die() { if (!this.spared && F.spareK && F.spareK(this)) return; if (this.grabbed) { const M = this.grabbed; this.grabbed = null; if (M.state === 'grabbed') { M.grabber = null; M.set('idle'); } } this.move = null; this.set('dead'); this.tele = 0; this.warn = null; this.vx = 0; this.vz = 0; this.mem.m = {}; if (F.beam3 && F.beam3.K === this) F.beam3 = null; if (F.abyss && F.abyss.K === this) F.abyss = null; F.onKaijuDead(this); }
   deathAnim(dt) {
     this.a.jaw = damp(this.a.jaw, 1, 3, dt); this.a.lean = damp(this.a.lean, -0.5, 1.5, dt);
     if (this.y > 0 && this.st < 1.2) this.y = Math.max(0, this.y - dt * 700);

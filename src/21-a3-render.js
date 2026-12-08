@@ -194,6 +194,7 @@ var R3A = null;
   function cameraWant(f) {
     const me = f.me || f.mech;
     if (f.photo) return f.photo;
+    if (f.cine && f.cine.camOn && f.cine.camNow) return f.cine.camNow; // a story scene is framing the shot
     if (COCKPIT.active(f)) { const c = COCKPIT.cam(f); if (c) return c; } // inside the robot's head
     if (me && me.team === 'kaiju') return kaijuCam(f, me);
     const M = me, K = f.kaiju;
@@ -337,7 +338,7 @@ var R3A = null;
       for (const m of f.mechs) if (!m.gone) { const R = R3M.sync(m); W3.own(m, R.root); if (R.head) R.head.visible = !(ck && m === f.mech); if (ck && m === f.mech && m.state === 'grabbed') R.root.visible = false; } // hide our own head from the inside (and the whole body while a monster has us: first person)
       for (const k of f.kaijus) if (k.state !== 'hidden' && !k.gone) W3.own(k, R3K.sync(k).root);
       if (f.drawWorld) f.drawWorld(rdt);
-      drawProps(f, rdt); drawItems(f); drawProjs(f); drawHazards(f); drawWaves(f); drawBeam(f); drawDecals(f);
+      drawProps(f, rdt); drawItems(f); drawProjs(f); drawHazards(f); drawWaves(f); drawBeam(f); if (!f.cine) drawDecals(f);
       if (f.supply && f.supply.heli) drawHeli(f.supply.heli);
       if (f.pods) for (const p of f.pods) { const g = W3.obj(p, () => { const o = new THREE.Group(); const a = R3M.mesh(R3W.SPH, R3M.STD(0xdde3ea, 0.4, 0.3)); a.scale.setScalar(13); o.add(a); const b = R3M.mesh(R3W.SPH, R3W.ADD(0xffb347, 0.7)); b.scale.setScalar(28); o.add(b); return o; }); g.position.set(p.x, p.y, p.z); }
       const t = World.t, foam = (i, x, z, w, on) => { const fm = R3.foam[i]; fm.visible = on; if (!on) return; const s = w * (1 + Math.sin(t * 3 + i) * 0.06); fm.position.set(x, seaY3(x, z, t) + 2, z); fm.scale.set(s, s, 1); fm.material.opacity = 0.35 + 0.1 * Math.sin(t * 4 + i); };
@@ -348,10 +349,11 @@ var R3A = null;
       let kc; // the helicopter spotlights find the monster you are fighting (or, when you ARE the monster, the robot you are fighting)
       if (me && me.team === 'kaiju') { const T = me.lockOn && mechLive(me.tgt) ? me.tgt : nearestOf(f.mechs.filter(mechLive), me.x, me.z, 2600); kc = T ? T.center() : { x: me.x + a3f(f.camYaw)[0] * 900, y: 150, z: me.z + a3f(f.camYaw)[1] * 900 }; }
       else kc = K && K.state !== 'hidden' && kaijuLive(K) ? K.aimPoint() : { x: me.x, y: 250, z: me.z };
-      R3.focusSpots3(kc.x, kc.y, kc.z); for (const h of R3.helis) if (h.spot) h.spot.intensity = (ck ? 0.55 : 1.8) * (R3.expo || 1); // up close (cockpit) the searchlights would wash the monster out
+      R3.focusSpots3(kc.x, kc.y, kc.z); for (const h of R3.helis) if (h.spot) h.spot.intensity = (ck ? 0.55 : f.cine ? 0.55 : 1.8) * (R3.expo || 1); // (story scenes frame their own shots: the searchlights would wash the robot out) // up close (cockpit) the searchlights would wash the monster out
       if (ck) R3.glare = 0.45; // the visor filters glare: the moon or sun low ahead would wash out the glass
       if (ck && f.mech.state === 'grabbed') R3.expoWant = 0.7; // its face fills the glass: the exposure drops so the jaws don't blow out to white
       const gk = K && kaijuLive(K) ? K : null, bc = R3.parseCol(gk ? gk.def.blood : '#000000'); R3.seaMat.uniforms.uGlowPos.value.set(gk ? gk.x : 0, 0, gk ? gk.z : 0); R3.seaMat.uniforms.uGlowCol.value.setRGB(bc[0] * 0.08, bc[1] * 0.08, bc[2] * 0.08);
+      if (f.seaGlow) { const g = f.seaGlow, c = R3.parseCol(g.col); R3.seaMat.uniforms.uGlowPos.value.set(g.x, 0, g.z); R3.seaMat.uniforms.uGlowCol.value.setRGB(c[0] * g.k, c[1] * g.k, c[2] * g.k); } // something glowing under the water (story scenes)
       const env = R3.env || ENVS.harbor, sd = R3.skyMat.uniforms.uSunDir.value; if (env.sunDir) sd.set(...env.sunDir).normalize(); else sd.set(env.sun ? 0.2 : 0.3, env.sun ? 0.06 : 0.16, -1).normalize(); R3.seaMat.uniforms.uLight.value.copy(sd); R3.seaMat.uniforms.uSpec.value = env.day ? 0.8 : 0.55; R3.skyMat.uniforms.uSun.value = env.sun ? 1.1 : 0.3; // the moon hangs low over the skyline
       updateCamera(f, rdt); W3.sweep();
       { // key light + shadows: high above, off to one side of the camera, framing both fighters

@@ -123,9 +123,9 @@ class Fight {
   hazard(h) { h.t = 0; h.fired = false; this.hazards.push(h); }
   spawnWave(K, dir) { this.projs.push({ own: 'kaiju', kind: 'wave', x: K.x + dir * K.face * 200, y: WATER, vx: dir * K.face * 640, vy: 0, r: 44, dmg: 12, kb: 320, blockable: false, down: true, life: 3.2, col: K.def.blood }); }
   radio(key) {
-    const lines = RADIO[key]; if (!lines) return;
-    const [who, text] = pick(lines); const sp = who === 'cmd' ? 'HARBOR CONTROL' : this.mech.d.copilot;
-    const t = text.replace('{P}', Run.pilot || 'PILOT');
+    const lines = (this.radioSet && this.radioSet[key]) || RADIO[key]; if (!lines) return; // story chapters have their own chatter
+    const [who, text] = pick(lines); const sp = who === 'cmd' ? 'HARBOR CONTROL' : who === 'doc' ? 'DR. MAREN' : this.mech.d.copilot;
+    const t = typeof storyText === 'function' ? storyText(text) : text.replace('{P}', Run.pilot || 'PILOT');
     if (this.radioQ.length > 2) this.radioQ.shift();
     this.radioQ.push({ who, sp, t, life: 3.4 + t.length * 0.02 });
   }

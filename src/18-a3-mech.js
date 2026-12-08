@@ -57,14 +57,14 @@ class Mech3 {
     this.dashCd = (this.d.fast ? 0.45 : 0.75) * this.mods.dashCd; FX3.splash(this.x, this.z, 14, 0.7);
   }
   update(dt) {
-    const C = this.ctl || LocalCtl, s = this.d.scale;
+    const C = this.cineCtl || this.ctl || LocalCtl, s = this.d.scale;
     this.st += dt; this.counterT = (this.counterT || 0) - dt; this.flashT -= dt; this.pdCd = (this.pdCd || 0) - dt;
     if (this.flowT > 0) { this.flowT -= dt; if (chance(0.5)) { const [hx, hz] = this.local(60 * this.d.scale, (chance(0.5) ? 1 : -1) * 60 * this.d.scale); FX3.puff(hx, this.y + rand(150, 280) * this.d.scale, hz, this.cols.glow, 10, 0.35); } if (this.flowT <= 0 && this === F.me && R3) R3.caBase = 0; } this.inv -= dt; this.dashCd -= dt; this.blockT += dt; this.bufT -= dt; this.chainT -= dt; this.engageT = (this.engageT || 0) - dt;
     if (this.chainT <= 0) this.chain = 0;
     if (this.bufT <= 0) this.buf = null;
     if (this.state !== 'ko') this.energy = Math.min(100, this.energy + dt * 7 * this.mods.regen);
     if (this.mods.heal && this.state !== 'ko' && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + dt * this.mods.heal);
-    const lock = F.controlsLocked || this.frozen, ctl = lock ? {} : {
+    const lock = (F.controlsLocked && !this.cineCtl) || this.frozen, ctl = lock ? {} : {
       block: C.held('block'), blockP: C.hit('block'), punch: C.hit('punch'), rocketH: C.held('rocket'), rocketP: C.hit('rocket'), rocketR: C.up('rocket'),
       weapon: C.hit('weapon'), dash: C.hit('dash'), ult: C.hit('ult'), grab: C.hit('grab'), kick: C.hit('kick'), target: C.hit('target'),
       emote: EMOTES3.findIndex(e => C.hit(e)),
@@ -261,6 +261,12 @@ class Mech3 {
       }
       case 'win': target = P({ aN: 2.95, eN: 0.25, lean: -0.06, head: -0.15, crouch: 0, aF: 0.4, eF: 1.6, glow: 0.6 }); approach2(this, 0, 0, 1200 * dt); this.legYaw = damp(this.legYaw, 0, 6, dt); break;
       case 'drop': target = this.tpose; break;
+      case 'cine': { // a story scene is posing this robot
+        approach2(this, 0, 0, 2400 * dt); this.legYaw = damp(this.legYaw, 0, 8, dt);
+        const cp = this.cinePose; target = typeof cp === 'function' ? cp(this.st, this) : (cp || POSE0);
+        const T = this.cineFace; if (T) this.yaw = turnTo(this.yaw, yawTo((T.x !== undefined ? T.x : T[0]) - this.x, (T.z !== undefined ? T.z : T[1]) - this.z), 3 * dt);
+        break;
+      }
     }
     // physics: move, stay inside the buoys, don't walk through the monster or the scenery
     this.x += this.vx * dt; this.z += this.vz * dt;
