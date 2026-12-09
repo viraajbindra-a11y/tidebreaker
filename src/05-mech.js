@@ -9,7 +9,8 @@ const MOVES = {
     keys: [[0, P({ aN: 0.2, eN: 2.3, crouch: 34, lean: 0.2 })], [0.14, P({ aN: 2.75, eN: 0.35, crouch: -8, lean: -0.16, head: -0.2, hN: 0.3 })], [0.27, P({ aN: 2.85, eN: 0.3, crouch: -6, lean: -0.18, head: -0.2 })], [0.56, POSE0]] },
 };
 const PARRY_WIN = 0.2;
-const WCOST = { aegis: 38, anvil: 45, kestrel: 30, solaris: 40 };
+const WCOST = { aegis: 38, anvil: 45, kestrel: 30, solaris: 40, orca: 34, halberd: 30, tempest: 44 };
+const FLAT_KIND = { orca: 'aegis', halberd: 'kestrel', tempest: 'solaris' }, FLAT_ULT = { orca: 'anvil', halberd: 'aegis', tempest: 'solaris' }; // the flat (no-WebGL) game reuses the closest move
 Object.assign(MOVES, { // swings while holding a ship or container
   swing1: { dur: 0.5, act: [0.1, 0.22], cancel: 0.27, dmg: 9, kb: 120, poise: 14, y: [-400, -60], step: 30,
     keys: [[0, P({ aN: -0.7, eN: 0.35, lean: -0.12, crouch: 16 })], [0.12, P({ aN: 1.95, eN: 0.12, lean: 0.32, crouch: 22, hN: 0.42, kN: 0.1, hF: -0.42 })], [0.24, P({ aN: 2.05, eN: 0.12, lean: 0.3, crouch: 22, hN: 0.42, hF: -0.42 })], [0.5, P({ aN: 0.5, eN: 1.3 })]] },
@@ -22,6 +23,7 @@ Object.assign(MOVES, { // swings while holding a ship or container
 class Mech {
   constructor(id, mods = {}) {
     const d = this.d = MECHS[id]; this.id = id; this.wk = d.wkind || id; this.uk = d.ukind || id;
+    this.wk = FLAT_KIND[this.wk] || this.wk; this.uk = FLAT_ULT[this.uk] || this.uk;
     this.mods = Object.assign({ dmg: 1, hull: 1, regen: 1, sync: 1, dashCd: 1, cost: 1, heal: 0, shock: 0, armor: 1, rocket: 1 }, mods);
     this.maxHp = Math.round(d.hull * this.mods.hull); this.hp = this.maxHp;
     this.x = 470; this.face = 1; this.vx = 0; this.yOff = 0; this.bob = 0;

@@ -143,12 +143,12 @@ class Fight3 extends Fight {
   radio(key, who) { if (!this.mech || (who && who.seat !== undefined && who.seat !== this.mySeat)) return; super.radio(key); } // radio chatter is for robot pilots
   popup(t, x, y, z, col, size = 24) { this.pops.push({ t: String(t), x, y, z, col, size, life: 0.9 }); if (this.pops.length > 30) this.pops.shift(); }
   // ---------------- hits ----------------
-  hitKaiju(sph, atk) { // sph: attack sphere {x,y,z,r}; returns the impact point (with .K = the monster hit)
+  hitKaiju(sph, atk, skip) { // sph: attack sphere {x,y,z,r}; returns the impact point (with .K = the monster hit); skip: monsters already cut
     let any = null;
     for (const p of this.projs) if (p.kind === 'crawler' && !p.dead && !(p.delay > 0) && Math.hypot(p.x - sph.x, p.z - sph.z) < sph.r + p.r && sph.y < p.y + sph.r + 200) { p.dead = true; this.crawlerPop(p, atk.by); any = { x: p.x, y: p.y + 20, z: p.z }; }
     const team = atk.by && atk.by.team;
     for (const K of this.kaijus) {
-      if (!kaijuLive(K) || K.team === team || K.state === 'held') continue;
+      if (!kaijuLive(K) || K.team === team || K.state === 'held' || (skip && skip.has(K))) continue;
       for (const hb of K.hurtSpheres()) {
         const dx = hb.x - sph.x, dy = hb.y - sph.y, dz = hb.z - sph.z, d = Math.hypot(dx, dy, dz);
         if (d >= hb.r + sph.r) continue;
@@ -162,7 +162,7 @@ class Fight3 extends Fight {
     return any;
   }
   impact(pt, atk, K) {
-    K = K || pt.K || this.kaiju; const pow = ({ rocket: 1.6, upper: 1.15, ult: 1.5, plasma: 1.2, swing: 1.3, thrown: 1.8, lance: 1.1, crash: 1.4, slam: 1.5, kick: 1.3, dash: 1.3, counter: 1.7, throw: 1.9 })[atk.kind] || 0.8, dx = atk.dx || 0, dz = atk.dz || 0;
+    K = K || pt.K || this.kaiju; const pow = ({ rocket: 1.6, upper: 1.15, ult: 1.5, plasma: 1.2, swing: 1.3, thrown: 1.8, lance: 1.1, harpoon: 1.2, glaive: 1.0, crash: 1.4, slam: 1.5, kick: 1.3, dash: 1.3, counter: 1.7, throw: 1.9 })[atk.kind] || 0.8, dx = atk.dx || 0, dz = atk.dz || 0;
     const mine = !atk.by || atk.by === this.me || K === this.me;
     this.hitstop = Math.max(this.hitstop, (atk.breaker ? 0.16 : pow > 1.4 ? 0.11 : pow > 1 ? 0.075 : 0.05) * (mine ? 1 : 0.5));
     FX3.blood(pt.x, pt.y, pt.z, Math.round(8 * pow), K.def.blood, dx, dz);
@@ -368,13 +368,35 @@ class Fight3 extends Fight {
     const r = best.K.takeHit({ dmg: p.dmg, kb: p.kb, poise: p.poise, dx: p.dx, dz: p.dz, kind: 'lance', by: p.by }, pt);
     if (r && r !== 'immune') { this.impact(pt, { kind: 'lance', dx: p.dx, dz: p.dz, by: p.by }, best.K); if (p.by && p.by.addSync) p.by.addSync(2); }
   }
+  harpoonPull(p, pt) { // the harpoon bites: a short stagger, and the monster is reeled in toward the robot that fired it
+    const K = pt.K, M = p.by; FX3.sparks(pt.x, pt.y, pt.z, 16, p.col, 12); FX3.flash(pt.x, pt.y, pt.z, 120, p.col); Sound.play('clang', 1.1); Sound.play('servo');
+    if (!M || !kaijuLive(K) || K.inv > 0 || ['ultstun', 'phase', 'emerge', 'cine', 'grab', 'held'].includes(K.state)) return;
+    const dx = M.x - K.x, dz = M.z - K.z, d = Math.hypot(dx, dz) || 1, gap = d - K.rad - M.rad;
+    if (K.state !== 'stagger') K.stagger(0.55);
+    if (gap > 60) { const sp = Math.min(1100, gap * 1.9); K.vx = dx / d * sp; K.vz = dz / d * sp; }
+    if (M === this.me) { this.banner('HOOKED!', p.col, 0.9, M.seat); CFX.mine(() => CFX.zoom(0.5, 0.25)); }
+  }
+  glaiveStep(p, dt) { // a thrown glaive flies out to its range, then homes back to the thrower; it cuts each monster once per leg
+    const M = p.by;
+    if (!p.back) { p.gone += Math.hypot(p.vx, p.vy, p.vz) * dt; if (p.gone >= p.out) { p.back = 1; p.hitSet = null; Sound.play('whoosh', 0.8); } }
+    else { if (!M || M.gone) { p.dead = true; return; } const dx = M.x - p.x, dy = M.y + 270 * M.d.scale - p.y, dz = M.z - p.z, d = Math.hypot(dx, dy, dz) || 1; if (d < 120) { p.dead = true; FX3.flash(p.x, p.y, p.z, 70, p.col); Sound.play('clang', 0.5); return; } p.vx = dx / d * 2000; p.vy = dy / d * 2000; p.vz = dz / d * 2000; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    if (chance(0.7)) FX3.puff(p.x, p.y, p.z, p.col, 10, 0.2);
+    const hs = p.hitSet || (p.hitSet = new Set()), hl = Math.hypot(p.vx, p.vz) || 1, sph = { x: p.x, y: p.y, z: p.z, r: p.r }, atk = { dmg: p.dmg, kb: p.kb, poise: p.poise, dx: p.vx / hl, dz: p.vz / hl, kind: 'glaive', by: M };
+    const pt = this.hitKaiju(sph, atk, hs);
+    if (pt && pt.K) { hs.add(pt.K); FX3.sparks(pt.x, pt.y, pt.z, 14, p.col, 12); if (M && M.addSync) M.addSync(2); }
+    else if (!pt && this.hitWorld && !(p.wT > 0) && this.hitWorld(sph, atk)) p.wT = 0.3;
+    if (p.wT > 0) p.wT -= dt;
+  }
   updateProjs(dt) {
     const wt = World.t;
     for (const p of this.projs) {
       if (p.dead) continue;
       if (p.delay > 0) { p.delay -= dt; continue; }
       p.life -= dt; if (p.life <= 0) { p.dead = true; if (p.item) p.item.state = 'gone'; continue; }
-      if (p.kind === 'lance') { if (!p.done) { p.done = 1; this.lanceHit(p); } continue; }
+      if (p.kind === 'lance') { if (!p.done) { p.done = 1; if (!p.fx) this.lanceHit(p); } continue; }
+      if (p.fx) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; continue; } // a pure effect (an overdrive's light show): it moves, it hits nothing
+      if (p.kind === 'glaive') { this.glaiveStep(p, dt); continue; }
       if (p.g) p.vy += p.g * dt;
       if (p.home && p.own === 'mech') { let T = p.tgtK; if (!kaijuLive(T)) T = p.tgtK = nearestOf(this.kaijus.filter(kaijuLive), p.x, p.z, 2400);
         if (T) { const c = T.aimPoint(), dx = c.x - p.x, dy = c.y - p.y, dz = c.z - p.z, d = Math.hypot(dx, dy, dz) || 1, sp = Math.min(1100, Math.hypot(p.vx, p.vy, p.vz) + 600 * dt), k = Math.min(1, (p.life < 2.7 ? 5 : 1) * dt); let nx = p.vx / sp + (dx / d - p.vx / sp) * k, ny = p.vy / sp + (dy / d - p.vy / sp) * k, nz = p.vz / sp + (dz / d - p.vz / sp) * k; const n = Math.hypot(nx, ny, nz) || 1; p.vx = nx / n * sp; p.vy = ny / n * sp; p.vz = nz / n * sp; } }
@@ -389,13 +411,14 @@ class Fight3 extends Fight {
       if (this.projGone(p)) { p.dead = true; if (p.item) p.item.state = 'gone'; continue; }
       if (p.kind === 'glob' && p.vy < 0 && p.y < sy) { p.dead = true; FX3.splash(p.x, p.z, 12, 0.8); FX3.ring(p.x, p.z, p.splashR || 60, hexA(p.col, 0.7)); Sound.play('splash', 0.5); if (p.splashR) for (const M of this.mechs) if (mechLive(M) && Math.hypot(M.x - p.x, M.z - p.z) < p.splashR + M.rad) { p.dead = false; this.projHitMech(p, M); p.dead = true; } if (this.areaWorld) this.areaWorld({ s: 'circle', x: p.x, z: p.z, r: p.splashR || 60 }, { dmg: p.dmg }, p.by); continue; }
       if (p.own === 'mech') {
-        const hl = Math.hypot(p.vx, p.vz) || 1, atk = { dmg: p.dmg, kb: p.kb, poise: p.poise, dx: p.vx / hl, dz: p.vz / hl, kind: p.kind, breaker: p.breaker, by: p.by };
+        const hl = (Math.hypot(p.vx, p.vz) || 1) * (p.pull ? -1 : 1), atk = { dmg: p.dmg, kb: p.kb, poise: p.poise, dx: p.vx / hl, dz: p.vz / hl, kind: p.kind, breaker: p.breaker, by: p.by }; // a harpoon knocks its target TOWARD the shooter
         let pt = this.hitKaiju({ x: p.x, y: p.y, z: p.z, r: p.r }, atk);
         if (!pt && this.hitWorld) { const w = this.hitWorld({ x: p.x, y: p.y, z: p.z, r: p.r }, atk); if (w) pt = w; }
         if (pt) { p.dead = true; if (pt.K && p.by && p.by.addSync) p.by.addSync(2);
           if (p.kind === 'missile') { FX3.flash(p.x, p.y, p.z, 80, '#ffb347'); FX3.smoke(p.x, p.y, p.z, 3); Sound.play('boom', 0.4); }
           if (p.kind === 'plasma') { FX3.shock(p.x, p.y, p.z, 160, p.col); FX3.sparks(p.x, p.y, p.z, 20, p.col, 12); }
           if (p.kind === 'orb') { FX3.shock(p.x, p.y, p.z, 140, p.col); }
+          if (p.kind === 'harpoon' && pt.K) this.harpoonPull(p, pt);
           if (p.kind === 'thrown') { const it = p.item; it.state = 'gone'; this.items = this.items.filter(x => x !== it); FX3.debris(p.x, p.y, p.z, 22, it.col); FX3.debris(p.x, p.y, p.z, 10, '#2a2f38'); FX3.smoke(p.x, p.y, p.z, 8, 'rgba(60,60,66,0.6)', 1.3); Sound.play('boom', 1.2); this.banner(it.name + ' SMASH!', '#ffd23a'); } }
       } else {
         for (const M of this.mechs) if (Math.hypot(p.x - M.x, p.z - M.z) < p.r + M.rad && p.y > M.y - p.r && p.y < M.y + M.hgt + p.r) { this.projHitMech(p, M); if (p.dead) break; }

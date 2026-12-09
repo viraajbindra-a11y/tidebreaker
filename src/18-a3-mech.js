@@ -379,6 +379,36 @@ class Mech3 {
         FX3.flash(o.x, o.y, o.z, 120, this.cols.glow);
       }
       if (t >= 0.65) this.set('idle');
+    } else if (this.wk === 'orca') { // HARPOON: a tethered spear that drags the monster in
+      this.tpose = poseKeys([[0, P({ aN: 1.1, eN: 0.7, crouch: 8 })], [0.16, P({ aN: 1.57, eN: 0, lean: 0.08, glow: 0.5, hN: 0.3, hF: -0.3 })], [0.3, P({ aN: 1.62, eN: 0, lean: -0.04, glow: 1, hN: 0.3, hF: -0.3 })], [0.5, P({ aN: 1.1, eN: 0.9, aF: 0.9, eF: 1.3, lean: -0.24, crouch: 30 })], [0.85, POSE0]], t);
+      if (t < 0.4) this.tpose.aN += A;
+      if (t >= 0.24 && !this.fired) {
+        this.fired = 1; Sound.play('dart'); Sound.play('clang', 0.6); Cam.kick(0, 6);
+        const o = shoot(4 + 150 * Math.cos(A), 64, 280 + 150 * Math.sin(A), 2400);
+        F.projs.push(Object.assign(o, { own: 'mech', by: this, kind: 'harpoon', r: 26, dmg: 13 * pw, kb: 560, poise: 60, pull: 1, life: 0.75, col: this.cols.glow }));
+        FX3.flash(o.x, o.y, o.z, 70, this.cols.glow);
+      }
+      if (t >= 0.85) this.set('idle');
+    } else if (this.wk === 'halberd') { // GLAIVE THROW: a spinning blade that flies out and comes back
+      this.tpose = poseKeys([[0, P({ aN: 0.4, eN: 1.7, lean: -0.1, crouch: 12 })], [0.2, P({ aN: 2.3, eN: 0.4, lean: -0.16, glow: 0.6 })], [0.32, P({ aN: 1.25, eN: 0, lean: 0.24, glow: 1 })], [0.6, P({ aN: 1.05, eN: 0.4, lean: 0.1 })], [0.8, POSE0]], t);
+      if (t >= 0.28 && !this.fired) {
+        this.fired = 1; Sound.play('whoosh', 1.3); Cam.kick(0, 4);
+        const o = shoot(140, 70, 270, 1750);
+        F.projs.push(Object.assign(o, { own: 'mech', by: this, kind: 'glaive', r: 50, dmg: 11 * pw, kb: 90, poise: 24, life: 2.6, col: this.cols.glow, out: clamp(hd + 200, 520, 1500), gone: 0 }));
+      }
+      if (t >= 0.8) this.set('idle');
+    } else if (this.wk === 'tempest') { // RAIL CANNON: a short charge, then a piercing beam with heavy recoil
+      const ax = 26 + 200 * Math.cos(A), ay = 280 + 200 * Math.sin(A);
+      this.tpose = poseKeys([[0, P({ aN: 1.2, eN: 0.6, cannon: 0.4, crouch: 10 })], [0.2, P({ aN: 1.57, eN: 0, cannon: 1, glow: 0.5, lean: 0.04, crouch: 24, hN: 0.4, hF: -0.4 })], [0.55, P({ aN: 1.57, eN: 0, cannon: 1, glow: 1, lean: 0.04, crouch: 24, hN: 0.4, hF: -0.4 })], [0.66, P({ aN: 1.85, eN: 0, cannon: 1, glow: 0.2, lean: -0.22, crouch: 34, hN: 0.4, hF: -0.4 })], [1.0, P({ aN: 1.3, eN: 0.4, cannon: 0 })]], t);
+      if (t < 0.6) this.tpose.aN += A;
+      if (t > 0.18 && t < 0.56) { const [mx, mz] = this.local(ax * s, 64 * s); if (chance(0.6)) FX3.flash(mx, this.y + ay * s, mz, 40 + (t - 0.18) * 300, this.cols.glow, 0.05); if (this.fired === 0) { this.fired = -1; Sound.play('charge', 0.8); } }
+      if (t >= 0.56 && this.fired < 1) {
+        this.fired = 1; Sound.play('plasma'); Sound.play('boom', 0.9); Cam.shake(0.5); Cam.kick(0, 12); const f = a3f(this.yaw); this.vx = -f[0] * 460; this.vz = -f[1] * 460;
+        const o = shoot(ax, 64, ay, 1);
+        F.projs.push({ own: 'mech', by: this, kind: 'lance', x: o.x, y: o.y, z: o.z, x0: o.x, y0: o.y, z0: o.z, dx: o.vx, dy: o.vy, dz: o.vz, len: 3200, vx: 0, vy: 0, vz: 0, r: 42, w: 2.3, dmg: 36 * pw, kb: 260, poise: 70, life: 0.5, col: this.cols.glow });
+        FX3.flash(o.x, o.y, o.z, 220, this.cols.glow); FX3.shock(o.x, o.y, o.z, 220, this.cols.glow);
+      }
+      if (t >= 1.0) this.set('idle');
     } else {
       this.tpose = poseKeys([[0, P({ aF: 1.2, eF: 0.4 })], [0.1, P({ aF: 1.57, eF: 0, lean: 0.1, glow: 0.4 })], [0.45, P({ aF: 1.57, eF: 0, lean: 0.1 })], [0.6, POSE0]], t);
       if (t < 0.5) this.tpose.aF += A;
@@ -420,6 +450,41 @@ class Mech3 {
       if (t >= 1.6 && this.ultHits === 1) { this.ultHits = 2; F.ultHit(26 * pw, 160, null, true); FX3.embers(K.x, 200, K.z, 30, this.cols.accent); }
       if (t >= 1.75 && this.ultHits === 2) { this.ultHits = 3; F.ultHit(26 * pw, 420, 'FINISH'); }
       if (t >= 2.3) { this.y = 0; this.mem1 = 0; this.endUlt(); }
+    } else if (this.uk === 'orca') { // BREACHING SLAM: dive under, erupt beneath the monster, then hammer it into the sea
+      const live = K && !K.ghost && kaijuLive(K);
+      if (t < 0.35) { this.tpose = P({ crouch: 60, lean: 0.55, aN: 0.3, aF: 0.3 }); this.y = -easeIn(t / 0.35) * 330; approach2(this, 0, 0, 4000 * dt); if (!this.mem1) { this.mem1 = 1; FX3.splash(this.x, this.z, 70, 2.4); Sound.play('splash', 2.4); } }
+      else if (t < 0.85) { this.y = -330; this.tpose = P({ crouch: 40, lean: 0.6, aN: 2.6, eN: 0.2, aF: 2.6, eF: 0.2 }); const sp = Math.min(1900, Math.max(0, this.gapTo(K) + 60) / Math.max(0.06, 0.85 - t)); this.vx = f[0] * sp; this.vz = f[1] * sp; if (chance(0.8)) FX3.splash(this.x + rand(-60, 60), this.z + rand(-60, 60), 5, 1.2); }
+      else if (t < 1.25) { const u = (t - 0.85) / 0.4; this.vx = 0; this.vz = 0; this.y = -330 + easeOut(u) * 700; this.tpose = P({ aN: 3.0, eN: 0.1, aF: 3.0, eF: 0.1, crouch: -20, lean: -0.1, jets: 1, glow: 1 });
+        if (this.ultHits === 0) { this.ultHits = 1; FX3.splash(this.x, this.z, 130, 3.4); Sound.play('splash', 3); Sound.play('boom', 1.5); Cam.shake(0.9); F.ultHit(30 * pw, 0, 'BREACH'); if (live) K.y = Math.max(K.y, 280); } }
+      else if (t < 1.55) { const u = (t - 1.25) / 0.3; this.y = 370 * (1 - easeIn(u)); this.tpose = P({ aN: 1.0, eN: 0.1, aF: 1.05, eF: 0.1, crouch: 70, lean: 0.55, glow: 1 }); if (live) K.y = Math.max(0, K.y - dt * 900); }
+      else { this.y = 0; this.tpose = poseKeys([[1.55, P({ aN: 1.0, eN: 0.1, aF: 1.05, eF: 0.1, crouch: 70, lean: 0.5 })], [2.1, POSE0]], t);
+        if (this.ultHits === 1) { this.ultHits = 2; const [sx, sz] = this.local(120); FX3.splash(sx, sz, 110, 3); FX3.shock(sx, 70, sz, 640, this.cols.glow); FX3.ring(sx, sz, 760, hexA(this.cols.glow, 0.8)); Sound.play('boom', 2.4); Sound.play('splash', 2.6); Cam.shake(1); World.flash = Math.max(World.flash, 0.5); F.ultHit(62 * pw, 440, 'FINISH'); } }
+      if (t >= 2.1) { this.y = 0; this.mem1 = 0; this.endUlt(); }
+    } else if (this.uk === 'halberd') { // CRESCENT STORM: a flurry of blade cuts, then one huge crescent
+      const n = 6;
+      if (t < 0.3) { this.tpose = P({ blade: 1, aN: 2.6, eN: 0.3, crouch: 30, lean: 0.3, jets: 0.6 }); if (this.gapTo(K) > 20) { this.vx = f[0] * 1400; this.vz = f[1] * 1400; } else approach2(this, 0, 0, 6000 * dt); }
+      else if (t < 1.3) {
+        const i = Math.floor((t - 0.3) * n); approach2(this, 0, 0, 6000 * dt);
+        this.tpose = i % 2 ? P({ blade: 1, aN: 0.45, eN: 0.1, lean: 0.38, crouch: 34, glow: 0.8 }) : P({ blade: 1, aN: 2.8, eN: 0.2, lean: -0.12, crouch: 12, glow: 0.8 });
+        if (i >= this.ultHits && this.ultHits < n) { this.ultHits++; F.ultHit(6.5 * pw, 30, null, true); const c = K.aimPoint(); FX3.sparks(c.x, c.y, c.z, 14, this.cols.glow, 12); Sound.play('whoosh', 1.4); }
+      } else {
+        this.tpose = poseKeys([[1.3, P({ blade: 1, aN: 0.2, eN: 1.8, crouch: 50, lean: -0.3, glow: 1 })], [1.55, P({ blade: 1, aN: 0.2, eN: 1.8, crouch: 54, lean: -0.32, glow: 1 })], [1.68, P({ blade: 1, aN: 2.9, eN: 0.1, crouch: -10, lean: 0.42, glow: 1, jets: 1 })], [2.2, P({ blade: 0, aN: 0.5 })]], t);
+        if (t >= 1.68 && this.ultHits === n) {
+          this.ultHits++; const c = K.aimPoint(), [cx, cz] = this.local(60); World.flash = Math.max(World.flash, 0.5); Sound.play('boom', 2); Sound.play('whoosh', 2);
+          F.projs.push({ own: 'fx', fx: 1, by: this, kind: 'crescent', x: cx, y: c.y, z: cz, vx: f[0] * 2600, vy: 0, vz: f[1] * 2600, r: 420, life: 0.5, col: this.cols.glow });
+          FX3.shock(c.x, c.y, c.z, 700, this.cols.glow); FX3.flash(c.x, c.y, c.z, 420, '#ffffff', 0.3); F.ultHit(48 * pw, 400, 'FINISH');
+        }
+      }
+      if (t >= 2.2) this.endUlt();
+    } else if (this.uk === 'tempest') { // ORBITAL LANCE: paint the target, then a beam straight down from orbit
+      this.vx = 0; this.vz = 0; const kx = K.x, kz = K.z;
+      this.tpose = poseKeys([[0, P({ crouch: 20 })], [0.35, P({ aN: 2.9, eN: 0.1, cannon: 1, glow: 0.6, lean: -0.12, hN: 0.4, hF: -0.4 })], [1.2, P({ aN: 2.95, eN: 0.1, cannon: 1, glow: 1, lean: -0.14, hN: 0.4, hF: -0.4 })], [1.45, P({ aN: 1.4, eN: 0.3, aF: 0.5, eF: 1.4, crouch: 30, lean: 0.1 })], [2.6, P({ aN: 1.4, eN: 0.3, crouch: 20 })], [2.9, POSE0]], t);
+      if (t >= 0.35 && !this.mem1) { this.mem1 = 1; F.mark(kx, kz, 320, this.cols.glow, 1.6); Sound.play('charge', 1); const [mx, mz] = this.local(30), my = this.y + 540 * this.d.scale; F.projs.push({ own: 'fx', fx: 1, by: this, kind: 'lance', x: mx, y: my, z: mz, x0: mx, y0: my, z0: mz, dx: 0, dy: 1, dz: 0, len: 4000, vx: 0, vy: 0, vz: 0, r: 12, w: 0.9, life: 0.45, col: this.cols.glow }); }
+      if (t > 0.5 && t < 1.25 && chance(0.5)) FX3.flash(kx + rand(-220, 220), 60, kz + rand(-220, 220), 80, this.cols.glow, 0.05);
+      if (t >= 1.25 && this.ultHits === 0) { this.ultHits = 1; F.projs.push({ own: 'fx', fx: 1, by: this, kind: 'lance', x: kx, y: 4400, z: kz, x0: kx, y0: 4400, z0: kz, dx: 0, dy: -1, dz: 0, len: 4400, vx: 0, vy: 0, vz: 0, r: 120, w: 6, life: 1.3, col: this.cols.glow }); World.flash = 0.9; Sound.play('boom', 2.6); Sound.play('plasma'); Cam.shake(1); FX3.splash(kx, kz, 140, 3.6); FX3.shock(kx, 120, kz, 820, this.cols.glow); F.ultHit(28 * pw, 0, 'IMPACT'); }
+      if (t >= 1.25 && t < 2.2) { const i = 1 + Math.floor((t - 1.25) / 0.2); if (i > this.ultHits && this.ultHits < 5) { this.ultHits++; F.ultHit(9 * pw, 40, null, true); FX3.splash(kx + rand(-120, 120), kz + rand(-120, 120), 30, 1.6); } }
+      if (t >= 2.25 && this.ultHits === 5) { this.ultHits = 6; FX3.shock(kx, 200, kz, 1000, '#ffffff'); FX3.ring(kx, kz, 1100, hexA(this.cols.glow, 0.9)); Sound.play('boom', 2.2); F.ultHit(30 * pw, 420, 'FINISH'); }
+      if (t >= 2.9) { this.mem1 = 0; this.endUlt(); }
     } else {
       const hitsN = 12;
       if (t < 0.25) this.tpose = P({ crouch: 40, lean: 0.35, jets: 1 });

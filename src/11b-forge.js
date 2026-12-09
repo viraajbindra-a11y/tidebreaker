@@ -2,12 +2,12 @@
 // A saved design becomes MECHS.custom: a real playable robot (its own frame stats, weapon, overdrive, paint and markings).
 const FORGE_PARTS = {
   frame: [['light', 'LIGHT FRAME'], ['medium', 'MEDIUM FRAME'], ['heavy', 'HEAVY FRAME']],
-  head: [['crest', 'CREST HELM'], ['bunker', 'BUNKER HELM'], ['fins', 'FIN BLADE'], ['halo', 'HALO CROWN'], ['visor', 'WRAP VISOR'], ['horned', 'HORNED HELM'], ['knight', 'KNIGHT HELM']],
+  head: [['crest', 'CREST HELM'], ['bunker', 'BUNKER HELM'], ['fins', 'FIN BLADE'], ['halo', 'HALO CROWN'], ['visor', 'WRAP VISOR'], ['horned', 'HORNED HELM'], ['knight', 'KNIGHT HELM'], ['dome', 'DIVER DOME'], ['crescent', 'CRESCENT HELM'], ['scope', 'SCOPE HEAD']],
   core: [['hex', 'HEX REACTOR'], ['vent', 'FURNACE GRILLE'], ['vee', 'VEE CORE'], ['sun', 'SUN CORE'], ['ring', 'RING CORE'], ['twin', 'TWIN CELLS']],
   paul: [['round', 'DOME GUARDS'], ['pods', 'MISSILE RACKS'], ['blade', 'BLADE PADS'], ['sweep', 'SWEPT PLATES'], ['spikes', 'SPIKED GUARDS'], ['shield', 'SLAB SHIELDS']],
-  back: [['thrusters', 'TWIN THRUSTERS'], ['stacks', 'EXHAUST STACKS'], ['wings', 'WING BLADES'], ['halo', 'HALO RING'], ['fins', 'DORSAL FINS'], ['reactor', 'POWER CELL']],
-  weapon: [['aegis', 'PLASMA CANNON'], ['anvil', 'MISSILE PODS'], ['kestrel', 'RAIL DARTS'], ['solaris', 'SUN LANCE']],
-  ult: [['aegis', 'ARC BLADE'], ['anvil', 'SEISMIC SLAM'], ['kestrel', 'STORM FLURRY'], ['solaris', 'SUPERNOVA']],
+  back: [['thrusters', 'TWIN THRUSTERS'], ['stacks', 'EXHAUST STACKS'], ['wings', 'WING BLADES'], ['halo', 'HALO RING'], ['fins', 'DORSAL FINS'], ['reactor', 'POWER CELL'], ['dorsal', 'DORSAL FIN'], ['glaive', 'SLUNG GLAIVE'], ['railgun', 'SHOULDER RAIL']],
+  weapon: [['aegis', 'PLASMA CANNON'], ['anvil', 'MISSILE PODS'], ['kestrel', 'RAIL DARTS'], ['solaris', 'SUN LANCE'], ['orca', 'HARPOON'], ['halberd', 'GLAIVE THROW'], ['tempest', 'RAIL CANNON']],
+  ult: [['aegis', 'ARC BLADE'], ['anvil', 'SEISMIC SLAM'], ['kestrel', 'STORM FLURRY'], ['solaris', 'SUPERNOVA'], ['orca', 'BREACHING SLAM'], ['halberd', 'CRESCENT STORM'], ['tempest', 'ORBITAL LANCE']],
 };
 const FORGE_MAIN = ['#2c6bd6', '#b3262e', '#6b7a3a', '#e9ecef', '#c9962a', '#2b3142', '#e0662a', '#6a3ab0', '#1f8a7a', '#4a4f58', '#d4a72c', '#d0508f', '#1d2430', '#8a2be2', '#1fa3b3', '#8fd12a', '#ff7ab8', '#7a5a3a', '#3b4f2a', '#b8c4d0', '#0f6b4a', '#ff4a1a'];
 const FORGE_TRIM = ['#dfe7f2', '#c9c2a8', '#d4a72c', '#2b1c3a', '#3ab0ff', '#14161a', '#ff9a3a', '#8a8f98', '#e8e2d8', '#7a1f1f', '#ffcf3a', '#c0c0c8', '#1f8a7a', '#ff5a8a'];

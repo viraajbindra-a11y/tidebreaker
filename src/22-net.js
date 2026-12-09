@@ -213,7 +213,7 @@ const NET = {
       return [K.nid, K.def.id, K.seat, nri(K.x), nri(K.y), nri(K.z), nr2(K.yaw), nr2(K.pitch || 0), K.state, nr2(K.st), nr1(K.hp), nri(K.maxHp), K.phase, nr2(K.tele), K.teleCol, K.warn || '', K.flash > 0 ? 1 : 0, nri(K.rage || 0), K.guard ? 1 : 0, K.lockOn ? 1 : 0, K.player && K.tgt && K.tgt.seat !== undefined ? K.tgt.seat : -1, a,
         K.player ? PK_BTN.map(([b]) => { const mv = K.pkMove(b); return mv ? nr1(Math.max(0, K.cool[mv.id] || 0)) : 0; }).concat([nr1(Math.max(0, K.cool.lunge || 0))]) : 0, (K.mem.shell ? 1 : 0) | (K.mem.exposed ? 2 : 0), K.pilot || '', nr2(K.scale || 1)]; });
     S.p = f.projs.filter(p => !p.dead).map(p => [this.nidOf(p), p.kind, nri(p.x), nri(p.y), nri(p.z), nri(p.vx), nri(p.vy), nri(p.vz), p.col || '', nri(p.r || 0), nr2(p.life), nr2(p.delay || 0), p.own === 'mech' ? 1 : 0,
-      p.kind === 'lance' ? [nri(p.x0), nri(p.y0), nri(p.z0), nr2(p.dx), nr2(p.dy), nr2(p.dz), nri(p.len)] : p.kind === 'thrown' ? [p.item.kind, nr2(p.rot || 0), nr2(p.yaw || 0)] : p.kind === 'crawler' ? [nr2(p.yaw || 0)] : 0]);
+      p.kind === 'lance' ? [nri(p.x0), nri(p.y0), nri(p.z0), nr2(p.dx), nr2(p.dy), nr2(p.dz), nri(p.len), nr2(p.w || 1)] : p.kind === 'thrown' ? [p.item.kind, nr2(p.rot || 0), nr2(p.yaw || 0)] : p.kind === 'crawler' ? [nr2(p.yaw || 0)] : 0]);
     S.h = f.hazards.map(h => [this.nidOf(h), h.kind, nri(h.x), nri(h.z), nri(h.r), nr2(h.t), nr2(h.warn), h.fired ? 1 : 0, nr2(h.ft || 0), h.col || '#9ff']);
     S.w = f.waves.map(w => [this.nidOf(w), nri(w.x), nri(w.z), nri(w.r), nri(w.w), nri(w.rMax), w.dmg > 0 ? 1 : 0, nr2(w.delay || 0), w.col || '#fff']);
     S.d = f.decals.map(d => { let a; try { a = d.fn(d.K); } catch (e) { a = null; } return a ? [this.nidOf(d), [a.s, nri(a.x), nri(a.z), nri(a.r || 0), nri(a.r0 || 0), nri(a.r1 || 0), nr2(a.ang || 0), nr2(a.yaw || 0), nri(a.len || 0), nri(a.w || 0)], d.col, nr2(d.t), nr2(d.dur), nr2(d.life || 0)] : null; }).filter(Boolean);
@@ -377,7 +377,7 @@ const NETVIEW = {
     // projectiles, hazards, shockwaves, warning zones
     this.projs = this.syncList(this.pm, S.p, (r, p) => {
       Object.assign(p, { kind: r[1], x: r[2], y: r[3], z: r[4], vx: r[5], vy: r[6], vz: r[7], col: r[8], r: r[9], life: r[10], delay: r[11], own: r[12] ? 'mech' : 'kaiju' });
-      const e = r[13]; if (p.kind === 'lance' && e) Object.assign(p, { x0: e[0], y0: e[1], z0: e[2], dx: e[3], dy: e[4], dz: e[5], len: e[6] }); else if (p.kind === 'thrown' && e) { if (!p.item || p.item.kind !== e[0]) p.item = makeItem(e[0], 0); p.rot = e[1]; p.yaw = e[2]; } else if (p.kind === 'crawler' && e) p.yaw = e[0];
+      const e = r[13]; if (p.kind === 'lance' && e) Object.assign(p, { x0: e[0], y0: e[1], z0: e[2], dx: e[3], dy: e[4], dz: e[5], len: e[6], w: e[7] || 1 }); else if (p.kind === 'thrown' && e) { if (!p.item || p.item.kind !== e[0]) p.item = makeItem(e[0], 0); p.rot = e[1]; p.yaw = e[2]; } else if (p.kind === 'crawler' && e) p.yaw = e[0];
     });
     this.hazards = this.syncList(this.hm, S.h, (r, h) => Object.assign(h, { kind: r[1], x: r[2], z: r[3], r: r[4], t: r[5], warn: r[6], fired: !!r[7], ft: r[8], col: r[9], fx: h.fx }));
     this.waves = this.syncList(this.wm, S.w, (r, w) => Object.assign(w, { x: r[1], z: r[2], r: r[3], w: r[4], rMax: r[5], dmg: r[6] ? 1 : 0, delay: r[7], col: r[8] }));

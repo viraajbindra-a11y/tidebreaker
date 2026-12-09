@@ -262,13 +262,14 @@ var R3A = null;
       if (p.delay > 0) continue;
       if (p.kind === 'lance') {
         const g = R3W.obj(p, () => R3W.PROJ3.lance(p)), L = Math.max(1, p.len);
-        g.position.set(p.x0, p.y0, p.z0); g.scale.set(1, L, 1); v.set(p.dx, p.dy, p.dz); g.quaternion.setFromUnitVectors(R3A.UP || (R3A.UP = new THREE.Vector3(0, 1, 0)), v.normalize());
+        g.position.set(p.x0, p.y0, p.z0); g.scale.set(p.w || 1, L, p.w || 1); v.set(p.dx, p.dy, p.dz); g.quaternion.setFromUnitVectors(R3A.UP || (R3A.UP = new THREE.Vector3(0, 1, 0)), v.normalize());
         g.children.forEach(c => { if (c.material && c.material.opacity !== undefined) c.material.opacity = Math.min(1, p.life * 3); }); continue;
       }
       const mk = R3W.PROJ3[p.kind]; if (!mk) continue;
       const g = R3W.obj(p, () => mk(p));
       g.position.set(p.x, p.kind === 'thrown' ? p.y - 20 : p.y, p.z);
       if (p.kind === 'thrown') { g.rotation.set(0, p.yaw, -p.rot); }
+      else if (p.kind === 'glaive') { g.rotation.set(0, 0, 0.14); g.userData.spin.rotation.y = -Game.t * 24; }
       else if (p.kind === 'crawler') { g.rotation.set(0, p.yaw || 0, 0); g.userData.legs.forEach((l, i) => l.rotation.z = Math.sin(Game.t * 20 + i) * 0.4); }
       else { const hl = Math.hypot(p.vx, p.vz); g.rotation.set(0, yawTo(p.vx, p.vz), Math.atan2(p.vy, hl || 1)); }
     }

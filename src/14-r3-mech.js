@@ -59,6 +59,9 @@ var R3M = null;
     anvil: { frame: 'heavy', head: 'bunker', core: 'vent', paul: 'pods', back: 'stacks', weapon: 'anvil', num: '13' },
     kestrel: { frame: 'light', head: 'fins', core: 'vee', paul: 'blade', back: 'wings', weapon: 'kestrel', num: '21' },
     solaris: { frame: 'medium', head: 'halo', core: 'sun', paul: 'sweep', back: 'halo', weapon: 'solaris', num: '00', headY: 160 },
+    orca: { frame: 'heavy', head: 'dome', core: 'twin', paul: 'round', back: 'dorsal', weapon: 'orca', num: '31' },
+    halberd: { frame: 'light', head: 'crescent', core: 'vee', paul: 'blade', back: 'glaive', weapon: 'halberd', num: '09' },
+    tempest: { frame: 'medium', head: 'scope', core: 'ring', paul: 'shield', back: 'railgun', weapon: 'tempest', num: '44' },
   };
   function specOf(id) { const d = MECHS[id] || MECHS.aegis; return Object.assign({ name: d.name }, d.spec || SPECS[id] || SPECS.aegis); }
   const grp = (parent, name, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); parent.add(g); return g; };
@@ -130,6 +133,23 @@ var R3M = null;
     } else if (S.back === 'reactor') { // a big glowing power cell
       k.add(cyl(26, 26, 92, 18), 'frame', -80, 132, 0); for (let i = 0; i < 3; i++) k.add(torus(27, 3, 6, 24), 'glow', -80, 102 + i * 28, 0, PI / 2); k.add(dome(26, 18, 8), 'trim', -80, 178, 0); k.add(cyl(28, 28, 8, 18), 'trim', -80, 88, 0);
       k.mirror(cyl(17, 12, 30, 16), 'frame', -76, 84, 34, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -82, 72, 34, 0, 0, -0.45);
+    } else if (S.back === 'dorsal') { // one tall dorsal fin, like a killer whale's
+      k.add(SP([30, 0, -40, 0, -66, 150, -50, 160], 12, 3), 'main', -50, 150, 0); k.add(SP([22, 2, 6, 2, -46, 152, -50, 156], 13, 1), 'glow', -50, 150, 0);
+      k.add(SP([-6, 0, -56, 0, -52, 22, -14, 20], 60, 3), 'light', -46, 140, 0);
+      k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45);
+    } else if (S.back === 'glaive') { // the twin-bladed glaive, slung diagonally across the back
+      const th = 0.85, gc = Math.cos(th), gs = Math.sin(th);
+      k.add(cyl(4.5, 4.5, 250, 10), 'frame', -78, 140, 0, th, 0, 0); k.add(cyl(7, 7, 24, 10), 'trim', -78, 140, 0, th, 0, 0);
+      for (const e of [1, -1]) { const ey = 140 + e * 125 * gc, ez = e * 125 * gs, a = e > 0 ? th : th + PI;
+        k.add(cone(11, 76, 4), 'trim', -78, ey + e * 36 * gc, ez + e * 36 * gs, a, 0, 0); k.add(B(4, 50, 3, 1), 'glow', -71, ey + e * 30 * gc, ez + e * 30 * gs, a, 0, 0);
+        k.add(B(9, 10, 34, 2), 'dark', -78, ey, ez, th, 0, 0); }
+      k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45);
+    } else if (S.back === 'railgun') { // a long rail cannon riding over the near shoulder
+      k.add(B(54, 36, 30, 4), 'frame', -48, 178, 40); k.add(B(92, 38, 42, 5), 'main', -30, 214, 44); k.add(B(72, 6, 44, 1), 'trim', -30, 234, 44);
+      for (const dz of [-11, 11]) k.add(B(236, 14, 9, 3), 'dark', 74, 214, 44 + dz);
+      k.add(B(224, 5, 5, 1), 'glow', 78, 214, 44); for (let i = 0; i < 3; i++) k.add(B(9, 32, 34, 2), 'trim', 34 + i * 54, 214, 44);
+      k.add(cyl(14, 14, 18, 14), 'frame', 194, 214, 44, 0, 0, PI / 2); k.add(cyl(8, 8, 2, 14), 'glow', 204, 214, 44, 0, 0, PI / 2);
+      k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45);
     } else { k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45); }
     k.into(torso);
     // reactor heart: spins (hex/sun) or pulses
@@ -175,6 +195,18 @@ var R3M = null;
     } else if (S.head === 'knight') { // a closed helm with eye slits and a plume
       k.add(B(40, 38, 36, 8), 'main', 2, 20, 0); for (let i = 0; i < 4; i++) k.add(B(4, 3, 26, 1), 'glow', 22, 10 + i * 6, 0);
       k.add(SP([-20, 38, 14, 40, 8, 80, -24, 72], 4, 1.5), 'accent'); k.add(B(12, 8, 40, 2), 'trim', 18, 34, 0); k.mirror(B(26, 22, 6, 2), 'dark', 2, 16, 20);
+    } else if (S.head === 'dome') { // a smooth rounded dome with a wide eye band
+      k.add(sph(25, 20, 12), 'main', 2, 20, 0, 0, 0, 0, 1.08, 0.86, 1); k.add(B(30, 14, 38, 5), 'frame', 6, 6, 0);
+      k.add(B(7, 6, 36, 2), 'glow', 26, 20, 0); k.mirror(sph(8, 12, 8), 'light', 19, 28, 12, 0, 0, 0, 1.1, 0.6, 1.2);
+      k.add(FP([-12, 6, 12, 6, 10, -8, -10, -8], 10, 2), 'light', 22, 4, 0); k.add(cyl(1.5, 1, 30, 6), 'chrome', -10, 44, -12, 0, 0, -0.3);
+    } else if (S.head === 'crescent') { // a slim duelist's helm crowned with a crescent
+      k.add(B(38, 30, 32, 7), 'main', 2, 18, 0); k.add(FP([-12, 10, 12, 10, 13, -8, 0, -18, -13, -8], 10, 2), 'light', 19, 12, 0);
+      k.mirror(B(6, 4, 12, 1.5), 'glow', 23, 21, 7, 0, 0.35, 0); k.add(B(12, 6, 30, 2), 'trim', 12, 34, 0);
+      k.add(torus(24, 3.4, 6, 28, PI), 'trim', 8, 60, 0, 0, PI / 2, PI); k.add(torus(24, 1.4, 4, 28, PI), 'glow', 11, 60, 0, 0, PI / 2, PI);
+    } else if (S.head === 'scope') { // a boxy sensor head with a long targeting scope
+      k.add(B(44, 28, 40, 6), 'main', 2, 16, 0); k.add(B(6, 7, 30, 2), 'glow', 25, 18, -2); k.add(TP([-6, -20, 24, -18, 26, 0, 24, 18, -6, 20], 6, 2), 'trim', 2, 30, 0);
+      k.add(cyl(7, 7, 56, 12), 'frame', 18, 26, 25, 0, 0, PI / 2); k.add(cyl(9, 9, 6, 12), 'trim', 46, 26, 25, 0, 0, PI / 2); k.add(cyl(5.5, 5.5, 2, 12), 'glow', 50, 26, 25, 0, 0, PI / 2);
+      k.add(B(16, 10, 26, 2), 'dark', 14, 2, 0); k.add(cyl(1.5, 1, 34, 6), 'chrome', -8, 44, -14, 0, 0, -0.25);
     } else {
       k.add(B(42, 32, 36, 7), 'main', 2, 20, 0); k.add(FP([-14, 12, 14, 12, 15, -8, 0, -16, -15, -8], 10, 2), 'light', 20, 14, 0); k.add(B(5, 5, 28, 1.5), 'glow', 25, 22, 0);
       k.add(SP([24, 30, 26, 72, 8, 76, -10, 36], 5, 1.5), 'trim'); k.mirror(SP([18, 26, 10, 58, -2, 56, -6, 30], 4, 1), 'trim', 0, 0, 14, 0, 0.25, 0);
@@ -226,6 +258,9 @@ var R3M = null;
       if (id === 'kestrel') { k.add(B(10, 54, 10, 2), 'frame', 26, -30, side * 12); k.add(B(4, 40, 4, 1), 'glow', 32, -30, side * 12); }
       if (id === 'solaris' && side > 0) { k.add(B(14, 50, 14, 3), 'trim', 22, -30, 0); k.add(B(4, 44, 4, 1), 'glow', 30, -30, 0); }
       if (id === 'anvil') k.add(B(20, 40, 30, 3), 'dark', -26, -30, 0);
+      if (id === 'orca' && side > 0) { k.add(cyl(9, 10, 64, 12), 'frame', 2, -34, 31 * Lm); k.add(cone(8, 26, 4), 'light', 2, -79, 31 * Lm, PI, 0, 0); k.add(B(3, 44, 3, 1), 'glow', 11, -34, 31 * Lm); } // harpoon launcher
+      if (id === 'halberd') { k.add(SP([0, 4, 14, -6, 10, -66, -2, -74], 4, 1), 'trim', 24, 0, side * 10); k.add(B(3, 46, 3, 1), 'glow', 33, -34, side * 10); } // forearm blades
+      if (id === 'tempest' && side > 0) { for (const dz of [-9, 9]) k.add(B(8, 70, 7, 2), 'dark', 24, -36, dz); k.add(B(4, 66, 4, 1), 'glow', 27, -36, 0); } // rail barrel
       k.into(el);
       const hand = grp(el, 'hand' + nm, 0, -62, 0), fist = grp(hand, 'fist' + nm), open = grp(hand, 'open' + nm); open.visible = false; hand.scale.setScalar(S.hand);
       k = new Kit(); // clenched fist: palm, knuckle guard, curled fingers, thumb across

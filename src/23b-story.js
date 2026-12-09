@@ -72,9 +72,7 @@ const CHAPTERS = [
       // high above the bay, in the drop carrier
       M.y = 950; S.pose(M, SP.jets); M.cineFace = K; S.cockpit(true);
       yield* S.wait(0.5);
-      yield* S.line('p2', '{P}. First real drop. Nervous?');
-      yield* S.line('p1', 'Nope.');
-      yield* S.line('p2', 'Your heart rate says otherwise.');
+      yield* crewSay(S, 'c1drop', ['p2', '{P}. First real drop. Nervous?'], ['p1', 'Nope.'], ['p2', 'Your heart rate says otherwise.']); // each robot's crew says its own version (23d)
       yield* S.line('cmd', 'Tidebreaker, you are clear to drop. Bring it home.');
       Music.play('heroic'); S.unpose(M); M.set('drop'); M.dropT = 0.2; S.slow(0.55);
       S.cam({ dur: 3, from: { p: [cx + 560, 106, cz + 1120], l: () => [M.x, M.y + 160, M.z] }, to: { p: [cx + 470, 110, cz + 1040], l: () => [M.x, M.y + 210, M.z] }, fov: [54, 46] });
@@ -84,18 +82,17 @@ const CHAPTERS = [
       yield* S.until(() => M.state !== 'drop', 3); S.slow(1);
       if (landed) {
         S.slow(0.4); heroShot(S, M, { dur: 3.2, ease: 'o' }); yield* S.wait(0.35); slamMech(M, { freeze: 0.9 }); eyeFlare(M, M.cols.glow, 1.6, 0.7);
-        yield* S.wait(1.6); S.slow(1); yield* S.line('p2', 'Textbook landing!');
+        yield* S.wait(1.6); S.slow(1); yield* crewSay(S, 'c1land', ['p2', 'Textbook landing!']);
       } else {
         M.set('down'); M.vx = 0; M.vz = 260; M.hp = Math.max(1, M.hp - M.maxHp * 0.08); M.flashT = 0.2; Cam.shake(0.8); Sound.play('boom', 1.2);
         S.cam({ dur: 3, from: { p: cAt(M, 520, 120, -240), l: cHead(M, -120) }, to: { p: cAt(M, 470, 130, -200), l: cHead(M, -60) }, fov: 44 });
-        yield* S.line('p2', "...We'll call that a landing.");
+        yield* crewSay(S, 'c1crash', ['p2', "...We'll call that a landing."]);
         yield* S.until(() => M.state === 'idle', 2.5);
-        yield* S.line('p1', 'I meant to do that.');
+        yield* crewSay(S, 'c1crash2', ['p1', 'I meant to do that.']);
       }
       S.kface(K, M); S.grip(M);
       S.cam({ dur: 5, from: { p: cAt(M, -330, 300, 200), l: cHead(K) }, to: { p: cAt(M, -270, 280, 170), l: cHead(K) }, fov: [46, 42] });
-      yield* S.line('p2', "It's looking at us.");
-      yield* S.line('p1', "Then let's give it something to look at.");
+      yield* crewSay(S, 'c1look', ['p2', "It's looking at us."], ['p1', "Then let's give it something to look at."]);
       // the charge
       const d0 = Math.hypot(M.x - K.x, M.z - K.z) || 1, ux = (M.x - K.x) / d0, uz = (M.z - K.z) / d0, stop = K.rad + M.rad + 40, a0 = yawTo(ux, uz) + 1.6;
       S.kgo(K, M.x - ux * stop, M.z - uz * stop, 560); S.kanim(K, { clawN: 1.1, upN: 1.0, clawF: 0.5, upF: 0.4, jaw: 0.8 }, 5); Sound.play('roar', 0.8, 0.9);
@@ -107,13 +104,14 @@ const CHAPTERS = [
       if (blocked) {
         S.pose(M, SP.block); const c = [(M.x + K.x) / 2, 240, (M.z + K.z) / 2]; FX3.sparks(c[0], c[1], c[2], 30, '#ffd27a', 12); FX3.shock(c[0], c[1], c[2], 380, '#9ef'); Sound.play('parry'); Sound.play('clang', 1.4); Cam.shake(0.6);
         K.vx = -ux * 620; K.vz = -uz * 620; S.kanim(K, { clawN: 0, upN: 0.2, jaw: 1, lean: -0.4 }, 8);
-        f.storyFx = { kStagger: 1.8, sync: 25 }; yield* S.wait(0.5); yield* S.line('p2', 'Ha! Not today!');
+        f.storyFx = { kStagger: 1.8, sync: 25 }; yield* S.wait(0.5); yield* crewSay(S, 'c1block', ['p2', 'Ha! Not today!']);
       } else {
         M.set('down'); M.vx = ux * 700; M.vz = uz * 700; M.hp = Math.max(1, M.hp - M.maxHp * 0.06); M.flashT = 0.2; Sound.play('hurt'); Cam.shake(0.8);
-        f.storyFx = {}; yield* S.wait(0.6); yield* S.line('p1', 'Ugh! Okay. Now I am mad.');
+        f.storyFx = {}; yield* S.wait(0.6); yield* crewSay(S, 'c1hit', ['p1', 'Ugh! Okay. Now I am mad.']);
         yield* S.until(() => M.state === 'idle', 2.5);
       }
       S.cam({ dur: 3, from: { p: cAt(M, -260, 200, 230), l: cHead(K) }, to: { p: cAt(M, -220, 180, 200), l: cHead(K) }, fov: [44, 40] });
+      yield* crewSay(S, 'c1tip');
       yield* S.line('cmd', 'Tidebreaker, you are weapons free. ENGAGE!');
     },
     *outro(S) {
@@ -121,9 +119,7 @@ const CHAPTERS = [
       S.grip(M); yield* orbitDeath(S, K, 'Target down. Port Harlan is safe.');
       Music.play('title'); S.pose(M, SP.fist);
       heroShot(S, M);
-      yield* S.line('p2', 'We did it! {P}, we actually did it!');
-      yield* S.line('p1', "Told you I wasn't nervous.");
-      yield* S.line('p2', 'Your heart rate still says otherwise.');
+      yield* crewSay(S, 'c1win', ['p2', 'We did it! {P}, we actually did it!'], ['p1', "Told you I wasn't nervous."], ['p2', 'Your heart rate still says otherwise.']);
       Music.play('tension'); S.pose(M, SP.stand);
       const gx = K.x, gz = K.z - 2600; f.seaGlow = { x: gx, z: gz, col: '#ff2a6e', k: 0 }; let gt = 0; S.task(r => { gt += r; f.seaGlow.k = Math.min(0.35, gt * 0.12); return gt > 4; });
       Sound.play('quake', 0.5);
@@ -153,7 +149,7 @@ const CHAPTERS = [
       S.walk(M, cx, cz + 650, { speed: 0.55 });
       S.cam({ dur: 7, from: { p: () => [M.x + 460, 160, M.z + 200], l: cHead(M, -60) }, to: { p: () => [M.x + 380, 150, M.z + 120], l: cHead(M, -40) }, fov: [46, 42], sway: 6 });
       yield* S.wait(1.2);
-      yield* S.line('p2', "It's quiet. I hate quiet.");
+      yield* crewSay(S, 'c2quiet', ['p2', "It's quiet. I hate quiet."]);
       yield* S.wait(0.3);
       K.set('emerge'); cueSting('reveal'); World.flash = 0.8; Sound.play('zap'); Sound.play('thunder', 1);
       let zt = 0; S.task(r => { zt += r; if (chance(0.5)) { const c = K.aimPoint(); FX3.sparks(c.x + rand(-140, 140), c.y + rand(-60, 160), c.z + rand(-140, 140), 4, '#9ff', 9); } return zt > 5; });
@@ -170,8 +166,8 @@ const CHAPTERS = [
       let st = 0; S.task(r => { st += r; const c = M.center(); if (chance(0.7)) FX3.sparks(c.x + rand(-60, 60), c.y + rand(-80, 140), c.z + rand(-60, 60), 3, '#bff', 8); return !S.q && st > 0.6; });
       const grounded = yield* S.qte({ type: 'hold', act: 'block', hold: 1.2, time: 3.2, slow: 0.3, label: 'GROUND THE CHARGE!', glow: '#3ad7ff' });
       S.unprop('bolt1');
-      if (grounded) { FX3.ring(M.x, M.z, 420, 'rgba(160,240,255,0.9)'); FX3.splash(M.x, M.z, 60, 2); FX3.shock(M.x, 40, M.z, 520, '#9ff'); Sound.play('powerup'); f.storyFx = { sync: 40 }; yield* S.wait(0.5); yield* S.line('p1', 'That tickled.'); yield* S.line('p2', 'That did NOT tickle.'); }
-      else { S.pose(M, SP.hurt); M.hp = Math.max(1, M.hp - M.maxHp * 0.08); M.flashT = 0.3; Sound.play('hurt'); f.storyFx = {}; yield* S.line('p2', 'Systems rebooting... come on, come on!'); }
+      if (grounded) { FX3.ring(M.x, M.z, 420, 'rgba(160,240,255,0.9)'); FX3.splash(M.x, M.z, 60, 2); FX3.shock(M.x, 40, M.z, 520, '#9ff'); Sound.play('powerup'); f.storyFx = { sync: 40 }; yield* S.wait(0.5); yield* crewSay(S, 'c2ground', ['p1', 'That tickled.'], ['p2', 'That did NOT tickle.']); }
+      else { S.pose(M, SP.hurt); M.hp = Math.max(1, M.hp - M.maxHp * 0.08); M.flashT = 0.3; Sound.play('hurt'); f.storyFx = {}; yield* crewSay(S, 'c2zap', ['p2', 'Systems rebooting... come on, come on!']); }
       S.cam({ dur: 3.4, from: { p: cAt(M, -300, 230, 220), l: cHead(K) }, to: { p: cAt(M, -250, 210, 190), l: cHead(K) }, fov: [44, 40] });
       yield* S.line('cmd', 'Take it down and the lights come back on. ENGAGE!');
     },
@@ -182,7 +178,7 @@ const CHAPTERS = [
       S.cam({ dur: 9, from: { p: cAt(M, -330, 250, 170), l: [cx, 650, cz - 5600] }, to: { p: cAt(M, -270, 300, 110), l: [cx, 700, cz - 5600] }, fov: [48, 42] });
       yield* S.wait(0.8); lightsTask(S, cityNow(), 1, 4.5); Sound.play('powerup');
       yield* S.line('cmd', "Power's coming back across the bay.");
-      yield* S.line('p2', 'Look at that. We turned the city back on.');
+      yield* crewSay(S, 'c2win', ['p2', 'Look at that. We turned the city back on.']);
       S.pose(M, SP.fist);
       heroShot(S, M, { dur: 6, side: -1 });
       yield* S.line('doc', "It went straight for our power grid. They're not just big. They're learning.");
@@ -203,14 +199,13 @@ const CHAPTERS = [
       S.walk(M, cx, cz + 520, { speed: 0.5 });
       S.cam({ dur: 8, from: { p: () => [M.x - 420, 150, M.z + 140], l: cHead(M, -50) }, to: { p: () => [M.x - 360, 140, M.z + 60], l: cHead(M, -40) }, fov: [46, 42], sway: 5 });
       yield* S.wait(1);
-      yield* S.line('p2', "Sonar's useless in this soup.");
+      yield* crewSay(S, 'c3fog', ['p2', "Sonar's useless in this soup."]);
       Sound.play('sonar'); yield* S.wait(1.4); Sound.play('sonar');
       yield* S.line('doc', "Something's circling you. Big. Fast.");
       let ang = 0; const circ = { on: true };
       S.task(r => { if (!circ.on) return true; ang += r * f.slow * 1.05; const R = 760; K.x = M.x + Math.cos(ang) * R; K.z = M.z + Math.sin(ang) * R; K.yaw = yawTo(-Math.sin(ang), Math.cos(ang)); K.y = -330; if (chance(0.6)) FX3.splash(K.x + rand(-30, 30), K.z + rand(-30, 30), 3, 0.8); });
       S.cam({ dur: 6, from: { p: cAt(M, -560, 380, 300), l: () => [K.x, 40, K.z] }, to: { p: cAt(M, -500, 360, 260), l: () => [K.x, 40, K.z] }, fov: [48, 44] });
-      yield* S.line('p1', 'Where is it?');
-      yield* S.line('p2', 'Everywhere!');
+      yield* crewSay(S, 'c3where', ['p1', 'Where is it?'], ['p2', 'Everywhere!']);
       // the ambush: it launches out of the water from one side
       circ.on = false; S.unpose(M);
       const side = pick([-1, 1]), rt = [Math.sin(M.yaw), Math.cos(M.yaw)], x0 = M.x + rt[0] * side * 950, z0 = M.z + rt[1] * side * 950, x1 = M.x - rt[0] * side * 900, z1 = M.z - rt[1] * side * 900;
@@ -229,7 +224,7 @@ const CHAPTERS = [
       yield* S.until(() => M.state === 'idle', 2.5);
       closeUp(S, K, { side: 1, dur: 3 });
       yield* S.wait(0.3); K.roar(1.2); slamMonster(K); yield* S.wait(0.5);
-      yield* S.line(dodged ? 'p2' : 'p1', dodged ? 'Missed us, fish face!' : 'Okay. That one hurt.');
+      yield* (dodged ? crewSay(S, 'c3dodged', ['p2', 'Missed us, fish face!']) : crewSay(S, 'c3bit', ['p1', 'Okay. That one hurt.']));
       yield* S.line('cmd', 'Contact! Weapons free!');
     },
     *outro(S) {
@@ -240,7 +235,7 @@ const CHAPTERS = [
       S.pose(M, SP.stand);
       S.cam({ dur: 8, from: { p: cAt(M, -520, 200, 320), l: cHead(M, -60) }, to: { p: cAt(M, -760, 560, 520), l: cHead(M, -100) }, fov: [46, 50] });
       yield* S.line('cmd', 'All three fishing crews are safe and accounted for.');
-      yield* S.line('p2', 'See? Good things happen when we punch sharks.');
+      yield* crewSay(S, 'c3win', ['p2', 'See? Good things happen when we punch sharks.']);
       Music.play('tension');
       S.cam({ dur: 7, from: { p: cAt(M, 300, 160, -260), l: cHead(M, -30) }, to: { p: cAt(M, 260, 150, -220), l: cHead(M, -20) }, fov: [42, 36] });
       yield* S.line('doc', 'Commander... the Rift just went quiet. Completely quiet.');
@@ -289,7 +284,7 @@ const CHAPTERS = [
       } else {
         yield* S.until(() => fall.u >= 1, 2);
         let dt2 = 0; S.task(r => { dt2 += r; h2.y = Math.max(16, h2.y - r * 500); h2.roll = 0.6; h2.rotor = 0; if (h2.y <= 16) { if (!h2.splashed) { h2.splashed = 1; FX3.splash(h2.x, h2.z, 90, 2.6); Sound.play('splash', 2.2); } return true; } return dt2 > 3; });
-        yield* S.wait(0.8); yield* S.line('p2', "They're out! They're swimming! Everyone's okay!"); f.storyFx = {};
+        yield* S.wait(0.8); yield* crewSay(S, 'c4swim', ['p2', "They're out! They're swimming! Everyone's okay!"]); f.storyFx = {};
       }
       h2.y = Math.max(h2.y, 16);
       // it lands to face us
@@ -298,8 +293,7 @@ const CHAPTERS = [
       S.kanim(K, { fly: 0, spread: 1, jaw: 0.4 }, 1.2);
       S.cam({ dur: 4, from: { p: cAt(M, -300, 200, -240), l: cHead(K) }, to: { p: cAt(M, -260, 180, -210), l: cHead(K) }, fov: [46, 42] });
       yield* S.until(() => lu >= 1, 3); K.roar(1.2); S.kface(K, M); slamMonster(K);
-      yield* S.line('p1', 'Hey! Pick on someone your own size.');
-      yield* S.line('p2', "...That's us. We're its size.");
+      yield* crewSay(S, 'c4size', ['p1', 'Hey! Pick on someone your own size.'], ['p2', "...That's us. We're its size."]);
       yield* S.line('cmd', 'Ground it and keep it grounded. ENGAGE!');
       S.unprop('heli1'); S.unprop('heli2'); // (the rescue flights are clear of the fight)
     },
@@ -309,7 +303,7 @@ const CHAPTERS = [
       Music.play('title'); S.pose(M, SP.stand);
       S.cam({ dur: 9, from: { p: cAt(M, 640, 70, -240), l: cHead(M, 60) }, to: { p: cAt(M, 560, 60, -200), l: cHead(M, 90) }, fov: [40, 36] });
       yield* S.line('evac', 'Solano Evac to Tidebreaker. Everybody made it out. Everybody.');
-      yield* S.line('p2', '...Everybody.', { hold: 2 });
+      yield* crewSay(S, 'c4win', ['p2', '...Everybody.', { hold: 2 }]);
       yield* S.line('doc', 'Four monsters in four days. The Rift is speeding up.');
       yield* S.line('cmd', "Then we're running out of days. Doctor, I need answers.", { hold: 2.2 });
     },
@@ -341,7 +335,7 @@ const CHAPTERS = [
       S.cam({ dur: 3.6, from: { p: cAt(K, 900, 210, 0), l: cHead(K, -20) }, to: { p: cAt(K, 1650, 230, 0), l: cHead(K, -20) }, fov: [52, 30], ease: 'io' }); // the lens zooms in as the camera backs away
       yield* S.wait(3.2);
       closeUp(S, K, { side: 1, dur: 3, k: 0.92 }); yield* S.wait(0.4); slamMonster(K); yield* S.wait(0.4);
-      yield* S.line('p2', 'Is that... a squid? A building-sized squid?');
+      yield* crewSay(S, 'c5squid', ['p2', 'Is that... a squid? A building-sized squid?']);
       // the reach
       S.kface(K, M); S.kanim(K, { armN: -0.5, upN: 0.5, jaw: 0.8 }, 6);
       S.cam({ dur: 3, from: { p: cAt(M, -330, 280, 230), l: cHead(K) }, to: { p: cAt(M, -300, 270, 210), l: cHead(K) }, fov: 44 });
@@ -354,7 +348,7 @@ const CHAPTERS = [
       if (dodged) {
         const sd = pick([-1, 1]); c.cy = yawTo(rt[0] * sd, rt[1] * sd); c.mv = [0, 1]; c.taps.add('dash'); const ox = M.x, oz = M.z;
         yield* S.wait(0.35); c.mv = [0, 0]; yield* S.until(() => reach.u >= 1, 1.2); FX3.splash(ox, oz, 70, 2.2); Sound.play('splash', 2); Cam.shake(0.5);
-        reach.on = false; f.storyFx = { sync: 20 }; S.slow(1); yield* S.line('p2', 'Too slow, noodle!');
+        reach.on = false; f.storyFx = { sync: 20 }; S.slow(1); yield* crewSay(S, 'c5dodge', ['p2', 'Too slow, noodle!']);
       } else {
         reach.on = false; S.slow(1);
         K.set('grab'); K.grabbed = M; K.grabT = 99; K.mem.grabLen = 99; K.mem.grabDmg = 0; K.mt = 0; K.mem.gticks = 0; K.mem.grab0 = dist();
@@ -386,8 +380,7 @@ const CHAPTERS = [
       S.cam({ dur: 7, from: { p: cAt(M, 980, 260, 340), l: cHead(M, 40) }, to: { p: cAt(M, 860, 240, 280), l: cHead(M, 60) }, fov: [46, 42] });
       yield* S.line('doc', 'If we drive it back into the Rift... it could close the door. For good.');
       yield* S.line('cmd', "Then that's the plan.");
-      yield* S.line('p2', "Hey {P}. You're holding a piece of a monster dimension. How does it feel?");
-      yield* S.line('p1', '...Warm.', { hold: 2 });
+      yield* crewSay(S, 'c5warm', ['p2', "Hey {P}. You're holding a piece of a monster dimension. How does it feel?"], ['p1', '...Warm.', { hold: 2 }]);
     },
   },
   { // ===== 6: HADAL =====
@@ -405,8 +398,7 @@ const CHAPTERS = [
       yield* S.line('cmd', 'This is it. Everything we have is behind you.');
       S.walk(M, cx, cz + 700, { speed: 0.5 });
       S.cam({ dur: 8, from: { p: () => [M.x + 300, 230, M.z + 520], l: [cx, 760, cz - 2500] }, to: { p: () => [M.x + 240, 210, M.z + 430], l: [cx, 700, cz - 2500] }, fov: [48, 44], sway: 6 });
-      yield* S.line('p2', '{P}. Whatever happens down there...');
-      yield* S.line('p1', 'We do it together.');
+      yield* crewSay(S, 'c6walk', ['p2', '{P}. Whatever happens down there...'], ['p1', 'We do it together.']);
       Sound.play('quake', 1.2); Cam.shake(0.6); yield* S.wait(0.8);
       K.set('emerge'); cueSting('reveal');
       S.cam({ dur: 4.4, from: { p: cAt(K, 1150, 150, 0), l: cHead(K, -60) }, to: { p: cAt(K, 1800, 170, 0), l: cHead(K, -40) }, fov: [54, 32], ease: 'io' });
@@ -424,7 +416,7 @@ const CHAPTERS = [
       S.task(() => { if (beam.done) { f.beam3 = null; return true; } if (!beam.on) return; const o = mouth(), L = Math.hypot(M.x - o.x, M.z - o.z); f.beam3 = { x: o.x, y: o.y, z: o.z, yaw: yawTo(M.x - o.x, M.z - o.z), len: L, w: 50, col: '#9fd0ff', t: 0.2, K }; });
       const parried = yield* S.qte({ type: 'timing', act: 'block', time: 1.3, slow: 0.25, label: 'PARRY THE BEAM!', glow: '#9fd0ff' }); // the ring lands as the beam fires
       beam.on = true; Sound.play('plasma'); yield* S.wait(parried ? 0.25 : 0.5); beam.done = true; f.beam3 = null;
-      if (parried) { const o = mouth(), c = M.center(); FX3.flash(c.x, c.y, c.z, 260, '#9fd0ff'); FX3.flash(o.x, o.y, o.z, 380, '#ffffff'); FX3.shock(o.x, o.y, o.z, 520, '#9fd0ff'); Sound.play('parry'); Sound.play('boom', 1.6); Cam.shake(0.9); S.kanim(K, { beam: 0, jaw: 1, lean: -0.6 }, 6); f.storyFx = { kHurt: 0.06, kStagger: 1.6 }; yield* S.wait(0.4); yield* S.line('p2', 'Right back at you!'); }
+      if (parried) { const o = mouth(), c = M.center(); FX3.flash(c.x, c.y, c.z, 260, '#9fd0ff'); FX3.flash(o.x, o.y, o.z, 380, '#ffffff'); FX3.shock(o.x, o.y, o.z, 520, '#9fd0ff'); Sound.play('parry'); Sound.play('boom', 1.6); Cam.shake(0.9); S.kanim(K, { beam: 0, jaw: 1, lean: -0.6 }, 6); f.storyFx = { kHurt: 0.06, kStagger: 1.6 }; yield* S.wait(0.4); yield* crewSay(S, 'c6parry', ['p2', 'Right back at you!']); }
       else { M.set('down'); const d = Math.hypot(M.x - K.x, M.z - K.z) || 1; M.vx = (M.x - K.x) / d * 800; M.vz = (M.z - K.z) / d * 800; M.hp = Math.max(1, M.hp - M.maxHp * 0.1); M.flashT = 0.3; Sound.play('hurt'); Cam.shake(1); S.kanim(K, { beam: 0, jaw: 0.4 }, 4); f.storyFx = {}; yield* S.wait(1.4); }
       S.cam({ dur: 3, from: { p: cAt(M, -280, 220, 220), l: cHead(K) }, to: { p: cAt(M, -240, 200, 200), l: cHead(K) }, fov: 44 });
       yield* S.until(() => M.state !== 'down', 2);
@@ -436,15 +428,14 @@ const CHAPTERS = [
       S.grip(M); if (Music.stop) Music.stop(1.5);
       S.cam({ orbit: K, rel: K, a: [0.5, 1.0], d: [1700, 1500], h: [420, 360], l: () => [K.x, Math.max(80, K.y + 220), K.z], dur: 6, fov: 46 });
       yield* S.wait(2);
-      yield* S.line('p2', '...Is it over?', { hold: 1.4 });
+      yield* crewSay(S, 'c6over', ['p2', '...Is it over?', { hold: 1.4 }]);
       Sound.play('quake', 1.5); Cam.shake(0.8); const rz0 = rift.z; let qt = 0; S.task(r => { qt += r; rift.glow = 1 + Math.min(0.45, qt * 0.15); rift.s = 1 + Math.min(0.12, qt * 0.04); rift.z = lerp(rz0, cz - 1450, clamp(qt / 6, 0, 1)); f.seaGlow = { x: rift.x, z: rift.z, col: '#ff2a6e', k: 0.5 }; if (chance(r * 3)) Cam.shake(0.25); return !!rift.sealed; }); // the Rift surges toward the coast
       S.cam({ dur: 6, from: { p: cAt(M, -320, 260, 200), l: [rift.x, 900, rift.z] }, to: { p: cAt(M, -260, 240, 160), l: [rift.x, 1000, rift.z] }, fov: [46, 40], sway: 8 });
       yield* S.line('doc', "No! The Rift is collapsing outward. It'll swallow the whole coast!");
       yield* S.line('cmd', 'Tidebreaker. The core. NOW.');
       Music.play('heroic');
       const orb = S.prop('orb', { kind: 'orb', glow: 1.2, big: 1.3, held: true, hide: false }); S.task(() => { if (orb.thrown) return true; const h = handPos(M); orb.x = h[0]; orb.y = h[1]; orb.z = h[2]; });
-      yield* S.line('p2', '{P}... we go in together.');
-      yield* S.line('p1', 'Together.');
+      yield* crewSay(S, 'c6core', ['p2', '{P}... we go in together.'], ['p1', 'Together.']);
       S.unpose(M); const tx = rift.x, tz = cz - 1450 + 860; let w = S.walk(M, tx, tz, { speed: 0.8, near: 60 });
       S.cam({ dur: 9, from: { p: () => [M.x - 200, 210, M.z + 540], l: () => [rift.x, 820, rift.z] }, to: { p: () => [M.x - 150, 190, M.z + 430], l: () => [rift.x, 900, rift.z] }, fov: [50, 44], sway: 12 });
       for (let tries = 0; ; tries++) {
@@ -452,14 +443,14 @@ const CHAPTERS = [
         const ok = yield* S.qte({ type: 'mash', act: 'punch', need: 16, time: 4.2, slow: 1, label: 'PUSH THROUGH!' });
         if (ok || tries >= 2) break;
         w.stop = true; M.set('hurt'); M.stun = 0.6; M.vz = 560; Cam.shake(0.6); FX3.splash(M.x, M.z, 40, 1.4);
-        yield* S.line('p2', "It's pushing us back! AGAIN!", { hold: 0.6 });
+        yield* crewSay(S, 'c6push', ['p2', "It's pushing us back! AGAIN!", { hold: 0.6 }]);
         yield* S.until(() => M.state === 'idle', 1.5); w = S.walk(M, tx, tz, { speed: 0.6, near: 60 });
       }
       w.stop = true; const m0 = [M.x, M.z]; let mu = 0; S.task(r => { mu = Math.min(1, mu + r / 1.4); M.x = lerp(m0[0], tx, easeInOut(mu)); M.z = lerp(m0[1], tz, easeInOut(mu)); return mu >= 1; }); // the last stretch, step by step
       S.pose(M, SP.liftUp); M.cineFace = { x: rift.x, z: rift.z }; yield* S.wait(1.4);
       S.cam({ dur: 5, from: { p: cAt(M, -640, 170, 520), l: () => [lerp(M.x, rift.x, 0.35), 520, lerp(M.z, rift.z, 0.35)] }, to: { p: cAt(M, -560, 150, 440), l: () => [lerp(M.x, rift.x, 0.35), 560, lerp(M.z, rift.z, 0.35)] }, fov: [50, 46] });
       yield* S.wait(1);
-      for (let i = 0; i < 4; i++) { const ok = yield* S.qte({ type: 'press', act: 'ult', time: 2.6, slow: 0.3, label: 'OVERDRIVE: SEAL THE RIFT!', glow: '#ff3a6e' }); if (ok) break; if (i < 3) yield* S.line('p2', 'Come on, {P}! NOW!', { hold: 0.6 }); }
+      for (let i = 0; i < 4; i++) { const ok = yield* S.qte({ type: 'press', act: 'ult', time: 2.6, slow: 0.3, label: 'OVERDRIVE: SEAL THE RIFT!', glow: '#ff3a6e' }); if (ok) break; if (i < 3) yield* crewSay(S, 'c6now', ['p2', 'Come on, {P}! NOW!', { hold: 0.6 }]); }
       orb.thrown = true; const o0 = [orb.x, orb.y, orb.z]; let ou = 0;
       S.task(r => { ou = Math.min(1, ou + r / 0.7); orb.x = lerp(o0[0], rift.x, ou); orb.y = lerp(o0[1], 200, ou) + Math.sin(ou * Math.PI) * 300; orb.z = lerp(o0[2], rift.z, ou); return ou >= 1; });
       S.pose(M, SP.punch); Sound.play('ultStart'); yield* S.wait(0.75);
@@ -473,15 +464,13 @@ const CHAPTERS = [
       Music.play('sad');
       S.cam({ dur: 12, from: { p: cAt(M, 420, 300, 1550), l: cHead(M, -150) }, to: { p: cAt(M, 340, 250, 1280), l: cHead(M, -140) }, fov: [38, 35] });
       S.fadeSpd = 0.33; S.fadeWant = 0; yield* S.wait(3.2);
-      yield* S.line('p2', '{P}? ...{P}! Talk to me.');
-      yield* S.wait(0.8);
-      yield* S.line('p1', '...Still here.', { hold: 2 });
+      yield* crewSay(S, 'c6wake', ['p2', '{P}? ...{P}! Talk to me.'], ['p1', '...Still here.', { hold: 2, pre: 0.8 }]);
       yield* S.line('cmd', "Harbor Control to Tidebreaker. The Rift... is gone. It's just water now. You did it.");
       yield* S.line('doc', 'No more monsters. I may need a new job.');
-      yield* S.line('p2', "Hey, {P}... let's go home.", { hold: 2.2 });
+      yield* crewSay(S, 'c6home', ['p2', "Hey, {P}... let's go home.", { hold: 2.2 }]);
       Music.play('ending'); S.pose(M, SP.stand); yield* S.wait(1.4); S.pose(M, SP.fist);
       S.cam({ dur: 9, from: { p: cAt(M, 700, 90, 300), l: cHead(M, 0) }, to: { p: cAt(M, 1250, 950, 700), l: () => [M.x, 700, M.z - 2400] }, fov: [44, 52], ease: 'io' });
-      yield* S.wait(3.2); S.bigTitle('TIDEBREAKER', 'THE RIFT IS SEALED'); yield* S.wait(5);
+      yield* S.wait(1.6); yield* crewSay(S, 'c6epi'); yield* S.wait(0.6); S.bigTitle('TIDEBREAKER', 'THE RIFT IS SEALED'); yield* S.wait(5); // the epilogue: what became of your crew
     },
   },
 ];
@@ -527,6 +516,15 @@ const FINISHERS = {
   tethrax: { name: 'TIDE CUTTER', line: ['p2', 'Cut it loose!'], open: 'slash', spin: 'flip', final: 'hammer', high: 1 },
   hadal: { name: 'RIFTBREAKER', line: ['p1', 'For everyone it took.'], open: 'flurry', spin: 'flip', final: 'nova', high: 0.85 },
 };
+const SIGNATURE = { // every robot but AEGIS-7 has its own finishing move (AEGIS-7 adapts its move to each monster). Picked by the overdrive, so a forged robot finishes like the frame it borrows from
+  anvil: { name: 'TECTONIC DRIVER', open: 'catch', spin: 'flip', final: 'hammer', quake: 1 },
+  kestrel: { name: 'TALON STORM', open: 'flurry', spin: 'spin', final: 'dive' },
+  orca: { name: 'DEEP BREACH', open: 'harpoon', spin: 'tumble', final: 'breach' },
+  halberd: { name: 'SILVER CRESCENT', open: 'slash', spin: 'spin', final: 'crescent' },
+  tempest: { name: 'ORBITAL VERDICT', open: 'rail', spin: 'flip', final: 'orbital' },
+  solaris: { name: 'SUNFALL', open: 'uppercut', spin: 'spiral', final: 'nova' },
+};
+function finisherOf(M, K) { const sig = SIGNATURE[M.uk], fin = sig && crewOf(M.id).fin; return Object.assign({}, FINISHERS[K.def.id] || FINISHERS.carapex, sig || {}, fin ? { line: fin } : {}); }
 const SPF = { // finisher poses
   windup: P({ aN: 0.4, eN: 2.3, aF: 1.4, eF: 1.0, lean: 0.25, crouch: 44, hN: 0.5, kN: 0.8, hF: -0.5, kF: 0.6, head: 0.12, glow: 1 }),
   hammer: P({ aN: 2.95, eN: 0.35, aF: 2.95, eF: 0.35, lean: -0.2, crouch: -6, jets: 1, glow: 1 }),
@@ -536,6 +534,12 @@ const SPF = { // finisher poses
   slash: P({ aN: 2.3, eN: 0.08, aF: 0.4, eF: 1.7, lean: 0.38, crouch: 32, blade: 1, glow: 1 }),
   cross: P({ aN: 0.5, eN: 1.5, aF: 1.6, eF: 0.1, lean: 0.4, crouch: 26, glow: 0.8 }),
   charge: P({ aN: 2.9, eN: 0.3, aF: 0.9, eF: 1.2, lean: -0.1, crouch: 20, head: -0.3, glow: 1, jets: 0.5 }),
+  pull: P({ aN: 1.0, eN: 1.7, aF: 0.9, eF: 1.6, lean: -0.32, crouch: 46, hN: 0.35, kN: 0.7, hF: -0.7, kF: 0.45, head: 0.05, glow: 0.8 }), // hauling the harpoon line in
+  rail: P({ aN: 1.57, eN: 0, aF: 0.9, eF: 1.3, cannon: 1, lean: 0.06, crouch: 26, hN: 0.4, hF: -0.4, glow: 1 }), // arm cannon levelled
+  recoil: P({ aN: 1.9, eN: 0.1, aF: 0.9, eF: 1.3, cannon: 1, lean: -0.14, crouch: 30, hN: 0.4, hF: -0.4, glow: 0.4 }),
+  iai: P({ aN: 0.2, eN: 1.6, aF: 0.75, eF: 1.9, lean: 0.5, crouch: 84, hN: 1.0, kN: 1.35, hF: -0.55, kF: 0.75, head: 0.1, blade: 1, glow: 1 }), // crouched, blade low: the draw
+  cut: P({ aN: 2.95, eN: 0.05, aF: 0.35, eF: 1.3, lean: 0.2, crouch: 52, hN: 0.85, kN: 1.05, hF: -0.6, kF: 0.6, head: -0.35, blade: 1, glow: 1 }), // the follow-through, blade high
+  sky: P({ aN: 3.05, eN: 0.08, aF: 0.6, eF: 1.4, cannon: 1, lean: -0.16, crouch: 14, head: -0.55, glow: 1 }), // cannon at the sky
 };
 function finHit(K, n, col) { const c = K.aimPoint(); CFX.impact(n); CFX.zoom(0.5, 0.25); FX3.sparks(c.x, c.y, c.z, 34, col, 14); FX3.flash(c.x, c.y, c.z, 320, col); FX3.shock(c.x, c.y, c.z, 520, col); Sound.play('hit', 2); Sound.play('boom', 1.3); Cam.shake(0.8); K.flash = 0.2; }
 function* finOpen(S, FD, M, K, o) { // the opening blows, ending with an uppercut that throws it skyward
@@ -557,19 +561,55 @@ function* finOpen(S, FD, M, K, o) { // the opening blows, ending with an uppercu
     const yaw0 = M.yaw; let su = 0; CFX.speed(0.9);
     S.task(r => { su = Math.min(1, su + r * f.slow / 0.8); M.yaw = yaw0 + su * TAU; const d = M.rad + K.rad * 0.8, fw = a3f(M.yaw); K.x = M.x + fw[0] * d; K.z = M.z + fw[1] * d; K.yaw = M.yaw + Math.PI; K.y = 170 + Math.sin(su * Math.PI) * 70; return su >= 1; });
     yield* S.wait(0.85);
+  } else if (FD.open === 'harpoon') { // ORCA: the harpoon bites, the line goes tight, and the monster is hauled in to be caught
+    S.pose(M, SPF.rail); yield* S.wait(0.15); const h0 = handPos(M, 0), c0 = K.aimPoint(), hv = [c0.x - h0[0], c0.y - h0[1], c0.z - h0[2]], hl = Math.hypot(hv[0], hv[1], hv[2]) || 1, ht = hl / 2600;
+    f.projs.push({ own: 'fx', fx: 1, kind: 'harpoon', x: h0[0], y: h0[1], z: h0[2], vx: hv[0] / hl * 2600, vy: hv[1] / hl * 2600, vz: hv[2] / hl * 2600, r: 26, life: ht, col: o.glow });
+    Sound.play('dart'); Sound.play('clang', 0.6); FX3.flash(h0[0], h0[1], h0[2], 90, o.glow);
+    const a = o.side + 0.3, dd = 1000 + big * 0.4; S.cam({ dur: 1.6, from: { p: () => { const m = mid2(M, K)(); return [m[0] + Math.cos(a) * dd, 200, m[2] - Math.sin(a) * dd]; }, l: () => { const m = mid2(M, K)(); return [m[0], 240, m[2]]; } }, fov: [48, 44] });
+    yield* S.wait(ht); finHit(K, 2, o.glow); Sound.play('servo');
+    S.prop('tether', { kind: 'tether', col: o.glow, hide: false, from: () => handPos(M, 0), to: aim });
+    yield* S.wait(0.22); S.pose(M, SPF.pull); CFX.whip(-1); CFX.speed(0.6);
+    const k0 = [K.x, K.z, K.y], tx = M.x + o.ux * (M.rad + K.rad * 0.7), tz = M.z + o.uz * (M.rad + K.rad * 0.7); let u = 0;
+    S.task(r => { u = Math.min(1, u + r * f.slow / 0.55); const e = easeIn(u); K.x = lerp(k0[0], tx, e); K.z = lerp(k0[1], tz, e); K.y = lerp(k0[2], 170, e); if (chance(0.8)) FX3.splash(K.x, K.z, 8, 1.3); return u >= 1; });
+    yield* S.until(() => u >= 1, 1.2); S.unprop('tether'); S.pose(M, SP.catch); finHit(K, 2, o.blood);
+    const yaw0 = M.yaw; let su = 0; CFX.speed(0.9);
+    S.task(r => { su = Math.min(1, su + r * f.slow / 0.8); M.yaw = yaw0 + su * TAU; const d = M.rad + K.rad * 0.8, fw = a3f(M.yaw); K.x = M.x + fw[0] * d; K.z = M.z + fw[1] * d; K.yaw = M.yaw + Math.PI; K.y = 170 + Math.sin(su * Math.PI) * 70; return su >= 1; });
+    S.cam({ dur: 1.4, from: { p: cAt(M, 320, 160, 600), l: cHead(M, -60) }, to: { p: cAt(M, 280, 170, 540), l: cHead(M, -50) }, fov: 50 });
+    yield* S.wait(0.85);
+  } else if (FD.open === 'rail') { // TEMPEST: three rail-cannon shots point blank, each from a new angle; the third throws it skyward
+    for (let i = 0; i < 3; i++) { const a = o.side + [-0.7, 0.75, 0.1][i], dd = 900 + big * 0.45;
+      S.cam({ dur: 0.5, from: { p: () => { const m = mid2(M, K)(); return [m[0] + Math.cos(a) * dd, 160 + i * 80, m[2] - Math.sin(a) * dd]; }, l: aim }, fov: 46 });
+      S.pose(M, SPF.rail); yield* S.wait(i ? 0.14 : 0.26);
+      const h = handPos(M, 30), c = K.aimPoint(), v = [c.x - h[0], c.y - h[1], c.z - h[2]], L = Math.hypot(v[0], v[1], v[2]) || 1;
+      f.projs.push({ own: 'fx', fx: 1, kind: 'lance', x: h[0], y: h[1], z: h[2], x0: h[0], y0: h[1], z0: h[2], dx: v[0] / L, dy: v[1] / L, dz: v[2] / L, len: L + 500, vx: 0, vy: 0, vz: 0, r: 40, w: 2.2, life: 0.32, col: o.glow });
+      FX3.flash(h[0], h[1], h[2], 200, o.glow); Sound.play('plasma'); S.pose(M, SPF.recoil); finHit(K, i < 2 ? 2 : 3, o.glow);
+      yield* S.wait(0.28); }
   }
-  S.pose(M, SP.upper); finHit(K, 3, o.glow); Sound.play('roar', 1.2, (K.def.pitch || 1) * 1.1);
+  if (FD.open !== 'rail') { S.pose(M, SP.upper); finHit(K, 3, o.glow); } Sound.play('roar', 1.2, (K.def.pitch || 1) * 1.1);
   S.cam({ dur: 2.2, from: { p: cAt(M, -260, 70, 440), l: () => [K.x, Math.max(K.y, 0) + big * 0.5, K.z] }, to: { p: cAt(M, -330, 60, 530), l: () => [K.x, Math.max(K.y, 0) + big * 0.55, K.z] }, fov: [56, 50] });
   const y0 = K.y, p0 = K.pitch || 0, yw0 = K.yaw, H = 560 * (FD.high || 1); let u = 0; S.slow(0.35);
   S.task(r => { if (o.stop) return true; u = Math.min(1, u + r * f.slow / 0.8); K.y = y0 + easeOut(u) * H; if (FD.spin === 'flip') K.pitch = p0 - easeOut(u) * Math.PI; else if (FD.spin === 'tumble') { K.pitch = p0 - u * 2.4; K.yaw = yw0 + u * 1.5; } else K.yaw = yw0 + easeOut(u) * TAU * 1.25; if (chance(0.5)) FX3.blood(K.x, K.y + 100, K.z, 2, o.blood); return u >= 1; });
   yield* S.wait(0.95);
 }
 function* finFinal(S, FD, M, K, o) { // up after it, the last blow, and the sea explodes
+  if (FD.final === 'crescent' || FD.final === 'orbital') { yield* finStand(S, FD, M, K, o); return; }
   const f = S.f, big = o.big, above = FD.final === 'dive' ? big * 0.95 : FD.final === 'nova' ? 0 : big * 0.35, my0 = M.y; let ju = 0;
-  S.slow(0.5); S.pose(M, FD.final === 'nova' ? SPF.charge : SPF.hammer); Sound.play('ultStart', 0.8); FX3.splash(M.x, M.z, 60, 2);
-  S.task(r => { ju = Math.min(1, ju + r / 0.5); M.y = lerp(my0, Math.max(0, K.y + above), easeOut(ju)); if (chance(0.7)) FX3.embers(M.x, M.y + 40, M.z, 2, o.glow); return ju >= 1; });
-  S.cam({ orbit: () => [(M.x + K.x) / 2, 0, (M.z + K.z) / 2], a: [o.side + 0.7, o.side + 1.6], d: [1300 + big * 0.4, 1150 + big * 0.35], h: () => Math.max(K.y, 0) * 0.8 + 160, l: () => [(M.x + K.x) / 2, (Math.max(M.y, 0) + K.y) / 2 + big * 0.3, (M.z + K.z) / 2], dur: 1.7, fov: [46, 40] });
-  yield* S.wait(0.75);
+  S.slow(0.5); Sound.play('ultStart', 0.8);
+  if (FD.final === 'breach') { // ORCA: down into the sea, under the monster, and up out of the water behind it
+    S.pose(M, SPF.dive); FX3.splash(M.x, M.z, 140, 2.6); Sound.play('splash', 2.2);
+    const bx = M.x, bz = M.z, rd = K.rad + M.rad * 0.6, tx = K.x + o.ux * rd, tz = K.z + o.uz * rd; let su = 0;
+    S.task(r => { su = Math.min(1, su + r / 0.42); const e = easeIn(su); M.y = lerp(my0, -640, e); M.x = lerp(bx, tx, e); M.z = lerp(bz, tz, e); if (chance(0.6)) FX3.splash(M.x, M.z, 10, 1.2); return su >= 1; });
+    S.cam({ orbit: () => [K.x, 0, K.z], a: [o.side + 0.35, o.side + 0.55], d: [1500 + big * 0.4, 1350 + big * 0.35], h: [90, 140], l: () => [K.x, Math.max(K.y, 0) * 0.55 + 60, K.z], dur: 1.6, fov: [46, 42] });
+    yield* S.wait(0.5); boil(S, tx, tz, 0.4, 160); yield* S.wait(0.2);
+    M.yaw = yawTo(-o.ux, -o.uz); S.pose(M, SPF.hammer); FX3.splash(M.x, M.z, 300, 4.2); FX3.ring(M.x, M.z, 820, 'rgba(230,245,255,0.9)'); FX3.shock(M.x, 40, M.z, 900, o.glow); Sound.play('splash', 3); Sound.play('boom', 1.8); Cam.shake(0.8); CFX.whip(1);
+    const ry0 = M.y; S.task(r => { ju = Math.min(1, ju + r / 0.42); M.y = lerp(ry0, Math.max(0, K.y + above), easeOut(ju)); if (chance(0.9)) FX3.splash(M.x, M.z, 12, 1.6); if (chance(0.7)) FX3.embers(M.x, M.y + 40, M.z, 2, o.glow); return ju >= 1; });
+    yield* S.wait(0.45);
+  } else {
+    S.pose(M, FD.final === 'nova' ? SPF.charge : SPF.hammer); FX3.splash(M.x, M.z, 60, 2);
+    S.task(r => { ju = Math.min(1, ju + r / 0.5); M.y = lerp(my0, Math.max(0, K.y + above), easeOut(ju)); if (chance(0.7)) FX3.embers(M.x, M.y + 40, M.z, 2, o.glow); return ju >= 1; });
+    S.cam({ orbit: () => [(M.x + K.x) / 2, 0, (M.z + K.z) / 2], a: [o.side + 0.7, o.side + 1.6], d: [1300 + big * 0.4, 1150 + big * 0.35], h: () => Math.max(K.y, 0) * 0.8 + 160, l: () => [(M.x + K.x) / 2, (Math.max(M.y, 0) + K.y) / 2 + big * 0.3, (M.z + K.z) / 2], dur: 1.7, fov: [46, 40] });
+    yield* S.wait(0.75);
+  }
   if (FD.final === 'nova') { // a ball of light built over its head, then hurled
     const nb = S.prop('nova', { kind: 'glowball', col: o.glow, r: 10, hide: false, thrown: false }); let nu = 0;
     S.task(r => { if (nb.thrown) return true; nu = Math.min(1, nu + r / 1.1); const hp = handPos(M, 110); nb.x = hp[0]; nb.y = hp[1]; nb.z = hp[2]; nb.r = 10 + nu * 120; });
@@ -579,21 +619,61 @@ function* finFinal(S, FD, M, K, o) { // up after it, the last blow, and the sea 
     S.task(r => { bu = Math.min(1, bu + r / 0.25); const c = K.aimPoint(); nb.x = lerp(b0[0], c.x, bu); nb.y = lerp(b0[1], c.y, bu); nb.z = lerp(b0[2], c.z, bu); return bu >= 1; });
     yield* S.wait(0.26); S.unprop('nova'); CFX.flash('#ffffff', 0.55);
   } else S.pose(M, FD.final === 'dive' ? SPF.dive : SPF.smash);
+  finStrike(S, FD, K, o);
+  yield* finCrash(S, FD, M, K, o);
+}
+function* finStand(S, FD, M, K, o) { // finishing from the ground: one flying cut (HALBERD) or a beam called down from orbit (TEMPEST)
+  const f = S.f, big = o.big;
+  if (FD.final === 'crescent') {
+    S.slow(0.4); S.pose(M, SPF.iai); Sound.play('servo'); Sound.play('ultStart', 0.8); eyeFlare(M, o.glow, 1.5, 0.9); CFX.aura(M, 1.2, o.glow);
+    const both = () => { const c = K.aimPoint(), hh = cineHead(M, 0); return [(M.x + K.x) / 2, (hh[1] + c.y) / 2, (M.z + K.z) / 2]; }; // framing the crouched robot and the monster above it
+    S.cam({ dur: 1.3, from: { p: cAt(M, 220, 40, 1000), l: both }, to: { p: cAt(M, 200, 30, 940), l: both }, fov: [48, 44] }); // low and side-on: the robot coiled under the falling monster
+    yield* S.wait(0.85);
+    S.pose(M, SPF.cut); const h = handPos(M, 0), c = K.aimPoint(), v = [c.x - h[0], c.y - h[1], c.z - h[2]], L = Math.hypot(v[0], v[1], v[2]) || 1, sp = 3400;
+    const cr = { own: 'fx', fx: 1, kind: 'crescent', x: h[0] + v[0] * 0.4, y: h[1] + v[1] * 0.4, z: h[2] + v[2] * 0.4, vx: v[0] / L * sp, vy: v[1] / L * sp, vz: v[2] / L * sp, r: 230 + big * 0.18, life: L / sp + 0.5, col: o.glow }; f.projs.push(cr); // already clear of the blade, so the robot reads
+    CFX.whip(1); Sound.play('clang', 0.5); S.slow(0.12); // the cut hangs in the air: the swing and the crescent crawl...
+    S.cam({ dur: 1.0, from: { p: cAt(M, 820, 50, 560), l: both }, to: { p: cAt(M, 780, 40, 520), l: both }, fov: [50, 47] }); // the robot mid follow-through, its crescent rising at the monster
+    yield* S.wait(0.8); S.slow(1);
+    yield* S.until(() => { const k = K.aimPoint(); return cr.dead || Math.hypot(cr.x - k.x, cr.y - k.y, cr.z - k.z) < 160; }, 0.6); // ...then it lands at full speed
+    finStrike(S, FD, K, o); S.pose(M, SP.stand); Sound.play('clang', 1.2); // the blade folds away as the monster falls
+  } else { // orbital: a beam up to the satellite, a target painted on the sea, and the sky answers
+    S.slow(0.45); S.pose(M, SPF.sky); eyeFlare(M, o.glow, 1.6, 0.9); Sound.play('charge', 1.2);
+    yield* S.wait(0.25); const h = handPos(M, 40);
+    f.projs.push({ own: 'fx', fx: 1, kind: 'lance', x: h[0], y: h[1], z: h[2], x0: h[0], y0: h[1], z0: h[2], dx: 0, dy: 1, dz: 0, len: 4200, vx: 0, vy: 0, vz: 0, r: 14, w: 1, life: 0.55, col: o.glow }); Sound.play('plasma');
+    S.cam({ dur: 1.2, from: { p: cAt(M, -420, 20, 260), l: cHead(M, 40) }, to: { p: cAt(M, -380, 10, 220), l: () => [M.x, 1800, M.z] }, fov: [52, 58] }); // low, tilting up the beam into the sky
+    yield* S.wait(0.8);
+    f.mark(K.x, K.z, 320 + K.rad, o.glow, 2.2); Sound.play('charge', 1.6);
+    S.cam({ orbit: () => [K.x, 0, K.z], a: [o.side + 0.5, o.side + 0.75], d: [1700 + big * 0.4, 1500 + big * 0.35], h: [1750, 1900], l: () => [K.x, Math.max(K.y, 0) * 0.4, K.z], dur: 1.6, fov: [50, 47] }); // high above the rooftops, looking down: the target ring on the sea
+    yield* S.wait(0.7);
+    f.projs.push({ own: 'fx', fx: 1, kind: 'lance', x: K.x, y: 4600, z: K.z, x0: K.x, y0: 4600, z0: K.z, dx: 0, dy: -1, dz: 0, len: 4600, vx: 0, vy: 0, vz: 0, r: 120, w: 5, life: 1.4, col: o.glow });
+    World.flash = 0.9; Sound.play('boom', 2.6); Sound.play('plasma'); FX3.splash(K.x, K.z, 160, 3.6);
+    yield* S.wait(0.06); finStrike(S, FD, K, o);
+  }
+  yield* finCrash(S, FD, M, K, o);
+}
+function finStrike(S, FD, K, o) { // the last blow lands (on the storm eel, lightning answers it)
   const c = K.aimPoint(); CFX.impact(4); CFX.zoom(0.75, 0.28); FX3.flash(c.x, c.y, c.z, 560, '#ffffff', 0.4); FX3.shock(c.x, c.y, c.z, 950, o.glow); FX3.sparks(c.x, c.y, c.z, 60, o.glow, 18); Sound.play('boom', 2.5); Sound.play('hit', 2.2); Cam.shake(1); World.flash = Math.max(World.flash, 0.5);
-  if (FD.final === 'bolt') { S.prop('fbolt', { kind: 'bolt', x: K.x, y: 0, z: K.z, life: 0.7, hide: false }); World.flash = 1; Sound.play('thunder', 1.4); Sound.play('zap'); }
-  o.stop = true; S.slow(1); const ky0 = K.y; let du = 0;
+  if (FD.final === 'bolt' || K.def.id === 'voltmaw') { S.prop('fbolt', { kind: 'bolt', x: K.x, y: 0, z: K.z, life: 0.7, hide: false }); World.flash = 1; Sound.play('thunder', 1.4); Sound.play('zap'); }
+}
+function* finCrash(S, FD, M, K, o) { // it falls into the sea, and the robot lands after it
+  const big = o.big; o.stop = true; S.slow(1); const ky0 = K.y; let du = 0;
   S.task(r => { du = Math.min(1, du + r / 0.38); K.y = lerp(ky0, -big * 0.35, easeIn(du)); if (FD.final === 'dive') M.y = Math.max(0, K.y + 140); return du >= 1; });
   const sa = o.side + 0.35, hx = K.x, hz = K.z, hd = 1500 + big * 0.5;
   S.cam({ dur: 1.6, from: { p: [hx + Math.cos(sa) * hd, 210, hz - Math.sin(sa) * hd], l: [hx, 300 + big * 0.2, hz] }, to: { p: [hx + Math.cos(sa) * hd * 0.92, 180, hz - Math.sin(sa) * hd * 0.92], l: [hx, 250, hz] }, fov: [46, 43] });
   yield* S.until(() => du >= 1, 0.8);
   FX3.splash(K.x, K.z, 220, 4); FX3.ring(K.x, K.z, 900, 'rgba(230,245,255,0.9)'); FX3.shock(K.x, 60, K.z, 1300, '#cfe8ff'); Sound.play('splash', 3); Sound.play('boom', 2.2); Cam.shake(1); CFX.impact(2);
-  const my2 = M.y; let lu = 0; S.task(r => { lu = Math.min(1, lu + r / 0.45); M.y = lerp(my2, 0, easeIn(lu)); if (lu >= 1) { FX3.splash(M.x, M.z, 90, 2.4); FX3.shock(M.x, 50, M.z, 420, '#cfe8ff'); Sound.play('splash', 2); } return lu >= 1; });
+  if (FD.quake) { // ANVIL: the sea floor itself answers the blow
+    Sound.play('quake', 1.4); CFX.impact(3); Cam.shake(1.4); World.flash = Math.max(World.flash, 0.35);
+    for (let i = 0; i < 3; i++) FX3.ring(K.x, K.z, 1300 + i * 650, 'rgba(255,214,160,0.85)');
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, r = 700 + big * 0.3; FX3.splash(K.x + Math.cos(a) * r, K.z + Math.sin(a) * r, 120, 3); }
+  }
+  const my2 = M.y; let lu = 0;
+  if (my2 > 5) S.task(r => { lu = Math.min(1, lu + r / 0.45); M.y = lerp(my2, 0, easeIn(lu)); if (lu >= 1) { FX3.splash(M.x, M.z, 90, 2.4); FX3.shock(M.x, 50, M.z, 420, '#cfe8ff'); Sound.play('splash', 2); } return lu >= 1; });
   yield* S.wait(0.5);
 }
 function finisherCine(K) {
-  const FD = FINISHERS[K.def.id] || FINISHERS.carapex;
   return function* (S) {
-    const f = S.f, M = f.mech, big = K.def.height * (K.scale || 1), sc = M.d.scale || 1, glow = (M.cols && M.cols.glow) || '#77ffff', blood = K.def.blood || '#ff5a5a';
+    const f = S.f, M = f.mech, FD = finisherOf(M, K), big = K.def.height * (K.scale || 1), sc = M.d.scale || 1, glow = (M.cols && M.cols.glow) || '#77ffff', blood = K.def.blood || '#ff5a5a';
     S.gripK(K); S.grip(M); K.cineGo = null; K.cineFace = null; K.vx = K.vz = 0; M.vx = M.vz = 0; K.pitch = 0;
     f.projs = f.projs.filter(p => p.own === 'mech'); f.hazards = []; f.waves = []; f.decals = []; f.beam3 = null; f.abyss = null; f.inks = [];
     const d0 = Math.hypot(K.x - M.x, K.z - M.z) || 1, ux = (K.x - M.x) / d0, uz = (K.z - M.z) / d0, side = yawTo(ux, uz) + Math.PI / 2, stand = K.rad + M.rad + 30, o = { ux, uz, big, glow, blood, side };
@@ -633,7 +713,13 @@ function finisherCine(K) {
 const STORY3 = {
   cinematic() { return !!(typeof R3 !== 'undefined' && R3 && R3.on && typeof Fight3 !== 'undefined'); },
   chapter(id) { return CHAPTERS.find(c => c.id === id); },
-  interlude(i) { return INTERLUDES[i] || []; },
+  interlude(i) { // the hangar debrief, with your co-pilot's own lines in it (23d: iN replaces the pilots' lines, iNx adds more, at { at: index } or the end)
+    const base = INTERLUDES[i] || [], rep = crewLines('i' + i, null), add = crewLines('i' + i + 'x', null), out = []; let done = false;
+    for (const l of base) { if (rep && (l[0] === 'p1' || l[0] === 'p2')) { if (!done) { out.push(...rep); done = true; } continue; } out.push(l); }
+    if (rep && !done) out.push(...rep);
+    if (add) { const at = add[0][2] && add[0][2].at; out.splice(at === undefined ? out.length : Math.min(at, out.length), 0, ...add); }
+    return out;
+  },
   fightEnter(f) {
     f.cineProps = new Map(); f.seaGlow = null; f.cineCockpit = false; f.cine = null;
     if (Run.mode !== 'story' || !this.cinematic() || f.roam || f.net) return;

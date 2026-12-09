@@ -6,13 +6,14 @@
 // ---------- who talks ----------
 const CAST = {
   p1: { kind: 'pilot', get name() { return Run.pilot || 'PILOT'; }, get col() { try { return mechCols(Run.mech).glow; } catch (e) { return '#5ff3ff'; } }, tag: 'PILOT 1' },
-  p2: { kind: 'pilot2', get name() { return (MECHS[Run.mech] || MECHS.aegis).copilot || 'ECHO'; }, col: '#ffcf6a', tag: 'PILOT 2' },
+  p2: { kind: 'pilot2', get name() { return (MECHS[Run.mech] || MECHS.aegis).copilot || crewOf().name; }, get col() { return crewOf().col; }, get tag() { return crewOf().tag || 'PILOT 2'; } }, // the co-pilot of the robot you picked (23d)
   cmd: { kind: 'cmd', name: 'CMDR. HALVERSEN', col: '#ffb347', tag: 'HARBOR CONTROL' },
   doc: { kind: 'doc', name: 'DR. MAREN', col: '#7dffc0', tag: 'RIFT RESEARCH' },
   evac: { kind: 'radio', name: 'SOLANO EVAC 3', col: '#9ecbff', tag: 'RESCUE FLIGHT' },
   narr: { kind: 'narr', name: '', col: '#e4ecf4' },
 };
-function storyText(s) { const md = MECHS[Run.mech] || MECHS.aegis; return String(s).replace(/\{P\}/g, Run.pilot || 'PILOT').replace(/\{C\}/g, md.copilot || 'ECHO').replace(/\{M\}/g, md.name); }
+function storyText(s) { const md = MECHS[Run.mech] || MECHS.aegis; return String(s).replace(/\{P\}/g, Run.pilot || 'PILOT').replace(/\{C\}/g, md.copilot || 'ECHO').replace(/\{M\}/g, md.name).replace(/\{W\}/g, () => keyWord('weapon')).replace(/\{U\}/g, () => keyWord('ult')); }
+function keyWord(act) { return Input.touchMode ? (act === 'ult' ? 'the OVERDRIVE button' : 'the WEAPON button') : qteKey(act); } // {W} / {U} in a line: the button the player actually uses
 const cueSting = n => { try { if (Music.sting) Music.sting(n); } catch (e) { } };
 
 Object.assign(SFX, { // small sounds the scenes need
@@ -309,7 +310,7 @@ const PORTRAIT = { // each draws into a 100 x 100 box
     for (let i = 0; i < 9; i++) { const h = talk ? 2 + Math.abs(Math.sin(t * 17 + i * 1.7) * Math.sin(t * 6.3 + i * 0.9)) * 13 : 1.4; ctx.fillRect(32 + i * 4.2, 44.5 - h / 2, 2.4, h); }
     ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(37, 38, 6, 1.8, -0.25, 0, TAU); ctx.fill();
   },
-  pilot2(col, talk, t) { PORTRAIT.pilot(col, talk, t, true); },
+  pilot2(col, talk, t) { (CREW_FACES[crewOf().face] || CREW_FACES.fin)(col, talk, t); }, // each co-pilot has their own helmet (23d)
   cmd(col, talk, t) {
     PORTRAIT.shoulders('#131b27', col);
     ctx.fillStyle = col; ctx.fillRect(12, 82, 15, 3); ctx.fillRect(73, 82, 15, 3); ctx.fillRect(63, 88, 9, 2); ctx.fillRect(63, 91.5, 9, 2);
@@ -417,5 +418,11 @@ const CINE_PROPS = {
       for (let i = 0; i < pts.length - 1; i++) { const a = new THREE.Vector3(...pts[i]), b = new THREE.Vector3(...pts[i + 1]), L = a.distanceTo(b); for (const [r, op, c] of [[7, 1, 0xffffff], [26, 0.35, 0x9fd8ff]]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 6, 1, true), R3W.ADD(c, op)); s.position.copy(a).add(b).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); o.add(s); } }
       return o; });
     g.visible = Math.sin(p.life * 90) > -0.4;
+  },
+  tether(p) { // a glowing cable between two moving points (from() and to() give [x, y, z]): the harpoon line
+    const g = R3W.obj(p, () => { const o = new THREE.Group(), cg = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); cg.translate(0, 0.5, 0);
+      const a = new THREE.Mesh(cg, R3W.ADD(0xffffff, 0.9)), b = new THREE.Mesh(cg, R3W.ADD(new THREE.Color(p.col || '#7ff'), 0.4)); a.scale.set(2.5, 1, 2.5); b.scale.set(8, 1, 8); o.add(a); o.add(b); return o; });
+    const A = p.from(), B = p.to(), v = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), L = v.length() || 1;
+    g.position.set(A[0], A[1], A[2]); g.scale.set(1, L, 1); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
   },
 };

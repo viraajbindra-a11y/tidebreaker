@@ -72,6 +72,19 @@ var R3W = null;
     crawler(p) { const g = new THREE.Group(); { const _o = mesh(SPH, STD(0x18283a, 0.2, 0.6)); _o.scale.set(34, 18, 26); g.add(_o); } const legs = []; for (let i = 0; i < 6; i++) { const l = mesh(new THREE.CylinderGeometry(2.5, 2, 34, 5), STD(0x0b1420)); l.position.set(-16 + (i % 3) * 16, -8, i < 3 ? 22 : -22); l.rotation.x = i < 3 ? 0.7 : -0.7; g.add(l); legs.push(l); } for (const z of [8, -8]) { const _o = mesh(SPH, GLOW(p.col), 26, 6, z); _o.scale.setScalar(4); g.add(_o); } g.userData.legs = legs; return g; },
     wave(p) { const g = new THREE.Group(); const w = mesh(SPH, new THREE.MeshStandardMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.75, roughness: 0.2 })); w.scale.set(70, 70, 150); g.add(w); { const _o = mesh(SPH, ADD(p.col, 0.35)); _o.scale.set(90, 60, 160); g.add(_o); } return g; },
     thrown(p) { const g = new THREE.Group(); const m = R3M.buildItem(p.item); m.position.set(-p.item.len / 2, -25, 0); g.add(m); return g; },
+    harpoon(p) { // a barbed spear trailing a glowing tether
+      const g = new THREE.Group(), steel = STD(0xd6dde4, 0.8, 0.3); { const _o = mesh(new THREE.CylinderGeometry(4, 4, 74, 8), steel); _o.rotation.z = Math.PI / 2; g.add(_o); }
+      { const _o = mesh(new THREE.ConeGeometry(12, 36, 4), steel); _o.rotation.z = -Math.PI / 2; _o.position.x = 54; g.add(_o); }
+      for (const sd of [1, -1]) { const _o = mesh(new THREE.BoxGeometry(24, 3, 5), steel); _o.position.set(30, sd * 8, 0); _o.rotation.z = sd * 0.6; g.add(_o); }
+      { const _o = mesh(new THREE.CylinderGeometry(1.8, 1.8, 900, 5), ADD(p.col, 0.6)); _o.rotation.z = Math.PI / 2; _o.position.x = -486; g.add(_o); } return g; },
+    glaive(p) { // two curved blades around a hub; drawProjs spins it
+      const g = new THREE.Group(), sp = new THREE.Group(); g.add(sp); g.userData.spin = sp;
+      for (let i = 0; i < 2; i++) { const _o = mesh(new THREE.TorusGeometry(48, 6, 6, 20, Math.PI * 0.8), ADD(p.col, 0.9)); _o.rotation.set(Math.PI / 2, 0, i * Math.PI); sp.add(_o); }
+      { const _o = mesh(new THREE.CylinderGeometry(15, 15, 8, 14), STD(0xe9dcb4, 0.7, 0.4)); sp.add(_o); } { const _o = mesh(SPH, GLOW(0xffffff)); _o.scale.set(12, 6, 12); sp.add(_o); } return g; },
+    crescent(p) { // one huge slash of light, its curve bulging forward
+      const g = new THREE.Group(), R = p.r || 300, rot = [Math.PI / 2 - 0.35, 0, -Math.PI / 2];
+      { const _o = mesh(new THREE.TorusGeometry(1, 0.07, 6, 40, Math.PI), ADD(p.col, 0.85)); _o.rotation.set(...rot); _o.scale.setScalar(R); g.add(_o); }
+      { const _o = mesh(new THREE.TorusGeometry(1, 0.022, 4, 40, Math.PI), GLOW(0xffffff)); _o.rotation.set(...rot); _o.scale.setScalar(R); g.add(_o); } return g; },
     lance(p) { const g = new THREE.Group(); const b = mesh(new THREE.CylinderGeometry(9, 9, 1, 10), ADD(p.col, 1)); b.geometry.translate(0, 0.5, 0); g.add(b); const c = mesh(new THREE.CylinderGeometry(3.5, 3.5, 1, 8), GLOW(0xffffff)); c.geometry.translate(0, 0.5, 0); g.add(c); g.userData.lance = true; return g; },
   };
   function drawProjs(f) {

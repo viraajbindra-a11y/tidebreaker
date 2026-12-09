@@ -1,0 +1,343 @@
+// ===================== 23d CREWS: every robot has its own co-pilot, and the story is told through them =====================
+// The chapters (23b) say their pilot lines through crewSay(S, key, ...defaultLines): when the robot you picked has its own
+// version of a beat, its co-pilot says that instead. AEGIS-7's JUNO speaks the default lines. A crew also brings radio
+// chatter for every fight, its own lines in the hangar debriefs, the line before its robot's finishing move, a comm
+// portrait, and the last words of the ending.
+const CREWS = {
+  aegis: { name: 'JUNO', face: 'fin', col: '#ffcf6a', lines: {
+    c1tip: [['p2', 'Plasma cannon is warm. {W} fires it. And when we hit full sync, {U} is the big one.']],
+    c6epi: [['narr', 'AEGIS-7 stands in Port Harlan now, as a monument.'], ['narr', 'Juno still checks your heart rate before every flight. Out of habit.', { hold: 2.6 }]],
+  } },
+  anvil: { name: 'BEAR', face: 'bear', col: '#ffa24a', fin: ['p2', "Hold still. I'm bringing the whole building down on you."],
+    radio: { start: [['pilot', 'Ten thousand tons, kid. Make it feel every one.']], lowhp: [['pilot', "We're leaking, kid! Block, block, BLOCK!"]], parry: [['pilot', "That's how you hold a line!"]],
+      ouch: [['pilot', 'Felt that one in my knees.'], ['pilot', 'Old girl can take it! Keep swinging!']], sync3: [['pilot', 'Full sync, kid! {U} drops the hammer!']], phase2: [['pilot', "It's getting mean. So are we."]], crash: [['pilot', "Ha! Real estate's cheaper than armor plating!"]] },
+    lines: {
+      c1drop: [['p2', "Kid. You're gripping those controls like they owe you money."], ['p1', "I'm fine."], ['p2', 'Twenty-two drops, and I still get the shakes before every one. You are doing great.']],
+      c1land: [['p2', 'Ha! Felt that in my teeth. Good landing, kid.']],
+      c1crash: [['p2', "...ANVIL doesn't fall over, kid. ANVIL sits down. On purpose."]], c1crash2: [['p1', 'We sat down on purpose.']],
+      c1look: [['p2', "It's sizing us up."], ['p1', "Let it. We're heavier."]],
+      c1block: [['p2', 'That is it! Plant your feet and let it break itself on us!']],
+      c1hit: [['p2', 'Shake it off, kid. We bend. We do not break.']],
+      c1tip: [['p2', 'Missile pods are on {W}. And when we sync up, {U} drops the hammer.']],
+      c1win: [['p2', 'There it is. Your first one, kid.'], ['p1', 'Does it get easier?'], ['p2', 'No. But you get better.', { hold: 1.8 }]],
+      c2quiet: [['p2', 'Quiet like this, back in the day, meant the sea was holding its breath.']],
+      c2ground: [['p1', 'That tickled.'], ['p2', "ANVIL's grounded better than my old house. Let it zap."]],
+      c2zap: [['p2', 'Rebooting... come on, old girl. Come on!']],
+      c2win: [['p2', "Lights are back on. My wife'll be watching the news. Wave, kid."]],
+      c3fog: [['p2', 'Twelve years ago I lost a whole crew in fog like this. Stay sharp.']],
+      c3where: [['p1', 'Where is it?'], ['p2', 'Stay calm. It wants us to panic.']],
+      c3dodged: [['p2', 'Missed us! Big fish, slow brain.']],
+      c3win: [['p2', "Everyone made it home this time. That one's for my old crew."]],
+      c4swim: [['p2', "They're out. They're swimming. Good. Good."]],
+      c4size: [['p1', 'Hey! Pick on someone your own size.'], ['p2', "Kid, nothing is our size. That's the whole point of us."]],
+      c4win: [['p2', "...Everybody. Haven't said that in a long time.", { hold: 2 }]],
+      c5squid: [['p2', "A squid. Thirty years on the job, and it's always a squid at the end."]],
+      c5dodge: [['p2', 'Too slow, calamari!']],
+      c5warm: [['p2', "Kid. You're holding the reason I've been fighting for twelve years."], ['p1', "...It's warm."], ['p2', "Then let's go cool it off. For good.", { hold: 1.8 }]],
+      c6walk: [['p2', 'Kid. Last drop of my last tour.'], ['p1', "Then let's make it count."]],
+      c6parry: [['p2', 'HA! Send it back with interest!']],
+      c6over: [['p2', '...Is it done?', { hold: 1.4 }]],
+      c6core: [['p2', "Twelve years I've waited to do this. Let's go, kid."], ['p1', 'Together.']],
+      c6push: [['p2', 'Dig in! DIG IN! Ten thousand tons, kid. PUSH!', { hold: 0.6 }]],
+      c6now: [['p2', 'Now, kid! NOW!', { hold: 0.6 }]],
+      c6wake: [['p2', 'Kid? ...Kid! Say something!'], ['p1', '...Still here.', { hold: 2, pre: 0.8 }]],
+      c6home: [['p2', "Twelve years. And now it's just water. ...Let's go home, kid. I've got a retirement to get to.", { hold: 2.2 }]],
+      c6epi: [['narr', 'Bear retired three weeks later.'], ['narr', 'He still turns up at the hangar every morning, with coffee for the repair crews.', { hold: 2.6 }]],
+      i0: [['p2', "Then we keep passing the test. I've been taking it for twelve years."]],
+      i1: [['p2', "So they're spreading out."]],
+      i2: [['p2', 'Wings. Great. Always wanted to punch an airplane.']],
+      i3x: [['p2', 'Doc. If that heartbeat stops... do they stop?', { at: 1 }]],
+      i4: [['p2', "Kid... after this one, I'm done. Hanging up the helmet."], ['p1', 'After this one.']],
+    } },
+  kestrel: { name: 'SPARROW', face: 'wing', col: '#ff6ad8', fin: ['p2', 'Watch this. Then watch it again in slow motion.'],
+    radio: { start: [['pilot', "Fastest robot on the coast! Let's show it!"]], lowhp: [['pilot', "Paper armor, {P}! Don't let it touch us!"]], parry: [['pilot', 'Perfect parry! Did you see that? I saw that!']],
+      ouch: [['pilot', 'Ow! Rude!'], ['pilot', "That's going on the repair bill!"]], sync3: [['pilot', "Full sync! Hit {U}, let's get flashy!"]], phase2: [['pilot', "It's getting faster. Cute."]], crash: [['pilot', 'Ha! Bowling!']] },
+    lines: {
+      c1drop: [['p2', '{P}! First drop! Race you to the water.'], ['p1', "We're in the same robot."], ['p2', "And I'm still going to win."]],
+      c1land: [['p2', 'Stuck it! Ten out of ten! Somebody tell me they filmed that!']],
+      c1crash: [['p2', '...Nobody saw that. Nobody. Saw. That.']], c1crash2: [['p1', 'Harbor Control saw that.']],
+      c1look: [['p2', "Ooh, it's mad. Good. Mad means sloppy."], ['p1', "Let's make it sloppier."]],
+      c1block: [['p2', 'Too slow, crab!']],
+      c1tip: [['p2', 'Rail darts on {W}! Fast hands, fast feet, {P}!']],
+      c1win: [['p2', 'One for one! Put it on the board, {P}!'], ['p1', "There's a board?"], ['p2', "There's ALWAYS a board.", { hold: 1.6 }]],
+      c2quiet: [['p2', 'Quiet. Ugh. Boring. Can something attack us already?']],
+      c2ground: [['p1', 'That tickled.'], ['p2', 'My hair is standing straight up. Inside my helmet.']],
+      c2zap: [['p2', 'Rebooting... rebooting... I HATE this part!']],
+      c2win: [['p2', 'Two for two. The whole city lit up, just for us. ...Okay. For the city.']],
+      c3fog: [['p2', "Can't see a thing. Love it. Very dramatic."]],
+      c3where: [['p1', 'Where is it?'], ['p2', "It's fast. Faster than us. ...Nothing is faster than us."]],
+      c3dodged: [['p2', 'HA! Missed! Nobody out-quicks a KESTREL!']],
+      c3win: [['p2', "Three for three, and the fishing crews are fine. I'm amazing. WE'RE amazing."]],
+      c4swim: [['p2', "They're swimming. They're okay. I-- okay. Breathe, Sparrow."]],
+      c4size: [['p1', 'Hey! Pick on someone your own size.'], ['p2', 'And flying is OUR thing!']],
+      c4win: [['p2', "...Everybody. That's the only score that counts, huh.", { hold: 2 }]],
+      c5squid: [['p2', 'Is that a squid? Oh, I am going to tie its arms in knots.']],
+      c5dodge: [['p2', 'Too slow, noodle! Way, WAY too slow!']],
+      c5warm: [['p2', '{P}. You are holding a piece of a monster dimension. Can I hold it next?'], ['p1', '...No.', { hold: 1.8 }]],
+      c6walk: [['p2', '{P}. No scoreboard today. Just... come back. Okay?'], ['p1', 'We come back together.']],
+      c6parry: [['p2', 'Right back at you! Speed AND style!']],
+      c6over: [['p2', '...Did we win? Somebody say we won.', { hold: 1.4 }]],
+      c6core: [['p2', "Fastest robot on the coast, {P}. Let's get there first."], ['p1', 'Together.']],
+      c6push: [['p2', "It's pushing us back! Come ON, legs!", { hold: 0.6 }]],
+      c6now: [['p2', '{P}! NOW, NOW, NOW!', { hold: 0.6 }]],
+      c6wake: [['p2', "{P}? ...{P}! Don't you dare. Don't you DARE--"], ['p1', '...Still here.', { hold: 2, pre: 0.8 }]],
+      c6home: [['p2', "Six for six. ...Let's go home, {P}. Slowly, for once.", { hold: 2.2 }]],
+      c6epi: [['narr', 'Sparrow kept the scoreboard.'], ['narr', 'Under the six monster names, she added one more line: EVERYBODY CAME HOME.', { hold: 2.6 }]],
+      i0: [['p2', 'Then we keep passing the test. With style.']],
+      i2: [['p2', 'It FLIES? Finally. A fair race.']],
+      i2x: [['p2', 'Hey Doc, how fast was that shark? ...Faster than us? Never mind. Do not answer that.', { at: 0 }]],
+      i4: [['p2', '{P}... after this one, no more scoreboard. Okay?'], ['p1', 'After this one.']],
+    } },
+  orca: { name: 'MARLOW', face: 'diver', col: '#3ff0c8', fin: ['p2', 'Back to the deep with you, old one. Rest now.'],
+    radio: { start: [['pilot', 'Hook it, drag it close, hold it there. Like hauling in a net.']], lowhp: [['pilot', "We're taking on water, {P}! Careful now!"]], parry: [['pilot', 'Lovely. Like turning a wave.']],
+      ouch: [['pilot', "Oof. Hull's groaning."], ['pilot', "Steady... she'll hold."]], sync3: [['pilot', 'Full sync. Press {U}, and we breach.']], phase2: [['pilot', "It's frightened now. Frightened is dangerous."]], crash: [['pilot', 'Ha! Something for the salvage crews.']] },
+    lines: {
+      c1drop: [['p2', "Easy, {P}. It's only water. I've spent half my life under it."], ['p1', "This isn't diving."], ['p2', "No. But the sea doesn't care how you come in. Only how you come out."]],
+      c1land: [['p2', 'Smooth entry. The sea likes you.']],
+      c1crash: [['p2', '...Ha. The sea always gets a vote.']],
+      c1look: [['p2', "Look at it. It's scared. Scared things bite."], ['p1', 'Then we bite back first.']],
+      c1block: [['p2', 'Steady. Let it tire itself out.']],
+      c1tip: [['p2', "{W} fires the harpoon. Hook it, haul it in, and hit it while it's close."]],
+      c1win: [['p2', 'Rest easy, big one.'], ['p1', "You're talking to it?"], ['p2', 'Somebody should.', { hold: 1.8 }]],
+      c2quiet: [['p2', 'The sea goes quiet before a storm. Even when the storm is alive.']],
+      c2ground: [['p1', 'That tickled.'], ['p2', 'Salt water, {P}. Best ground wire in the world.']],
+      c2zap: [['p2', 'Rebooting... deep breaths. Deep breaths.']],
+      c2win: [['p2', 'It only wanted the light. Like a moth at a lamp.']],
+      c3fog: [['p2', 'Fog like this, you listen instead of look.']],
+      c3where: [['p1', 'Where is it?'], ['p2', "Below us. Circling. ...It's hungry."]],
+      c3dodged: [['p2', "Missed. It's been starving a long time, poor thing."]],
+      c3win: [['p2', 'Fishing crews are safe. My father fished these waters, you know.']],
+      c4swim: [['p2', "They're swimming! The sea can be kind, sometimes."]],
+      c4size: [['p1', 'Hey! Pick on someone your own size.'], ['p2', "Gently, {P}. It's a long way from home."]],
+      c4win: [['p2', '...Everybody. The sea gave every one of them back.', { hold: 2 }]],
+      c5squid: [['p2', "A squid. I've seen its little cousins on old wrecks. ...Very little cousins."]],
+      c5dodge: [['p2', 'Too slow, old one!']],
+      c5warm: [['p2', "{P}. That thing you're holding... it hums. Like a whale song."], ['p1', "...It's warm.", { hold: 2 }]],
+      c6walk: [['p2', "{P}. They aren't invading. They're running. From whatever lives down there."], ['p1', 'Then we close the door they are running from.']],
+      c6parry: [['p2', 'Back to the deep with you!']],
+      c6over: [['p2', "...Listen. Hear that? Nothing. The sea's holding its breath.", { hold: 1.4 }]],
+      c6core: [['p2', "Thirty years of diving, and this is the deepest I'll ever go. Glad it's with you, {P}."], ['p1', 'Together.']],
+      c6push: [['p2', "Current's too strong! Kick, {P}! KICK!", { hold: 0.6 }]],
+      c6now: [['p2', 'Now, {P}! While the current breaks!', { hold: 0.6 }]],
+      c6wake: [['p2', '{P}? ...{P}. Come up for air. Talk to me.'], ['p1', '...Still here.', { hold: 2, pre: 0.8 }]],
+      c6home: [['p2', 'Hear that? Just waves. ...Now they can rest. So can we. Let us go home.', { hold: 2.2 }]],
+      c6epi: [['narr', 'Marlow went back to diving.'], ['narr', 'He says the sea finally sounds like the sea again.', { hold: 2.6 }]],
+      i0: [['p2', "They aren't testing us. They're fleeing something."]],
+      i2: [['p2', "It FLIES now? ...Even the sea can't hold them anymore."]],
+      i3x: [['p2', "A heartbeat. They're all running from the same heartbeat.", { at: 1 }]],
+      i4: [['p2', '{P}... when this is done, I am taking you diving. Real diving. Quiet water.'], ['p1', 'After this one.']],
+    } },
+  halberd: { name: 'IRIS', face: 'mask', col: '#ffe6a6', fin: ['p2', 'One cut. Clean. Just as we practiced.'],
+    radio: { start: [['pilot', 'En garde, {P}. Strike when it overreaches.']], lowhp: [['pilot', "Our guard is breaking, {P}! Parry, don't trade!"]], parry: [['pilot', 'Parried! Riposte!']],
+      ouch: [['pilot', 'Sloppy. That one was my fault.'], ['pilot', 'A touch against us. Recover!']], sync3: [['pilot', 'Fully in sync. Press {U}: Crescent Storm.']], phase2: [['pilot', "It's changing its rhythm. Adapt."]], crash: [['pilot', 'Inelegant. Effective. But inelegant.']] },
+    lines: {
+      c1drop: [['p2', 'Posture, {P}. A duel is won before the first strike.'], ['p1', "It's a giant crab."], ['p2', 'Then it will be a short duel.']],
+      c1land: [['p2', 'Clean. Balanced. Acceptable.']],
+      c1crash: [['p2', '...We will never speak of that landing.']], c1crash2: [['p1', 'Agreed.']],
+      c1look: [['p2', "It's studying our guard."], ['p1', 'Let it. En garde.']],
+      c1block: [['p2', 'Parried! Now riposte!']],
+      c1tip: [['p2', '{W} throws the glaive. It comes back to us, and it cuts both ways.']],
+      c1win: [['p2', 'First bout to us. Well fought, {P}.'], ['p1', "You're smiling. I can hear it."], ['p2', 'I am NOT smiling.', { hold: 1.6 }]],
+      c2quiet: [['p2', 'The silence before a bout. I have always hated it.']],
+      c2ground: [['p1', 'That tickled.'], ['p2', 'Feet planted, {P}. Just as I taught you.']],
+      c2zap: [['p2', 'Rebooting... stay composed. Stay composed.']],
+      c2win: [['p2', 'The lights return. Like the applause at the end of a match.']],
+      c3fog: [['p2', 'Fog. No sightlines. An insult to the sport.']],
+      c3where: [['p1', 'Where is it?'], ['p2', 'Feel for it. Watch its rhythm, not its shape.']],
+      c3dodged: [['p2', 'Missed. Predictable footwork, fish.']],
+      c3win: [['p2', 'It fought with no discipline at all. Only teeth.']],
+      c4swim: [['p2', 'They are swimming. ...I was too slow. I will not be too slow again.']],
+      c4size: [['p1', 'Hey! Pick on someone your own size.'], ['p2', 'A duel requires an opponent who stands its ground. Come down and face us!']],
+      c4win: [['p2', "...Everybody. Some victories don't need a scoreboard.", { hold: 2 }]],
+      c5squid: [['p2', 'Eight arms. Eight blades. ...At last, a worthy opponent.']],
+      c5dodge: [['p2', 'Too slow! Touché!']],
+      c5warm: [['p2', '{P}. You hold it like a sword. Steady. With respect.'], ['p1', "...It's warm.", { hold: 2 }]],
+      c6walk: [['p2', '{P}. There is no perfect form today. Whatever happens... improvise.'], ['p1', 'You? Improvising?'], ['p2', 'I learned it from you.']],
+      c6parry: [['p2', 'PARRIED! Riposte, {P}!']],
+      c6over: [['p2', '...Is the bout over?', { hold: 1.4 }]],
+      c6core: [['p2', "Final bout, {P}. One touch. Let's make it a clean one."], ['p1', 'Together.']],
+      c6push: [['p2', 'Hold your ground! Do NOT give it an inch!', { hold: 0.6 }]],
+      c6now: [['p2', 'Now, {P}! The opening! NOW!', { hold: 0.6 }]],
+      c6wake: [['p2', '{P}? ...{P}! Answer me. That is an order. ...Please.'], ['p1', '...Still here.', { hold: 2, pre: 0.8 }]],
+      c6home: [['p2', "The match is over. ...Let's go home, {P}. You fought beautifully.", { hold: 2.2 }]],
+      c6epi: [['narr', 'Iris went back to fencing.'], ['narr', 'She lost her first match in years. She laughed the whole way through it.', { hold: 2.6 }]],
+      i0: [['p2', 'Then we keep passing the test. Flawlessly.']],
+      i2: [['p2', 'It FLIES? That is... against the rules.']],
+      i2x: [['p2', '{P}. An evacuation zone. Whatever happens up there, the civilians come first.']],
+      i4: [['p2', '{P}... after this one, will you still train with me?'], ['p1', 'After this one.']],
+    } },
+  tempest: { name: 'DUNE', face: 'scope', col: '#ffbf5a', fin: ['p2', 'Target painted. Calling it down from orbit.'],
+    radio: { start: [['pilot', 'Keep your distance and let the rail cannon do the talking.']], lowhp: [['pilot', "Hull at thirty percent. That's not a good number, {P}."]], parry: [['pilot', "Parry logged. It's open. Fire."]],
+      ouch: [['pilot', 'Damage taken. Logging it.'], ['pilot', 'That hit cost us eight percent.']], sync3: [['pilot', 'Full sync. Press {U} to call the orbital lance.']], phase2: [['pilot', 'Its pattern changed. Recalculating.']], crash: [['pilot', 'Collateral noted. Worth it.']] },
+    lines: {
+      c1drop: [['p2', 'Altitude two thousand. Wind eleven knots. Odds of a clean landing: sixty-two percent.'], ['p1', 'Only sixty-two?'], ['p2', 'I rounded up. For morale.']],
+      c1land: [['p2', 'Clean landing. Revising my numbers. You are better than I calculated.']],
+      c1crash: [['p2', '...The other thirty-eight percent. I did warn you.']],
+      c1look: [['p2', 'Range: six hundred. It is in our sights.'], ['p1', "Then let's give it something to look at."]],
+      c1block: [['p2', 'Blocked. Its claw speed is logged.']],
+      c1tip: [['p2', 'Rail cannon on {W}. It needs a second to charge. Make that second count.']],
+      c1win: [['p2', 'Target neutralized. Good shooting, {P}.'], ['p1', 'Was that a compliment?'], ['p2', 'It was data.', { hold: 1.6 }]],
+      c2quiet: [['p2', "Quiet. Statistically, that's bad."]],
+      c2ground: [['p1', 'That tickled.'], ['p2', 'Four hundred million volts. You have a strange definition of tickle.']],
+      c2zap: [['p2', 'Rebooting. Estimated time: too long.']],
+      c2win: [['p2', 'Grid restored. Seventy thousand homes. I counted.']],
+      c3fog: [['p2', "Visibility forty meters. Sonar's useless. I'll aim by sound."]],
+      c3where: [['p1', 'Where is it?'], ['p2', "Circling at sixty knots. ...It's faster than my numbers."]],
+      c3dodged: [['p2', "Dodged. I'd have bet against that."]],
+      c3win: [['p2', 'Three crews. Twenty-six people. All accounted for.']],
+      c4swim: [['p2', 'Twelve heads in the water. Twelve. All of them.']],
+      c4size: [['p1', 'Hey! Pick on someone your own size.'], ['p2', 'It outweighs us by forty tons. I would pick a different taunt.']],
+      c4win: [['p2', '...Twelve for twelve. Some numbers I like.', { hold: 2 }]],
+      c5squid: [['p2', 'Arm span: two hundred meters. I need a bigger scope.']],
+      c5dodge: [['p2', 'Too slow. I clocked it.']],
+      c5warm: [['p2', '{P}. It reads off every scale I own. How does it feel?'], ['p1', "...It's warm."], ['p2', '...Not a number I expected.', { hold: 1.8 }]],
+      c6walk: [['p2', '{P}. I ran the odds on today.'], ['p1', 'And?'], ['p2', "I stopped running them. I'm betting on you."]],
+      c6parry: [['p2', 'Deflected! Direct hit on the source!']],
+      c6over: [['p2', '...Readings are dropping. Is it over?', { hold: 1.4 }]],
+      c6core: [['p2', 'No more numbers. Just you and me, {P}.'], ['p1', 'Together.']],
+      c6push: [['p2', "Pressure's climbing! Push, {P}! PUSH!", { hold: 0.6 }]],
+      c6now: [['p2', "Now, {P}! The window's open! NOW!", { hold: 0.6 }]],
+      c6wake: [['p2', '{P}? ...{P}. Please give me a reading. Any reading.'], ['p1', '...Still here.', { hold: 2, pre: 0.8 }]],
+      c6home: [['p2', "Zero signals. Zero. My new favorite number. ...Let's go home, {P}.", { hold: 2.2 }]],
+      c6epi: [['narr', 'Dune ran the numbers one last time.'], ['narr', 'Monsters since the Rift closed: zero.', { hold: 2.6 }]],
+      i0: [['p2', 'Then we keep passing the test. I like our odds.']],
+      i1: [['p2', 'Each one surfaces eleven percent further out. They are spreading.']],
+      i2: [['p2', 'It flies. Wonderful. I need new firing tables.']],
+      i4: [['p2', '{P}... after this one, no more odds. Okay?'], ['p1', 'After this one.']],
+    } },
+  solaris: { name: 'NOVA', face: 'halo', col: '#ffe066', fin: ['p2', 'The core is burning, {P}. Give it everything.'],
+    radio: { start: [['pilot', "The core is awake, {P}. Let's burn."]], lowhp: [['pilot', 'The core is fading, {P}! Careful!']], parry: [['pilot', 'The core sang! Strike now!']],
+      ouch: [['pilot', 'The core felt that.'], ['pilot', 'Hold on, hold on!']], sync3: [['pilot', "We're in sync with the core! Press {U}: SUPERNOVA."]], phase2: [['pilot', 'It knows the core. It wants it back.']] },
+    lines: {
+      c1drop: [['p2', '{P}... the core is humming. It can hear the crab.'], ['p1', "Robots don't hear."], ['p2', 'This one does.']],
+      c1land: [['p2', 'Perfect. The core is purring.']],
+      c1crash: [['p2', '...The core says that was your fault.']], c1crash2: [['p1', 'The core can walk home.']],
+      c1look: [['p2', "It knows what we are. It knows what's in our chest."], ['p1', "Then let's give it something to look at."]],
+      c1block: [['p2', 'Not today, little brother.']],
+      c1tip: [['p2', 'Sun lance on {W}. The core wants to be used, {P}.']],
+      c1win: [['p2', "It's quiet in the core now. Thank you, {P}."], ['p1', 'For what?'], ['p2', 'For making it stop screaming.', { hold: 1.8 }]],
+      c2quiet: [['p2', "The core went silent. It's listening for something."]],
+      c2ground: [['p1', 'That tickled.'], ['p2', 'The core drank it. ...It liked it.']],
+      c2zap: [['p2', 'The core is flickering... come back to me. Come back.']],
+      c2win: [['p2', "The city's lights are on. The core is warm."]],
+      c3fog: [['p2', "I don't need to see it. The core feels it circling."]],
+      c3where: [['p1', 'Where is it?'], ['p2', 'Everywhere. And very, very hungry.']],
+      c3dodged: [['p2', 'I felt that one coming. Missed us!']],
+      c3win: [['p2', "The Rift went quiet. I don't like it when the core goes quiet."]],
+      c4swim: [['p2', "They're swimming! They're all alive!"]],
+      c4size: [['p1', 'Hey! Pick on someone your own size.'], ['p2', "We ARE its size. We're made of the same thing."]],
+      c4win: [['p2', '...Everybody. The core is singing.', { hold: 2 }]],
+      c5squid: [['p2', 'The core is SCREAMING. That thing is old. Older than the others.']],
+      c5dodge: [['p2', 'Too slow, ancient one!']],
+      c5warm: [['p2', "{P}... the core is reaching for it. They're the same. That sample, and our heart."], ['p1', "...It's warm.", { hold: 2 }]],
+      c6walk: [['p2', '{P}. The core says it wants to go home. Down there.'], ['p1', 'Then we take it home. Together.']],
+      c6parry: [['p2', 'Its own light. Right back at it!']],
+      c6over: [['p2', '...The core went silent. Is it over?', { hold: 1.4 }]],
+      c6core: [['p2', '{P}... we give it back. The heart goes home.'], ['p1', 'Together.']],
+      c6push: [['p2', "It's pulling at the core! Hold on to me, {P}!", { hold: 0.6 }]],
+      c6now: [['p2', 'Now, {P}! Let it go!', { hold: 0.6 }]],
+      c6wake: [['p2', '{P}? ...{P}! The core is gone... are you still here?'], ['p1', '...Still here.', { hold: 2, pre: 0.8 }]],
+      c6home: [['p2', "No humming. No screaming. Just you and me. ...Let's go home, {P}.", { hold: 2.2 }]],
+      c6epi: [['narr', 'The heart of SOLARIS went back into the deep, where it came from.'], ['narr', 'Nova says she can still hear it some nights. Singing now. Not screaming.', { hold: 2.6 }]],
+      i0: [['p2', "Then we keep passing the test. ...The core says it isn't a test. It's a call."]],
+      i2: [['p2', 'It FLIES now? ...The core says there are more coming.']],
+      i4: [['p2', '{P}... after this one, we give the core back. And we go home.'], ['p1', 'After this one.']],
+    } },
+  custom: { name: 'ECHO', face: 'ai', col: '#7fffe0', tag: 'ONBOARD AI', fin: ['p2', 'Finishing move loaded. Executing. With style.'],
+    radio: { start: [['pilot', "ECHO online. Let's punch the monster, {P}."]], lowhp: [['pilot', 'Hull critical. ECHO would prefer not to explode.']], parry: [['pilot', 'Perfect parry. I am impressed. I do not say that.']],
+      ouch: [['pilot', 'Ouch. I believe that is the word.'], ['pilot', 'Damage logged. Feelings hurt.']], sync3: [['pilot', 'Full sync. Press {U}. I recommend {U}.']], phase2: [['pilot', 'Hostile has become more hostile.']] },
+    lines: {
+      c1drop: [['p2', 'Hello, {P}. I am ECHO, your onboard co-pilot. Your heart rate is elevated.'], ['p1', "I'm fine."], ['p2', 'Noted. Disagreed with. Noted.']],
+      c1land: [['p2', 'Landing successful. Applause module engaged. ...Clap. Clap.']],
+      c1crash: [['p2', "Landing classification: 'creative.'"]],
+      c1look: [['p2', 'Hostile is observing us. Recommend: becoming more threatening.'], ['p1', "Then let's give it something to look at."]],
+      c1block: [['p2', 'Block successful. Crab displeased.']],
+      c1tip: [['p2', 'Weapon on {W}. Overdrive on {U}. I have labeled the buttons for you. Mentally.']],
+      c1win: [['p2', 'Target eliminated. Friendship level with pilot: increased.'], ['p1', 'We have a friendship level?'], ['p2', 'We do now.', { hold: 1.6 }]],
+      c2quiet: [['p2', 'Ambient noise: low. Dread: high.']],
+      c2ground: [['p1', 'That tickled.'], ['p2', 'Error: tickle not found.']],
+      c2zap: [['p2', 'Rebooting. Please do not unplug ECHO. ECHO does not like the dark.']],
+      c2win: [['p2', 'Power restored. I am basking in it.']],
+      c3fog: [['p2', 'Visibility: zero. Switching to imagination.']],
+      c3where: [['p1', 'Where is it?'], ['p2', 'Searching... It is in the water. That narrows it down to: the water.']],
+      c3dodged: [['p2', 'Missed us! Shark avoidance works.']],
+      c3win: [['p2', 'Fishing crews: safe. Shark: punched. Day: good.']],
+      c4swim: [['p2', 'Twelve life signs, all swimming. I am... relieved? Is this relief?']],
+      c4size: [['p1', 'Hey! Pick on someone your own size.'], ['p2', 'Checking... we are its size. Taunt invalid. Delivering it anyway.']],
+      c4win: [['p2', '...Everybody. I have saved this moment to permanent memory.', { hold: 2 }]],
+      c5squid: [['p2', 'Squid detected. Size: alarming. Recommended response: screaming.']],
+      c5dodge: [['p2', 'Too slow, noodle. I have wanted to say that for weeks.']],
+      c5warm: [['p2', '{P}. Readings: impossible. How does it feel?'], ['p1', "...It's warm."], ['p2', 'Logging: warm. Also logging: terrifying.', { hold: 1.8 }]],
+      c6walk: [['p2', '{P}. Whatever happens down there... it was an honor being your co-pilot.'], ['p1', 'We do it together, ECHO.']],
+      c6over: [['p2', '...Is it over? Querying... querying...', { hold: 1.4 }]],
+      c6core: [['p2', '{P}. Rerouting all power to courage.'], ['p1', 'Together.']],
+      c6push: [['p2', 'Pushback detected! Pushing back harder!', { hold: 0.6 }]],
+      c6now: [['p2', '{P}! {U}! NOW!', { hold: 0.6 }]],
+      c6wake: [['p2', '{P}? ...{P}! Pilot vitals... please, please be there.'], ['p1', '...Still here.', { hold: 2, pre: 0.8 }]],
+      c6home: [['p2', "Rift signal: zero. Mission: complete. ...Let's go home, {P}. I would like to see it.", { hold: 2.2 }]],
+      c6epi: [['narr', 'ECHO saved every second of the war to permanent memory.'], ['narr', 'Its favorite is the first landing. The bad one.', { hold: 2.6 }]],
+      i0: [['p2', 'Then we keep passing the test. I am very good at tests.']],
+      i2: [['p2', 'It FLIES now? I would like to file a complaint.']],
+      i4: [['p2', '{P}... after this one, can we go home? I have never seen home.'], ['p1', 'After this one.']],
+    } },
+};
+function crewOf(id) { id = id || Run.mech; if (CREWS[id]) return CREWS[id]; const d = MECHS[id]; return d && d.wkind ? CREWS.custom : CREWS.aegis; }
+function crewLines(key, def) { const c = crewOf(), L = c.lines && c.lines[key]; return L || def; }
+function* crewSay(S, key, ...def) { for (const l of crewLines(key, def) || []) { if (l[2] && l[2].pre) yield* S.wait(l[2].pre); yield* S.line(l[0], l[1], l[2]); } } // a line can wait a beat first ({ pre: s })
+function crewRadio(id, key) { const c = crewOf(id); return c.radio && c.radio[key]; }
+
+// ---------- comm portraits: each co-pilot's helmet (100 x 100 box, drawn by drawPortrait in 23-cine) ----------
+const CREW_FACES = {
+  fin(col, talk, t) { PORTRAIT.pilot(col, talk, t, true); },
+  bear(col, talk, t) { // a veteran's heavy helmet: thick brow, chin guard, ear cans
+    PORTRAIT.pilot(col, talk, t, false);
+    ctx.fillStyle = '#1b222b'; rr2(21, 25, 58, 10, 4); ctx.fill(); ctx.fillStyle = hexA(col, 0.85); ctx.fillRect(30, 28.5, 40, 2.2);
+    ctx.fillStyle = '#161c24'; ctx.beginPath(); ctx.moveTo(30, 56); ctx.lineTo(70, 56); ctx.lineTo(62, 71); ctx.lineTo(38, 71); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = hexA(col, 0.55); for (let i = 0; i < 3; i++) ctx.fillRect(43 + i * 6, 60, 3, 7);
+    ctx.fillStyle = '#26303b'; rr2(15, 35, 10, 20, 3); ctx.fill(); rr2(75, 35, 10, 20, 3); ctx.fill();
+  },
+  wing(col, talk, t) { // a racer's helmet with swept-back wings
+    ctx.fillStyle = '#2a3440'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(50 + s * 20, 30); ctx.lineTo(50 + s * 46, 6); ctx.lineTo(50 + s * 40, 24); ctx.lineTo(50 + s * 24, 46); ctx.closePath(); ctx.fill(); }
+    PORTRAIT.pilot(col, talk, t, false);
+    ctx.fillStyle = col; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(50 + s * 23, 29); ctx.lineTo(50 + s * 42, 11); ctx.lineTo(50 + s * 37, 22); ctx.closePath(); ctx.fill(); }
+  },
+  diver(col, talk, t) { // a round diving helmet with a porthole
+    PORTRAIT.shoulders('#121921', col);
+    ctx.fillStyle = '#1e2731'; ctx.beginPath(); ctx.ellipse(50, 73, 27, 8, 0, 0, TAU); ctx.fill();
+    const hg = ctx.createRadialGradient(40, 30, 4, 50, 44, 32); hg.addColorStop(0, '#5f6b77'); hg.addColorStop(0.6, '#26303a'); hg.addColorStop(1, '#0c1117');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(50, 44, 29, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#9aa6b2'; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; ctx.beginPath(); ctx.arc(50 + Math.cos(a) * 21.5, 45 + Math.sin(a) * 21.5, 1.6, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = '#8a96a2'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(50, 45, 16, 0, TAU); ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.arc(50, 45, 14.5, 0, TAU); ctx.clip();
+    const vg = ctx.createLinearGradient(0, 31, 0, 59); vg.addColorStop(0, hexA(col, 0.9)); vg.addColorStop(1, hexA(col, 0.2)); ctx.globalAlpha = 0.5 + 0.25 * talk; ctx.fillStyle = vg; ctx.fillRect(34, 30, 32, 30);
+    ctx.globalAlpha = 0.85; ctx.fillStyle = '#fff'; for (let i = 0; i < 6; i++) { const h = talk ? 2 + Math.abs(Math.sin(t * 17 + i * 1.7) * Math.sin(t * 6.3 + i * 0.9)) * 12 : 1.4; ctx.fillRect(38.5 + i * 4.3, 45 - h / 2, 2.4, h); }
+    ctx.restore(); ctx.globalAlpha = 1;
+    ctx.fillStyle = hexA(col, 0.9); ctx.fillRect(48.5, 12, 3, 6); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse(41, 36, 5, 2, -0.5, 0, TAU); ctx.fill();
+  },
+  mask(col, talk, t) { // a fencing mask: a mesh grille over the face and a bib below it
+    PORTRAIT.pilot(col, talk, t, false);
+    ctx.save(); rr2(27, 30, 46, 30, 9); ctx.clip(); ctx.fillStyle = 'rgba(8,12,18,0.5)'; ctx.fillRect(27, 30, 46, 30);
+    ctx.strokeStyle = hexA(col, 0.5); ctx.lineWidth = 0.9; ctx.beginPath(); for (let i = -36; i < 50; i += 4.5) { ctx.moveTo(27 + i, 30); ctx.lineTo(57 + i, 60); ctx.moveTo(57 + i, 30); ctx.lineTo(27 + i, 60); } ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = hexA(col, 0.9); ctx.lineWidth = 1.5; rr2(27, 30, 46, 30, 9); ctx.stroke();
+    ctx.fillStyle = '#c9ced6'; ctx.beginPath(); ctx.moveTo(33, 62); ctx.lineTo(67, 62); ctx.lineTo(61, 72); ctx.lineTo(39, 72); ctx.closePath(); ctx.fill();
+  },
+  scope(col, talk, t) { // a spotter's helmet with a targeting monocle and an antenna
+    PORTRAIT.pilot(col, talk, t, false);
+    ctx.strokeStyle = '#2a3440'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(77, 40); ctx.lineTo(69, 42); ctx.stroke();
+    ctx.fillStyle = '#0a0f14'; ctx.beginPath(); ctx.arc(62, 44, 10, 0, TAU); ctx.fill(); ctx.strokeStyle = '#59636e'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.strokeStyle = hexA(col, 0.95); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(62, 44, 6.5, 0, TAU); ctx.moveTo(62, 36); ctx.lineTo(62, 52); ctx.moveTo(54, 44); ctx.lineTo(70, 44); ctx.stroke();
+    ctx.fillStyle = talk ? col : hexA(col, 0.5); ctx.beginPath(); ctx.arc(62, 44, 1.7, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#59636e'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(31, 20); ctx.lineTo(23, 3); ctx.stroke(); ctx.fillStyle = col; ctx.fillRect(21.5, 1, 3, 3);
+  },
+  halo(col, talk, t) { // the prototype's pilot: a ring of light over the helmet
+    PORTRAIT.pilot(col, talk, t, false);
+    const p = 0.6 + 0.4 * Math.sin(t * 3); ctx.strokeStyle = hexA(col, 0.35 * p); ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(50, 9, 22, 5, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = hexA(col, 0.95); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(50, 9, 22, 5, 0, 0, TAU); ctx.stroke();
+  },
+  ai(col, talk, t) { // ECHO: the robot's own mind, a hexagon face
+    ctx.strokeStyle = hexA(col, 0.22); ctx.lineWidth = 1; for (let r = 36; r < 60; r += 10) { ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * TAU + Math.PI / 6, x = 50 + Math.cos(a) * r, y = 48 + Math.sin(a) * r; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }
+    ctx.fillStyle = '#0b1218'; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.PI / 6; ctx.lineTo(50 + Math.cos(a) * 30, 48 + Math.sin(a) * 30); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = hexA(col, 0.9); ctx.lineWidth = 2; ctx.stroke();
+    const bl = Math.sin(t * 2.3) > 0.97 ? 0.25 : 1; ctx.fillStyle = col; rr2(35, 39 - 2.5 * bl, 10, 5 * bl, 2); ctx.fill(); rr2(55, 39 - 2.5 * bl, 10, 5 * bl, 2); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); for (let x = 36; x <= 64; x += 2) { const a = talk ? Math.sin(x * 0.6 + t * 21) * Math.sin(x * 0.11 + t * 3) * 7 : 0; if (x === 36) ctx.moveTo(x, 58 + a); else ctx.lineTo(x, 58 + a); } ctx.stroke();
+  },
+};

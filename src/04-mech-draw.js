@@ -21,8 +21,23 @@ MECHS.solaris = {
   weapon: 'SUN LANCE', ult: 'SUPERNOVA', desc: 'Secret prototype built around a captured Rift core. Fast, tough and devastating.',
   stats: [4, 4, 4], cols: { main: '#eef0f6', dark: '#3a3f52', light: '#ffffff', trim: '#f0b429', glow: '#ffcf3a', accent: '#ff7a1a' }, core: 'sun',
 };
-const MECH_ORDER = ['aegis', 'anvil', 'kestrel', 'solaris'];
-MECHS.kestrel.fast = true; MECHS.anvil.heavy = true; // frame traits: quick dashes / heavy footsteps
+MECHS.orca = {
+  id: 'orca', name: 'ORCA', role: 'GRAPPLER', copilot: 'MARLOW', hull: 118, speed: 0.94, power: 1.14, scale: 1.05,
+  weapon: 'HARPOON', ult: 'BREACHING SLAM', desc: 'Old salvage-diver frame. Harpoons a monster, drags it close, then dives under it and slams it into the sea.',
+  stats: [4, 4, 2], cols: { main: '#1b2026', dark: '#0a0d10', light: '#e9eef2', trim: '#eef3f6', glow: '#2ff0c8', accent: '#ff8a3a' }, core: 'twin',
+};
+MECHS.halberd = {
+  id: 'halberd', name: 'HALBERD', role: 'DUELIST', copilot: 'IRIS', hull: 92, speed: 1.16, power: 1.1, scale: 0.98,
+  weapon: 'GLAIVE THROW', ult: 'CRESCENT STORM', desc: 'A fencer the size of a tower. Throws a glaive that comes back, and cuts in crescents.',
+  stats: [2, 4, 4], cols: { main: '#9b1b30', dark: '#2a070e', light: '#e2505e', trim: '#e9dcb4', glow: '#fff0c0', accent: '#ffd36a' }, core: 'vee',
+};
+MECHS.tempest = {
+  id: 'tempest', name: 'TEMPEST', role: 'ARTILLERY', copilot: 'DUNE', hull: 106, speed: 0.9, power: 1.2, scale: 1.04,
+  weapon: 'RAIL CANNON', ult: 'ORBITAL LANCE', desc: 'Siege frame with a rail cannon on its shoulder. It paints a target and calls a beam down from orbit.',
+  stats: [3, 5, 2], cols: { main: '#4b525b', dark: '#1b1f25', light: '#8d96a1', trim: '#d8cba6', glow: '#ffb43a', accent: '#ff6a2a' }, core: 'ring',
+};
+const MECH_ORDER = ['aegis', 'anvil', 'kestrel', 'orca', 'halberd', 'tempest', 'solaris'];
+MECHS.kestrel.fast = true; MECHS.anvil.heavy = true; MECHS.halberd.fast = true; MECHS.orca.heavy = true; // frame traits: quick dashes / heavy footsteps
 const PAINTS = [
   { id: 'factory', name: 'FACTORY' },
   { id: 'crimson', name: 'CRIMSON', main: '#b3262e', dark: '#4a0e12', light: '#f0606a', trim: '#e8e2d8', glow: '#ffb020', accent: '#ffd23a' },

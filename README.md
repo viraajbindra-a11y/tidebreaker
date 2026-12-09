@@ -11,10 +11,11 @@ Everything in the game (robots, monsters, the city, effects, icons, music and so
   - Every chapter opens with a 3D scene in the real arena (title card, camera shots, talking characters) that flows straight into the fight with no loading screen.
   - **Quick-time events** use the same buttons as the fight: fire your landing jets as you drop in, block a claw, ground a lightning strike, dodge a shark's ambush, catch a falling rescue helicopter, parry a beam.
   - At its final fury each monster **clashes** with you: mash to win the struggle.
-  - When it drops, a **finishing move** plays like a movie, a different one for every monster: time freezes, your pilots power up, the move's name slams onto the screen, and you launch the monster into the sky and smash it back into the sea (SHELL BREAKER, GROUNDING STRIKE, JAWBREAKER, SKYFALL, TIDE CUTTER, RIFTBREAKER).
+  - **The robot you pick changes the story.** Each one brings its own co-pilot, who has their own lines all through the six chapters, the debriefs, the radio calls in fights and the ending (see [Robots](#robots)).
+  - When it drops, a **finishing move** plays like a movie: time freezes, your pilots power up, the move's name slams onto the screen, and your robot does its signature finisher. ORCA harpoons the monster, dives under it and bursts out of the sea; HALBERD sends one flying crescent cut through it; TEMPEST calls a beam down from orbit. AEGIS-7 finishes every monster its own way (SHELL BREAKER, GROUNDING STRIKE, JAWBREAKER, SKYFALL, TIDE CUTTER, RIFTBREAKER).
   - Scenes are shot like a film: letterbox bars, a movie colour grade, a soft-focus lens, freeze frames, black-and-white impact frames, speed lines and name slams when each monster appears.
   - Between chapters you get a debrief in the repair hangar and pick an upgrade. The story has a real ending, then credits.
-  - Cast: you (PILOT 1), your co-pilot (PILOT 2), CMDR. HALVERSEN of Harbor Control and DR. MAREN, the Rift scientist.
+  - Cast: you (PILOT 1), your robot's co-pilot (PILOT 2), CMDR. HALVERSEN of Harbor Control and DR. MAREN, the Rift scientist.
   - Hold ENTER (or START) to skip a scene. After beating a chapter it shows up in **CHAPTER SELECT**.
   - Chapter 5 is **TETHRAX**, a deep-sea grasper whose long arms reach across the arena. On **LEGEND** difficulty (and in Co-op Drift) the final chapter sends **two monsters at once**.
 - **Co-op Drift**: two pilots share one keyboard and one robot. The left pilot moves and defends; the right pilot attacks. Overdrive only fires when both pilots press their key together (Q + I).
@@ -27,6 +28,21 @@ Everything in the game (robots, monsters, the city, effects, icons, music and so
 - **Mech Forge**: build your own robot from parts (frame, head, chest core, shoulders, back, weapon, overdrive, paint, number, name), then play with it anywhere, including online.
 - **Training**: practise every move against a monster that only fights back when you press T.
 - **Medals**: 19 goals to chase (perfect dodges, 20-hit chains, escaping grabs, smashing towers, beating TETHRAX...). Some unlock new paint jobs: CHROME, NEON NIGHT, ABYSSAL, TIGER and ROYAL.
+
+## Robots
+Seven robots to pick from. Each has its own weapon, overdrive, co-pilot and story finisher.
+
+| Robot | Style | Weapon / Overdrive | Co-pilot | Story finisher |
+|---|---|---|---|---|
+| AEGIS-7 | All-rounder | Plasma cannon / Arc blade | JUNO | a different one for every monster |
+| ANVIL | Heavy brawler | Missile pods / Seismic slam | BEAR | TECTONIC DRIVER |
+| KESTREL | Speed striker | Rail darts / Storm flurry | SPARROW | TALON STORM |
+| ORCA | Grappler | Harpoon (reels the monster in) / Breaching slam | MARLOW | DEEP BREACH |
+| HALBERD | Duelist | Glaive throw (it flies back) / Crescent storm | IRIS | SILVER CRESCENT |
+| TEMPEST | Artillery | Rail cannon / Orbital lance | DUNE | ORBITAL VERDICT |
+| SOLARIS | Secret prototype (unlockable) | Sun lance / Supernova | NOVA | SUNFALL |
+
+Robots built in the Mech Forge fly with ECHO, an onboard AI co-pilot, and use the finisher that goes with the overdrive you fitted.
 
 ## Piloting
 - **Cockpit view**: press **V** (or pick CAMERA in More Options) to fight from inside the robot's head, with cracked glass, the pilots' arms and the cockpit screens. When a monster grabs you, the view cuts into the cockpit on its own, right in front of its jaws.
