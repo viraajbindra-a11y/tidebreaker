@@ -33,7 +33,7 @@ H
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Tidebreaker</title>
-<meta name="claude:search" content="TIDEBREAKER is a 3D action game where you pilot a giant robot against sea monsters rising from a rift off a rainy neon harbor city. Play a six-chapter story with cutscenes and quick-time events, co-op, online matches, a city sandbox where you can be the monster, and a robot builder. Glowing robots, huge creatures, lightning and searchlights. A mech versus kaiju brawler.">
+<meta name="claude:search" content="TIDEBREAKER is a 3D action game where you pilot a giant robot against sea monsters rising from a rift off a rainy neon harbor city. Play a nine-chapter story in two acts with cutscenes and quick-time events, co-op, online matches, a city sandbox where you can be the monster, and a robot builder. Glowing robots, huge creatures, lightning and searchlights. A mech versus kaiju brawler.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root{color-scheme:dark;background:#000}
