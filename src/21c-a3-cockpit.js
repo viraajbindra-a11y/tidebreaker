@@ -99,8 +99,10 @@ const COCKPIT = {
     this.lastHp = M.hp; this.wasGrabbed = M.state === 'grabbed';
     if (fr > 0.85) for (const c of this.cracks) c.a = Math.max(0, c.a - 0.004); this.cracks = this.cracks.filter(c => c.a > 0.02);
     this.shake = Math.max(0, this.shake - 1 / 60 * 2.5);
-    const jx = (Math.random() - 0.5) * this.shake * 14 + (M.state === 'grabbed' ? (Math.random() - 0.5) * 10 : 0), jy = (Math.random() - 0.5) * this.shake * 10;
+    const RG = typeof CAMRIG !== 'undefined' ? CAMRIG : null, cm = RG ? RG.mul() : 1, fy = RG ? RG.off.fy || 0 : 0, hy = RG ? RG.off.hy || 0 : 0; // each footfall jolts the cabin round the pilots' eyes and their arms swing a beat behind (CAMRIG springs; SCREEN SHAKE scales all of it)
+    const jx = ((Math.random() - 0.5) * this.shake * 14 + (M.state === 'grabbed' ? (Math.random() - 0.5) * 10 : 0)) * cm, jy = (Math.random() - 0.5) * this.shake * 10 * cm;
     ctx.save(); ctx.translate(jx, jy);
+    ctx.save(); ctx.translate(0, -fy); // the glass moves with the cabin
     drawLensRain(f, true);
     ctx.save(); ctx.lineCap = 'round';
     for (const c of this.cracks) {
@@ -108,6 +110,7 @@ const COCKPIT = {
       ctx.globalAlpha = c.a * 0.5; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = c.w + 1.5; ctx.beginPath(); c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x + 1, y + 1) : ctx.moveTo(x + 1, y + 1)); ctx.stroke();
       ctx.globalAlpha = c.a * 0.75; ctx.strokeStyle = 'rgba(225,240,255,0.95)'; ctx.lineWidth = c.w; ctx.beginPath(); c.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
     }
+    ctx.restore();
     ctx.restore();
     // holographic target reticle
     const T = M.state === 'grabbed' ? null : M.tgt(); // no aiming while it has you: nothing between you and the teeth
@@ -122,8 +125,12 @@ const COCKPIT = {
     } else if (f.phase !== 'intro') { ctx.strokeStyle = 'rgba(120,255,255,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(W / 2 - 14, H * 0.45); ctx.lineTo(W / 2 + 14, H * 0.45); ctx.moveTo(W / 2, H * 0.45 - 14); ctx.lineTo(W / 2, H * 0.45 + 14); ctx.stroke(); }
     // the pilots' arms, mirroring the robot
     const reachOf = (a, e) => clamp(((Math.sin(a) * 64 + Math.sin(a + e) * 88) / 152 - 0.66) / 0.34, 0, 1), p = M.pose, jolt = M.flashT > 0 ? 18 : 0;
+    ctx.save(); ctx.translate(0, hy);
     this.gauntlet(1, reachOf(p.aN, p.eN), clamp((p.aN - 0.4) / 2.5, 0, 1), glow, jolt); this.gauntlet(-1, reachOf(p.aF, p.eF), clamp((p.aF - 0.4) / 2.5, 0, 1), glow, jolt);
-    // frame + instruments
+    ctx.restore();
+    // frame + instruments (they rattle with the cabin; the strip they uncover is filled with the frame's own edge colour)
+    ctx.save(); ctx.translate(0, -fy);
+    if (fy > 0.3) { ctx.fillStyle = '#06080b'; ctx.fillRect(-20, H - 1, W + 40, fy + 14); } else if (fy < -0.3) { ctx.fillStyle = '#1c232c'; ctx.fillRect(-20, fy - 14, W + 40, 15 - fy); }
     ctx.drawImage(this.frame || this.buildFrame(), 0, 0, W, H);
     const hdg = ((-M.yaw * 180 / Math.PI) % 360 + 450) % 360;
     ctx.save(); ctx.beginPath(); ctx.rect(W / 2 - 130, 8, 260, 30); ctx.clip();
@@ -140,6 +147,7 @@ const COCKPIT = {
     for (const K of f.kaijus) if (kaijuLive(K)) { const [x, y] = P(K.x, K.z); ctx.fillStyle = '#ff3c50'; ctx.beginPath(); ctx.arc(x, y, Math.max(3, K.rad * sc), 0, TAU); ctx.fill(); }
     for (const o of f.mechs) if (o !== M && mechLive(o)) { const [x, y] = P(o.x, o.z); ctx.fillStyle = o.cols.glow; ctx.fillRect(x - 2, y - 2, 4, 4); }
     ctx.fillStyle = glow; ctx.beginPath(); ctx.moveTo(cx, cy - 6); ctx.lineTo(cx - 4, cy + 4); ctx.lineTo(cx + 4, cy + 4); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.restore();
     // warnings projected on the glass
     const W8 = f.kaijus.find(k => k.warn && k.tele > 0.2 && kaijuLive(k));
     if (W8) { const a = 0.55 + 0.45 * Math.sin(t * 24); txtGlow(W8.warn, W / 2, 118, 34, '#fff', W8.teleCol, 'center', FONT_D, a, 6); if (W8.teleCol === '#ff3344') R3.redAlarm = Math.max(R3.redAlarm, 0.25 * a); }
@@ -186,7 +194,7 @@ function drawPilotCam(f, M, x, y, w, h) {
   const hit = M.flashT > 0 ? 1 : 0, lag = (1 - sync) * 0.4;
   const pilot = (cx, mirror, delay) => { // a pilot in a motion rig: arms follow the robot's arms
     const p = M.pose, aN = lerp(p.aN, 0.35, delay), eN = lerp(p.eN, 1.75, delay), aF = lerp(p.aF, 0.6, delay), eF = lerp(p.eF, 1.8, delay);
-    const bob = Math.sin(M.walkPh || 0) * 2, by = y + h * 0.42 + bob + (hit ? rand(-3, 3) : 0), s = h / 150;
+    const bob = Math.sin(M.walkPh || 0) * 2 + (typeof CAMRIG !== 'undefined' && M === (f.me || f.mech) ? (CAMRIG.off.hy || 0) * 0.25 : 0), by = y + h * 0.42 + bob + (hit ? rand(-3, 3) : 0), s = h / 150; // + the jolt of each footfall
     ctx.save(); ctx.translate(cx, by); ctx.scale(s * mirror, s);
     ctx.strokeStyle = '#1e2731'; ctx.lineWidth = 9; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-6, 34); ctx.lineTo(-10, 78); ctx.moveTo(6, 34); ctx.lineTo(10, 78); ctx.stroke();

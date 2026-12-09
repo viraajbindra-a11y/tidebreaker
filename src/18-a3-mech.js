@@ -14,6 +14,8 @@ const MECH_EMOTE_KEYS = ['wave', 'cheer', 'dance', 'flex'];
 MOVES.hammer = { dur: 0.72, act: [0.3, 0.42], cancel: 0.62, dmg: 26, kb: 320, poise: 60, step: 30,
   keys: [[0, P({ aN: 1.4, eN: 1.2, aF: 1.4, eF: 1.2 })], [0.2, P({ aN: 3.0, eN: 0.35, aF: 3.0, eF: 0.35, crouch: -6, lean: -0.18, hN: 0.2, hF: -0.2 })], [0.32, P({ aN: 1.05, eN: 0.12, aF: 1.05, eF: 0.12, crouch: 52, lean: 0.55, hN: 0.6, kN: 0.7, hF: -0.4, kF: 0.6 })], [0.48, P({ aN: 1.0, eN: 0.15, aF: 1.0, eF: 0.15, crouch: 48, lean: 0.5, hN: 0.6, kN: 0.7, hF: -0.4, kF: 0.6 })], [0.72, POSE0]] };
 function itemDist3(it, x, z) { const f = a3f(it.yaw || 0), h = it.len / 2; return segDist(x, z, it.x - f[0] * h, it.z - f[1] * h, it.x + f[0] * h, it.z + f[1] * h); }
+// how heavy a frame feels: footfalls, momentum, turning and the camera all scale with it (heavy > medium > light)
+const mechWeight = d => d.heavy ? 1.3 : d.fast ? 0.75 : 1;
 class Mech3 {
   constructor(id, mods = {}) {
     const d = this.d = MECHS[id]; this.id = id; this.wk = d.wkind || id; this.uk = d.ukind || id; this.is3 = true;
@@ -28,11 +30,12 @@ class Mech3 {
     this.halfW = 62 * d.scale; this.stats = { dealt: 0, taken: 0, parries: 0, hits: 0, maxCombo: 0 }; this.chain = 0; this.chainT = 0;
     this.cols = mechCols(id); this.held = null; this.pickT = null; this.scars = []; this.ghosts = []; this.mx = 0; this.mz = 0;
     this.team = 'mech'; this.ctl = null; this.seat = 0; this.lock = null; this.grabber = null; this.emote = null; this.respawnT = 0;
+    this.wt = mechWeight(d); this.stepLag = Math.atan(6.2 * d.speed / 18); this.yawV = 0; this.leanS = 0; this.leanV = 0; this.idleT = 1; this.stepI = 0; this.stepDir = 1; this.settleT = 0; // weight + walk-cycle state
   }
   get free() { return this.state === 'idle' || this.state === 'walk'; }
   get rad() { return 58 * this.d.scale; }
   get hgt() { return 330 * this.d.scale; }
-  set(s) { this.state = s; this.st = 0; this.hasHit = false; this.fired = 0; }
+  set(s) { this.state = s; this.st = 0; this.hasHit = false; this.fired = 0; this.yawV = 0; }
   center() { return { x: this.x, y: this.y + 220 * this.d.scale, z: this.z }; }
   local(f, s = 0) { const c = Math.cos(this.yaw), n = Math.sin(this.yaw); return [this.x + f * c + s * n, this.z - f * n + s * c]; }
   // the monster this robot is locked on to (nearest one, until you switch with TAB); null when there is nothing to fight
@@ -81,31 +84,40 @@ class Mech3 {
     let target = this.tpose; const ts = this.tspd * (this.flowT > 0 ? 0.8 : 1); // FLOW: everything comes out faster
     switch (this.state) {
       case 'idle': case 'walk': {
-        this.yaw = turnTo(this.yaw, want, 9 * dt);
+        this.turn3(want, dt);
         if (this.coopUlt(ctl) && this.sync >= 100 && !F.ult) { F.startUlt(this); break; }
         if (ctl.emote >= 0 && !this.held) { this.startEmote(MECH_EMOTE_KEYS[ctl.emote]); break; }
         if (ctl.dash && this.dashCd <= 0) { this.startDash(mx, mz, mag); break; }
         if (ctl.block) { this.set('block'); break; }
         if (this.counterT > 0 && this.buf === 'punch') { this.buf = null; this.startCounter(); break; }
         if (ctl.grab && !this.held && this.tryGrapple()) break;
-        if (ctl.kick && !this.held) { this.set('kick'); Sound.play('whoosh', 0.8); Sound.play('servo'); break; }
+        if (ctl.kick && !this.held) { this.set('kick'); Sound.play('whoosh', 0.8); Sound.play('windup', this.wt); break; }
         if (ctl.grab && !this.held && this.tryPickup()) break;
         if (this.buf === 'punch') { this.buf = null; this.startCombo(this.held ? 'swing1' : 'jab'); break; }
         if (this.held && (ctl.rocketP || ctl.weapon)) { this.set('throw'); Sound.play('servo'); break; }
         if (ctl.rocketP) { this.set('charge'); this.charge = 0; Sound.play('charge', 1); break; }
         if (ctl.weapon) { this.tryWeapon(); if (this.state === 'weapon') break; }
-        let w = 0, fwdish = 0;
-        if (mag > 0.15) {
-          const rel = wrapA(yawTo(mx, mz) - this.yaw), back = Math.abs(rel) > 1.95, side = !back && Math.abs(rel) > 1.1;
-          const sp = 270 * this.d.speed * mag * (back ? 0.75 : side ? 0.92 : 1);
-          approach2(this, mx / mag * sp, mz / mag * sp, 1600 * dt); this.state = 'walk';
-          this.walkPh += dt * 6.2 * this.d.speed * Math.max(0.55, mag) * (back ? -1 : 1);
+        // momentum: hundreds of tonnes take ~0.3 s to reach walking speed and ~0.25 s to stop (heavier frames a little longer; dash and block stay instant)
+        const vmax = 270 * this.d.speed, ramp = 0.55 + 0.45 * this.wt, pvx = this.vx, pvz = this.vz;
+        let tvx = 0, tvz = 0, rel = 0, back = false;
+        if (mag > 0.15) { rel = wrapA(yawTo(mx, mz) - this.yaw); back = Math.abs(rel) > 1.95; const sp = vmax * mag * (back ? 0.75 : Math.abs(rel) > 1.1 ? 0.92 : 1); tvx = mx / mag * sp; tvz = mz / mag * sp; }
+        this.drive(tvx, tvz, vmax / (0.3 * ramp), vmax / (0.25 * ramp), dt);
+        const spd = Math.hypot(this.vx, this.vz), go = Math.min(1, spd / vmax);
+        let gs = 0, gc = 0, fwdish = 0;
+        if (mag > 0.15 || spd > 45) { // stepping — and still stepping while the mass coasts to a stop
+          if (mag <= 0.15) { rel = wrapA(yawTo(this.vx, this.vz) - this.yaw); back = Math.abs(rel) > 1.95; }
+          this.stride(dt, go, back);
           const lt = back ? wrapA(rel + Math.PI) : rel; this.legYaw = damp(this.legYaw, clamp(lt, -1.15, 1.15) * 0.75, 10, dt);
-          const ph = Math.floor(this.walkPh / Math.PI); if (ph !== this.lastStep) { this.lastStep = ph; this.footstep(); }
-          w = Math.sin(this.walkPh); fwdish = Math.cos(rel) * mag;
-        } else { approach2(this, 0, 0, 1800 * dt); this.state = 'idle'; this.legYaw = damp(this.legYaw, 0, 8, dt); }
-        const breathe = Math.sin(Game.t * 2.2);
-        target = P({ hN: 0.16 + w * 0.42, kN: 0.3 + Math.max(0, -w) * 0.5, hF: -0.2 - w * 0.42, kF: 0.24 + Math.max(0, w) * 0.5, crouch: 6 + breathe * 2 + Math.abs(w) * 6, aN: 0.35 + breathe * 0.03, aF: 0.6 - breathe * 0.03, lean: 0.05 + 0.06 * fwdish });
+          gs = Math.sin(this.walkPh); gc = Math.cos(this.walkPh); fwdish = Math.cos(rel) * go;
+        } else {
+          if (this.state === 'walk') this.settle();
+          this.state = 'idle'; this.idleT += dt; this.legYaw = damp(this.legYaw, 0, 8, dt);
+          if (this.settleT > 0 && (this.settleT -= dt) <= 0) this.footstep(this.settleSide, 0.3);
+        }
+        const f0 = a3f(this.yaw); this.momentum(dt, ((this.vx - pvx) * f0[0] + (this.vz - pvz) * f0[1]) / Math.max(dt, 1e-4));
+        // the gait: each leg swings forward knee-high, lands at the front of its stride (the hips sink onto it), then carries the body over it
+        const breathe = Math.sin(Game.t * 2.2), A = 0.42 * (0.55 + 0.45 * go), L = 0.6 * (0.6 + 0.4 * go), drop = (this.d.heavy ? 8 : this.d.fast ? 4.5 : 6.5) * Math.min(1, go * 1.5);
+        target = P({ hN: 0.16 + gs * A, kN: 0.3 + Math.max(0, gc) * L, hF: -0.2 - gs * A, kF: 0.24 + Math.max(0, -gc) * L, crouch: 6 + breathe * 2 + Math.abs(gs) * drop + Math.min(6, Math.abs(this.leanS) * 40), aN: 0.35 + breathe * 0.03, aF: 0.6 - breathe * 0.03, lean: 0.05 + 0.06 * fwdish + this.leanS });
         if (this.held) { target.aN = 0.5; target.eN = 1.3; }
         break;
       }
@@ -121,6 +133,8 @@ class Mech3 {
         const M = MOVES[this.state], t = this.st / ts, sw = this.state[0] === 's';
         if (sw && !this.held) { this.set('idle'); break; }
         target = poseKeys(M.keys, t); this.legYaw = damp(this.legYaw, 0, 10, dt);
+        if (!sw && this.state !== 'hammer' && t < M.act[0]) { const u = Math.sin(Math.PI * t / M.act[0]); target.crouch += 8 * u * this.wt; target.lean -= 0.06 * u; } // anticipation: the hips sink and the torso cocks back just before the blow (pose only: the timing is unchanged)
+        if (this.state === 'upper' && t >= M.act[0] && !this.fired) { this.fired = 1; const f = a3f(this.yaw), [hx, hz] = this.local(105 * s, 40 * s); FX3.spray(hx, hz, f[0], f[1], 0.9 * s); } // the uppercut rips up out of the sea
         if (t < M.act[0]) { // step in, with a little homing toward the monster
           this.yaw = turnTo(this.yaw, want, 14 * dt);
           let sp = M.step * 6; if (kLive) { const g = this.gapTo(K); if (g > 30 && g < 230) sp = Math.max(sp, Math.min(950, (g - 25) * 0.7 / Math.max(0.05, M.act[0] * ts))); }
@@ -130,8 +144,8 @@ class Mech3 {
           if (sw) { const L = this.held.len; this.meleeCheck(70 + L * 0.5, 230, 60 + L * 0.42, M.dmg * this.held.mul, M.kb, M.poise, 'swing'); }
           else { const R = REACH3[this.state]; this.meleeCheck(R[0], R[1], R[2], M.dmg, M.kb, M.poise, this.state === 'upper' ? 'upper' : this.state === 'hammer' ? 'slam' : 'punch'); }
         }
-        if (this.state === 'hammer' && t >= M.act[0] && !this.fired) { this.fired = 1; const [hx, hz] = this.local(150 * s); FX3.splash(hx, hz, 40, 1.6); FX3.ring(hx, hz, 260, 'rgba(220,240,255,0.7)'); Sound.play('boom', 0.9); Cam.shake(0.5); }
-        if (this.state === 'swing3' && t >= M.act[0] && !this.fired && this.held) { this.fired = 1; const [hx, hz] = this.local(120 + this.held.len * 0.8); FX3.splash(hx, hz, 50, 1.8); Sound.play('splash', 1.6); Cam.shake(0.45); }
+        if (this.state === 'hammer' && t >= M.act[0] && !this.fired) { this.fired = 1; const [hx, hz] = this.local(150 * s); FX3.splash(hx, hz, 40, 1.6); FX3.ring(hx, hz, 260, 'rgba(220,240,255,0.7)'); Sound.play('boom', 0.9); Cam.shake(0.5); if (this === F.me && typeof CAMRIG !== 'undefined') CAMRIG.slam(0.9 * this.wt); }
+        if (this.state === 'swing3' && t >= M.act[0] && !this.fired && this.held) { this.fired = 1; const [hx, hz] = this.local(120 + this.held.len * 0.8); FX3.splash(hx, hz, 50, 1.8); Sound.play('splash', 1.6); Cam.shake(0.45); if (this === F.me && typeof CAMRIG !== 'undefined') CAMRIG.slam(0.8 * this.wt); }
         if (t >= M.cancel && this.buf === 'punch') { const nx = { jab: 'cross', cross: 'upper', upper: 'hammer', swing1: 'swing2', swing2: 'swing3' }[this.state]; if (nx) { this.buf = null; this.startCombo(nx); break; } }
         if (t >= M.cancel && (ctl.rocketP || (this.held && ctl.weapon))) { if (this.held) { this.set('throw'); break; } this.set('charge'); this.charge = 0; Sound.play('charge', 1); break; }
         if (t >= M.cancel && ctl.dash && this.dashCd <= 0) { this.startDash(mx, mz, mag); break; }
@@ -189,6 +203,7 @@ class Mech3 {
         const t = this.st / ts;
         target = poseKeys([[0, P({ lean: -0.1, hN: 0.5, kN: 1.4, crouch: 10, aN: 0.6, eN: 1.8, aF: 0.9, eF: 1.7 })], [0.16, P({ lean: -0.28, hN: 1.65, kN: 0.08, crouch: 14, aN: 0.2, eN: 1.9, aF: 0.4, eF: 1.8, hF: -0.15, kF: 0.3 })], [0.3, P({ lean: -0.28, hN: 1.6, kN: 0.1, crouch: 14, aN: 0.2, eN: 1.9, aF: 0.4, eF: 1.8, hF: -0.15, kF: 0.3 })], [0.55, POSE0]], t);
         if (t < 0.14) { this.yaw = turnTo(this.yaw, want, 12 * dt); const f = a3f(this.yaw); this.vx = f[0] * 220; this.vz = f[1] * 220; } else approach2(this, 0, 0, 2000 * dt);
+        if (t >= 0.08 && !this.fired) { this.fired = 1; const f = a3f(this.yaw), [hx, hz] = this.local(80 * s, 36 * s); FX3.spray(hx, hz, f[0], f[1], 0.8 * s); } // the kicking leg drags a sheet of sea up with it
         if (t >= 0.14 && t <= 0.3 && !this.hasHit) { const R = REACH3.kick, r = this.meleeCheck(R[0], R[1], R[2], 15, 560, 45, 'kick'), HK = r && r.K; if (HK && HK.state !== 'move' && HK.state !== 'held') { const f = a3f(this.yaw); HK.vx += f[0] * 420; HK.vz += f[1] * 420; Cam.shake(0.35); } }
         if (t >= 0.55) this.set('idle');
         break;
@@ -268,6 +283,7 @@ class Mech3 {
         break;
       }
     }
+    if (this.state !== 'idle' && this.state !== 'walk') { this.momentum(dt, 0); this.idleT += dt; this.settleT = 0; } // any other move: the torso lean relaxes (and the next walk starts a fresh stride)
     // physics: move, stay inside the buoys, don't walk through the monster or the scenery
     this.x += this.vx * dt; this.z += this.vz * dt;
     F.bound(this);
@@ -324,8 +340,41 @@ class Mech3 {
     Sound.play('whoosh', 0.5); Sound.play('dashSfx'); Cam.shake(0.2);
   }
   dropHeld() { const it = this.held; if (!it) return; this.held = null; it.held = null; it.state = 'fall'; const [x, z] = this.local(100); it.x = x; it.z = z; it.y = 300; it.vy = 150; it.yaw = this.yaw + Math.PI / 2; }
-  startCombo(name) { this.set(name); this.combo = name; Sound.play('whoosh', name === 'upper' ? 0.7 : 1); Sound.play('servo'); }
-  footstep() { if (this === F.me && R3) { R3.bump = Math.min(16, R3.bump + (this.d.heavy ? 9 : 6)); if (typeof COCKPIT !== 'undefined') COCKPIT.shake = Math.min(1, COCKPIT.shake + 0.12); } if (chance(0.25)) Sound.play('hiss'); Sound.play('step', this.d.heavy ? 1.2 : 0.8); const [fx, fz] = this.local(10, (Math.floor(this.walkPh / Math.PI) % 2 ? 30 : -30) * this.d.scale); FX3.splash(fx, fz, 6, 0.4); FX3.ring(fx, fz, 110 * this.d.scale, 'rgba(220,240,255,0.45)'); Cam.shake(this.d.heavy ? 0.08 : 0.04); }
+  startCombo(name) { this.set(name); this.combo = name; Sound.play('whoosh', name === 'upper' ? 0.7 : 1); Sound.play('windup', this.wt * (name === 'upper' || name === 'hammer' ? 1.15 : 0.8)); }
+  // ---------- weight: momentum, turning, the walk cycle, footfalls ----------
+  drive(tx, tz, up, dn, dt) { // walking speed changes at a limited rate: speed up along the stick, brake any sideways drift a little harder
+    const L = Math.hypot(tx, tz); if (L < 1) { approach2(this, 0, 0, dn * dt); return; }
+    const ux = tx / L, uz = tz / L; let par = this.vx * ux + this.vz * uz; const px = this.vx - par * ux, pz = this.vz - par * uz, pl = Math.hypot(px, pz), pk = pl > 0 ? Math.max(0, pl - dn * 1.4 * dt) / pl : 0;
+    par = par < L ? Math.min(L, par + (par < 0 ? dn * 1.2 : up * (1.6 - 0.9 * par / L)) * dt) : Math.max(L, par - dn * dt); // the first stride bites hard, the last of the speed builds slowly (~0.28 s in all)
+    this.vx = ux * par + px * pk; this.vz = uz * par + pz * pk;
+  }
+  turn3(want, dt) { // turning at a limited rate: the frame spins up, swings round and eases to a stop; big servos whine on a fast turn
+    const e = wrapA(want - this.yaw), wMax = 11.4 - 3 * this.wt, acc = 90, wWant = Math.sign(e) * Math.min(wMax, Math.sqrt(2 * acc * 0.85 * Math.abs(e)), Math.abs(e) * 26);
+    this.yawV = approach(this.yawV || 0, wWant, acc * dt); this.yaw += this.yawV * dt;
+    const a = Math.abs(this.yawV); this.turnCd = (this.turnCd || 0) - dt;
+    if (a > 3 && Math.abs(e) > 0.8 && !this.turning && this.turnCd <= 0 && !this.ai && !(this.ctl instanceof BotCtl)) { Sound.play('turn', this.wt, Math.min(1, Math.abs(e) / 2.5)); this.turnCd = 0.6; } // only a real swing whines, not the small corrections tracking a monster
+    this.turning = a > 3 ? true : a < 1.5 ? false : this.turning;
+  }
+  stride(dt, go, back) { // advance the walk cycle; a foot lands at each half turn (near/right leg at pi/2, far/left at 3pi/2), timed to when the damped pose gets there
+    const dir = back ? -1 : 1, rate = 6.2 * this.d.speed * Math.max(0.55, Math.min(1, go * 1.15)) * dir, lag = this.stepLag * dir, fresh = this.state !== 'walk' && this.idleT > 0.25;
+    if (fresh) this.walkPh = Math.PI / 2 + lag - rate * 0.2; // a fresh start: the first foot comes down ~0.2 s after the stick moves
+    if (fresh || dir !== this.stepDir) { this.stepDir = dir; this.stepI = Math.floor((this.walkPh - Math.PI / 2 - lag) / Math.PI); }
+    this.walkPh += rate * dt; this.state = 'walk'; this.idleT = 0; this.settleT = 0;
+    const i = Math.floor((this.walkPh - Math.PI / 2 - lag) / Math.PI);
+    if (i !== this.stepI) { this.stepI = i; this.footstep(i % 2 ? -1 : 1, go); }
+  }
+  settle() { const c = Math.cos(this.walkPh); if (Math.abs(c) > 0.35) { this.settleT = 0.09; this.settleSide = c > 0 ? 1 : -1; } } // stopped mid-stride: the raised foot comes down with a lighter thud
+  momentum(dt, aF) { // the torso leans into a start, rocks back on a stop, then settles with a little overshoot (a damped spring, ~2 Hz)
+    const tgt = clamp(aF / 950, -1.2, 1.2) * 0.1 * (0.75 + 0.25 * this.wt);
+    this.leanV += ((tgt - this.leanS) * 150 - this.leanV * 10) * dt; this.leanS += this.leanV * dt;
+  }
+  footstep(side = 1, go = 1) { // a foot lands: a deep thud and a creak of metal, a ring and spray of sea at the foot — and the pilots feel it
+    const s = this.d.scale, k = this.wt * (0.5 + 0.5 * go), ly = this.legYaw || 0, fw = (this.stepDir < 0 ? -56 : 64) * s, sd = side * 36 * s;
+    const [fx, fz] = this.local(fw * Math.cos(ly) + sd * Math.sin(ly), -fw * Math.sin(ly) + sd * Math.cos(ly));
+    Sound.play('stomp', k, side); if (chance(0.18)) Sound.play('hiss');
+    FX3.stomp(fx, fz, k * s);
+    if (this === F.me && typeof CAMRIG !== 'undefined') CAMRIG.footfall(side, k);
+  }
   meleeCheck(fw, up, r, dmg, kb, poise, kind, breaker) {
     const s = this.d.scale, [ax, az] = this.local(fw * s), f = a3f(this.yaw), sph = { x: ax, y: this.y + up * s, z: az, r: r * s };
     const atk = { dmg: dmg * this.d.power * this.mods.dmg * (this.flowT > 0 ? 1.15 : 1), kb, poise, dx: f[0], dz: f[1], kind, breaker, by: this };

@@ -1,8 +1,9 @@
 // ===================== 14 R3 MECH: detailed 3D robots, driven by the same pose data =====================
-// Each robot is a full jointed machine: crisp chamfered armour plates over a gunmetal frame, faceted gauntlets and
-// greaves, a glowing reactor, pistons and cables, thrusters, articulated fingers, wedge feet that stay flat on the sea
-// floor, and painted unit numbers / hazard stripes. Poses come from the game's pose system; the 3D rig adds a torso
-// twist into punches, arms that close toward the target, and hands that open to grab.
+// Each robot is a full jointed machine: sculpted, layered armour shells (lofted through cross-sections so they swell and
+// taper) over a dark gunmetal frame that shows through the gaps; a V-shaped chest with an armoured collar; hinge drums at
+// the knees, elbows and ankles; hydraulic pistons and cable bundles; segmented feet that stay flat on the sea floor; and
+// painted unit numbers / hazard stripes. Poses come from the game's pose system; the 3D rig adds a torso twist into
+// punches, arms that close toward the target, and hands that open to grab.
 var R3M = null;
 (function () {
   if (typeof THREE === 'undefined') return;
@@ -69,88 +70,164 @@ var R3M = null;
     const g = new THREE.ConeGeometry(1, 1, 14, 1, true); g.rotateX(Math.PI); g.translate(0, -0.5, 0);
     const m = new THREE.Mesh(g, null); m.name = name; m.userData.slot = 'flame'; m.visible = false; return m;
   }
+  // ---------- sculpting kit: lofted armour shells, soft-bevelled plates and drums ----------
+  // loft(sections, opts): a closed shell swept along an axis (opts.axis 'y' by default, or 'x' / 'z') through cross-sections.
+  // A section is [t, s1, s2, o1, o2, ch, flag]: its place along the axis; its full size across (y lofts: s1 along x, s2 along z;
+  // x lofts: s1 along y, s2 along z; z lofts: s1 along x, s2 along y); its centre offset; the corner chamfer (one number, or
+  // four: one per corner); and a flag: 'c' creases the shell there, 'b' makes the stretch from the previous section a bevel.
+  // opts.round = n gives elliptical n-sided sections; opts.cs = segments per corner (1 = a crisp chamfer). Big faces shade
+  // flat, chamfers and bevels shade round (the armour shader puts bright worn metal there), and the shell bends smoothly
+  // from section to section unless creased. opts.sub adds points down the two long faces (along s2) and opts.curl = r then
+  // wraps every section round a circle r behind it, so a plate curves over its height as well as along its length.
+  function loft(secs, o = {}) {
+    const ax = o.axis || 'y', n = secs.length, cs = o.cs || 1, rn = o.round || 0, sub = o.sub || 0, Rc = o.curl || 0, rings = [], nrs = [], cen = [];
+    const wrap = (u, v) => [(Rc + u) * Math.cos(v / Rc) - Rc, (Rc + u) * Math.sin(v / Rc)];
+    for (const s of secs) {
+      const a = s[1] / 2, b = s[2] / 2, o1 = s[3] || 0, o2 = s[4] || 0, P = [], N = [];
+      if (rn) for (let i = 0; i < rn; i++) { const th = i / rn * TAU, c = Math.cos(th), sn = Math.sin(th), l = Math.hypot(c / a, sn / b); P.push(o1 + a * c, o2 + b * sn); N.push(c / a / l, sn / b / l); }
+      else for (let q = 0; q < 4; q++) {
+        const sa = q === 0 || q === 3 ? 1 : -1, sb = q < 2 ? 1 : -1, cq = Array.isArray(s[5]) ? s[5][q] : s[5], c = Math.max(0.05, Math.min(cq == null ? Math.min(a, b) * 0.3 : cq, a * 0.96, b * 0.96));
+        for (let i = 0; i <= cs; i++) { const th = (q + i / cs) * Math.PI / 2, ct = Math.cos(th), st = Math.sin(th); P.push(o1 + sa * (a - c) + c * ct, o2 + sb * (b - c) + c * st); N.push(ct, st); }
+        if (sub && q % 2) for (let i = 1; i <= sub; i++) { const sg = q === 1 ? -1 : 1; P.push(o1 + sg * a, o2 - sg * (b - c) * (1 - 2 * i / (sub + 1))); N.push(sg, 0); }
+      }
+      if (Rc) for (let i = 0; i < P.length; i += 2) { const t = P[i + 1] / Rc, c = Math.cos(t), sn = Math.sin(t), w2 = wrap(P[i], P[i + 1]), nu = N[i], nv = N[i + 1]; P[i] = w2[0]; P[i + 1] = w2[1]; N[i] = nu * c - nv * sn; N[i + 1] = nu * sn + nv * c; }
+      rings.push(P); nrs.push(N); cen.push(Rc ? wrap(o1, o2) : [o1, o2]);
+    }
+    const R = rings[0].length / 2, T = secs.map(s => s[0]), bev = j => j >= 0 && j < n - 1 && secs[j + 1][6] === 'b', dir = Math.sign(T[n - 1] - T[0]) || 1, caps = o.caps || [true, true];
+    const K = []; // how each stretch leans at each ring point: k = -(n . dP/dt)
+    for (let j = 0; j < n - 1; j++) { const dt = T[j + 1] - T[j] || 1e-3, row = []; for (let r = 0; r < R; r++) row.push(-(nrs[j][2 * r] * (rings[j + 1][2 * r] - rings[j][2 * r]) + nrs[j][2 * r + 1] * (rings[j + 1][2 * r + 1] - rings[j][2 * r + 1])) / dt); K.push(row); }
+    const put = (u, t, v, out) => { if (ax === 'y') out.push(u, t, v); else if (ax === 'x') out.push(t, u, v); else out.push(u, v, t); };
+    const nor = (nu, k, nv, out) => { const l = Math.hypot(nu, k, nv) || 1; put(nu / l, k / l, nv / l, out); };
+    const vn = (j, i, r, out) => { // normal of stretch j at its section i (j or j + 1), ring point r
+      const nb = i === j ? j - 1 : j + 1, inr = nb >= 0 && nb < n - 1, nu = nrs[i][2 * r], nv = nrs[i][2 * r + 1];
+      if (bev(j)) { if (inr && !bev(nb)) return nor(nu, K[nb][r], nv, out); if (!inr && caps[i === 0 ? 0 : 1]) return put(0, (i === 0 ? -1 : 1) * dir, 0, out); return nor(nu, K[j][r], nv, out); }
+      const k = !o.flat && secs[i][6] !== 'c' && inr && !bev(nb) ? (K[j][r] + K[nb][r]) / 2 : K[j][r]; return nor(nu, k, nv, out);
+    };
+    const pos = [], nml = [], flip = (ax === 'y') === (dir > 0), P = (i, r, out) => put(rings[i][2 * (r % R)], T[i], rings[i][2 * (r % R) + 1], out), ord = flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
+    for (let j = 0; j < n - 1; j++) for (let r = 0; r < R; r++) { const q = [[j, r], [j, r + 1], [j + 1, r + 1], [j + 1, r]]; for (const e of ord) { P(q[e][0], q[e][1], pos); vn(j, q[e][0], q[e][1] % R, nml); } }
+    for (const top of [false, true]) {
+      const i = top ? n - 1 : 0; if (!caps[top ? 1 : 0]) continue; const c = [], nn = []; put(cen[i][0], T[i], cen[i][1], c); put(0, (top ? 1 : -1) * dir, 0, nn);
+      for (let r = 0; r < R; r++) { const a = [], b = []; P(i, r, a); P(i, r + 1, b); if (top !== flip) pos.push(...c, ...a, ...b); else pos.push(...c, ...b, ...a); nml.push(...nn, ...nn, ...nn); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nml, 3)); return g;
+  }
+  function soft(g, depth, bev) { // prism bevels shade round: the wall-side edge takes the wall's normal, the cap side the cap's
+    const p = g.attributes.position, nr = g.attributes.normal, zc = depth / 2 + bev * 0.5;
+    for (let i = 0; i < p.count; i++) { const nz = nr.getZ(i); if (Math.abs(nz) < 0.03 || Math.abs(nz) > 0.97) continue; const z = p.getZ(i);
+      if (Math.abs(z) > zc) nr.setXYZ(i, 0, 0, Math.sign(z)); else { const nx = nr.getX(i), ny = nr.getY(i), l = Math.hypot(nx, ny) || 1; nr.setXYZ(i, nx / l, ny / l, 0); } }
+    return g;
+  }
+  const SPs = (pts, d, b = 2) => soft(FORGE.prism(pts, d, b), d, b); // soft-bevelled plate: outline in x-y, thickness along z
+  const FPs = (pts, d, b) => SPs(pts, d, b).rotateY(-Math.PI / 2); // outline in z-y, thickness along x
+  const TPs = (pts, d, b) => SPs(pts, d, b).rotateX(Math.PI / 2); // outline in x-z, thickness along y
+  function drum(r, h, b = 2, seg = 16, ax = 'z') { b = Math.min(b, h / 2 - 0.1, r * 0.5); const D = 2 * r, e = D - 2 * b; return loft([[-h / 2, e, e], [-h / 2 + b, D, D, 0, 0, 0, 'b'], [h / 2 - b, D, D], [h / 2, e, e, 0, 0, 0, 'b']], { axis: ax, round: seg }); } // bevelled axle drum
+  // a curved armour plate facing +x: wd wide (along z), ht tall, th thick. Its ends sweep back by `bend` (o.pow: how late the
+  // curve starts) and narrow to `tip` x the height (o.lift raises the ends: lift = ht * (1 - tip) / 2 keeps the top edge
+  // straight and curves the bottom up, a shield shape); o.curl = r also bends its height round a circle r behind it; bevelled.
+  function plate(wd, ht, th, bend = 0, tip = 1, o = {}) {
+    const n = bend || tip !== 1 || o.lift ? o.n || 7 : 2, b = Math.min(o.bev ?? 2, th * 0.35, wd * 0.1), ch = o.ch ?? Math.min(th * 0.45, ht * 0.2), pw = o.pow || 2, secs = [];
+    for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, a = Math.pow(Math.abs(u), pw); secs.push([u * wd / 2, th, ht * (tip + (1 - tip) * (1 - u * u)), -bend * a, (o.lift || 0) * a, ch]); }
+    const e0 = secs[0], e1 = secs[n - 1], cap = (e, t, f) => [t, th - 2 * b, Math.max(1, e[2] - 2 * b), e[3], e[4], Math.max(0.1, ch - b), f];
+    e0[6] = 'b'; return loft([cap(e0, e0[0] - b), ...secs, cap(e1, e1[0] + b, 'b')], { axis: 'z', curl: o.curl, sub: o.sub ?? (o.curl ? Math.max(2, Math.round(ht / 9)) : 0) });
+  }
+  const shield = (wd, ht, th, bend, tip, o = {}) => plate(wd, ht, th, bend, tip, Object.assign({ lift: ht * (1 - tip) / 2 }, o)); // straight top edge, bottom curving up at the ends
+  const surf = (R, phi, cy = 0, cz = 0) => [cy + R * Math.sin(phi), cz + R * Math.cos(phi)]; // a point on an arc in the y-z plane (phi: 0 = out along z, PI/2 = up)
   const TEMPLATES = {};
   function template(spec) {
     const key = [spec.frame, spec.head, spec.core, spec.paul, spec.back, spec.weapon, spec.headY || ''].join('|');
     if (TEMPLATES[key]) return TEMPLATES[key];
-    const id = spec.weapon, S = Object.assign({}, FRAMES[spec.frame] || FRAMES.medium, spec), d = { core: spec.core }, Lm = S.limb, w = S.waist, F = FORGE, PI = Math.PI;
-    const { rbox, cyl, sph, dome, torus, cone, Kit } = F, SP = F.sideplate, FP = F.frontplate, TP = F.topplate, facet = F.facet, DP = F.decalPlane;
+    const id = spec.weapon, S = Object.assign({}, FRAMES[spec.frame] || FRAMES.medium, spec), Lm = S.limb, w = S.waist, F = FORGE, PI = Math.PI, HP = PI / 2;
+    const { rbox, cyl, sph, torus, cone, Kit } = F, DP = F.decalPlane;
     const B = (x, y, z, r = 3) => rbox(x, y, z, r, 1); // crisp chamfered block
-    const L8 = (prof, s = 1) => facet(prof.map(([r, y]) => [r * s, y]), 8); // octagonal armour shell
     const root = new THREE.Group(); root.name = 'root';
     const hips = grp(root, 'hips', 0, 152, 0), torso = grp(hips, 'torso');
-    const [cx, cy, cz] = S.chest, hz = cz / 2, fz = cx * 0.45;
-    // ----- pelvis -----
-    let k = new Kit();
-    k.add(B(66, 34, 86 * w, 5), 'frame');
-    k.add(FP([-20 * w, 12, 20 * w, 12, 15 * w, -26, 0, -38, -15 * w, -26], 14, 2.5), 'main', 30, -2, 0, 0, 0, -0.18);
-    k.add(B(6, 16, 12, 2), 'glow', 38, -6, 0, 0, 0, -0.18);
-    k.add(SP([-22, 14, 12, 14, 8, -20, -20, -30], 62 * w, 2.5), 'dark', -28, -6, 0);
-    k.mirror(cyl(15, 15, 18, 14), 'frame', 0, -4, 36 * w, PI / 2);
-    k.into(hips);
-    // ----- waist + chest -----
+    const [cx, , cz] = S.chest, hz = cz / 2, fx = 2 + cx / 2, core = S.core || 'hex';
+    let k = null, side = 1;
+    const ks = (g, slot, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => k.add(g, slot, x, y, side * z, side * rx, side * ry, rz, sx, sy, side * sz); // on this side (the far side is its mirror image)
+    const both = fn => { for (side of [1, -1]) fn(); side = 1; };
+    const fr = (px, py, pz, rx, ry, rz) => (g, slot, lx = 0, ly = 0, lz = 0) => ks(g.translate(lx, ly, lz), slot, px, py, pz, rx, ry, rz); // parts riding on one tilted plate share its frame
+    // ----- pelvis: load-bearing hip frame and axle, a keeled codpiece, hanging side plates and a seat plate -----
     k = new Kit();
-    k.add(cyl(30 * w, 27 * w, 24, 16), 'frame', 0, 16, 0); k.add(cyl(27 * w, 31 * w, 20, 16), 'frame', -2, 36, 0); k.add(cyl(24 * w, 27 * w, 18, 16), 'frame', 0, 54, 0);
-    k.add(torus(30 * w, 3.5, 8, 24), 'black', 0, 27, 0, PI / 2);
-    for (let i = 0; i < 3; i++) k.add(FP([-21 * w, 7, 21 * w, 7, 19 * w, -7, -19 * w, -7], 12, 2), i === 1 ? 'dark' : 'main', 27, 14 + i * 15, 0, 0, 0, 0.06);
-    k.mirror(SP([-18, 20, 14, 16, 18, -18, -20, -22], 10, 2), 'main', 2, 34, 31 * w, 0.12, 0, 0);
-    k.mirror(cyl(4, 4, 48, 8), 'chrome', -24, 34, 18 * w); k.mirror(cyl(3, 3, 44, 6), 'black', -12, 40, 25 * w, 0, 0, 0.2);
-    k.add(B(cx * 0.9, cy * 0.66, cz * 0.96, 6), 'main', 0, 126, 0);
-    k.add(B(cx * 0.76, cy * 0.52, cz * 0.7, 5), 'dark', 6, 86, 0);
-    const pec = [26, 24, hz * 0.92, 20, hz, -6, hz * 0.66, -26, 26, -18];
-    k.mirror(FP(pec, 14, 2), 'dark', fz + 2, 136, 0, 0, -0.2, 0.06, 1, 1.07, 1.06); k.mirror(FP(pec, 14, 2.5), 'light', fz + 8, 137, 0, 0, -0.2, 0.06);
-    k.mirror(B(4, 3, hz * 0.5, 1), 'glow', fz + 17, 124, hz * 0.6, 0, -0.2, 0.06);
-    k.add(FP([-10, 10, 10, 10, 12, -16, 0, -30, -12, -16], 18, 2), 'trim', fz + 6, 72, 0, 0, 0, 0.1);
-    k.mirror(FP([14, 10, hz * 0.72, 8, hz * 0.64, -12, 16, -10], 12, 2), 'main', fz - 2, 84, 0, 0, -0.35, 0.1);
-    k.add(TP([-34, -cz * 0.3, 30, -cz * 0.3, 38, 0, 30, cz * 0.3, -34, cz * 0.3, -40, 0], 12, 2), 'trim', 0, 156, 0);
-    k.add(cyl(18, 15, 24, 12), 'frame', 6, 166, 0);
-    k.mirror(SP([-34, -10, 32, -10, 22, 16, -26, 22], 36, 3), 'main', -4, 150, hz * 0.74, 0.32, 0, 0);
-    k.mirror(B(12, 4, 26, 1), 'glow', 20, 158, hz * 0.78, 0.32, 0, 0);
-    k.mirror(SP([-30, 20, 30, 20, 24, -24, -26, -24], 8, 2), 'trim', 0, 112, hz * 0.97);
+    k.add(loft([[-30, 44, 46 * w, -2, 0, 12], [-14, 58, 70 * w, -2, 0, 14], [8, 52, 62 * w, -4, 0, 12], [16, 42, 50 * w, -4, 0, 10, 'b']]), 'frame');
+    k.add(drum(13, 72 * w + 26 * Lm, 2, 14), 'frame', 0, -4, 0);
+    k.add(loft([[16, 12, 46 * w, 27, 0, 4], [2, 16, 44 * w, 31, 0, 5], [-20, 16, 28 * w, 32, 0, 5], [-36, 10, 10, 28, 0, 3, 'b']]), 'main');
+    k.add(loft([[10, 5, 16 * w, 38, 0, 2], [-24, 5, 7, 38.5, 0, 2]]), 'trim');
+    k.add(B(4, 12, 5, 1.5), 'glow', 40, -8, 0);
+    both(() => { const tas = fr(0, -15, 36 * w + 32 * Lm, -0.2, -HP, 0); tas(shield(50, 54, 9, 8, 0.58, { curl: 90 }), 'main'); tas(plate(44, 8, 5, 8).rotateZ(0.267), 'trim', 2.1, 25.2, 0); tas(B(2, 3, 12, 1), 'glow', 4.7, 8.4, 0); tas(B(22, 16, 10, 3), 'frame', -10, 24, 0); }); // hanging tassets: shield-shaped, curved round the hip, a rolled top band
+    k.add(B(18, 34, 56 * w, 5), 'dark', -32, -10, 0);
+    k.into(hips);
+    // ----- waist: a spine column on a twist bearing, stacked abdominal plates, obliques, vertebrae -----
+    k = new Kit();
+    k.add(loft([[-4, 46 * w, 50 * w, -4, 0, 12], [22, 38 * w, 42 * w, -4, 0, 10], [54, 42 * w, 48 * w, -4, 0, 11], [76, 52 * w, 60 * w, -4, 0, 13]]), 'frame');
+    k.add(torus(25 * w, 3, 6, 28), 'chrome', -3, 4, 0, HP);
+    for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; k.add(B(5, 7, 5, 1), 'frame', -3 + Math.cos(a) * 26 * w, 4, Math.sin(a) * 26 * w); }
+    for (let i = 0; i < 4; i++) k.add(plate((34 + i * 6) * w, 15, 8, 6 + i, 0.8), i % 2 ? 'dark' : 'main', 18 * w + i * 2, 14 + i * 15, 0, 0, 0, 0.12);
+    for (let i = 0; i < 5; i++) k.add(B(12, 9, (24 - i * 1.5) * w, 3), 'dark', -25 * w, 8 + i * 13, 0);
+    both(() => { ks(plate(38, 46, 7, 4, 0.7, { curl: 60 }), 'main', -4, 40, 25 * w, 0.2, -HP, 0); ks(cyl(3, 3, 54, 8), 'chrome', -18 * w, 38, 17 * w); ks(cyl(2.4, 2.4, 50, 6), 'black', -8, 40, 22 * w, 0, 0, 0.16); });
+    // ----- chest: a broad V-shaped breastplate over a deep ribcage, and an armoured collar the head sits down into -----
+    k.add(loft([[64, cx * 0.5, cz * 0.42, -2, 0, 12], [84, cx * 0.74, cz * 0.66, 2, 0, 16], [106, cx * 0.92, cz * 0.88, 4, 0, 20], [130, cx * 0.94, cz * 0.98, 2, 0, 22], [150, cx * 0.86, cz * 0.96, -2, 0, 20], [162, cx * 0.62, cz * 0.72, -6, 0, 14, 'b']]), 'dark');
+    k.add(loft([[146, 44, 50, -6, 0, 10], [164, 34, 40, -6, 0, 9]]), 'frame'); // neck socket
+    k.add(plate(58, 32, 9, 13, 0.85), 'main', -25, 168, 0, 0, PI, 0.14); // the high back of the collar, wrapping round behind the head
+    k.add(plate(44, 7, 6, 10), 'trim', -27, 185, 0, 0, PI, 0.14);
+    k.add(plate(30, 9, 6, 8, 0.9), 'trim', 36, 155, 0, 0, 0, 0.45); // a low gorget in front of the neck, so the face stays clear
+    both(() => {
+      ks(plate(30, 18, 7, 3, 0.8), 'main', -4, 159, 27, -0.3, -HP, 0); // collar sides
+      const pec = fr(fx - 6, 126, 0, 0, -0.26, 0.12); // pectoral plate, rising toward the shoulder, with a raised upper face and a running light
+      pec(FPs([4, 26, hz * 0.9, 32, hz * 0.98, 4, hz * 0.64, -16, 18, -18, 4, -6], 10, 3), 'main'); pec(FPs([8, 22, hz * 0.8, 27.5, hz * 0.84, 10, 20, 6], 5, 2), 'light', 6.5, 1, 0); pec(B(3, 3.5, 12, 1), 'glow', 9.5, 4, hz * 0.62);
+      ks(plate(40, 46, 8, 5, 0.8, { curl: 70 }), 'main', -6, 156, 47, 0.46, 0, HP); // trapezius: a rounded plate sloping from the collar down to the shoulder
+      ks(plate(cx * 0.6, 46, 8, 5, 0.72, { curl: 80 }), 'main', -2, 96, hz * 0.8, 0.3, -HP, 0); // ribcage side plate, slanting in to the waist
+      for (let i = 0; i < 4; i++) { ks(B(24, 3, 5, 1), 'frame', 6, 112 + i * 8, hz * 0.95); ks(B(20, 2, 3, 0.5), 'glow', 6, 116 + i * 8, hz * 0.94); } // cooling vents under the arm
+    });
     // reactor housing on the chest
-    const core = d.core || 'hex', fx = 2 + cx / 2;
-    if (core === 'hex') { k.add(cyl(27, 27, 10, 6), 'trim', fx, 112, 0, PI / 6, 0, PI / 2); k.add(torus(19, 6, 10, 24), 'frame', fx + 4, 112, 0, 0, PI / 2); k.add(cyl(17, 17, 6, 24), 'glow', fx + 2, 112, 0, 0, 0, PI / 2); }
-    else if (core === 'vent') { for (let i = 0; i < 5; i++) { k.add(B(8, 7, cz * 0.4, 2), 'glow', fx - 2, 92 + i * 11, 0); k.add(B(10, 4, cz * 0.44, 1), 'frame', fx, 97.5 + i * 11, 0); } k.mirror(B(14, 56, 14, 3), 'trim', fx, 114, cz * 0.24); }
-    else if (core === 'vee') { k.mirror(B(6, 8, 56, 3), 'glow', fx + 1, 112, 20, -0.6, 0, 0); k.mirror(B(8, 12, 66, 3), 'trim', fx - 1, 114, 25, -0.6, 0, 0); k.add(cyl(11, 11, 8, 18), 'glow', fx + 1, 96, 0, 0, 0, PI / 2); k.add(torus(13, 4, 8, 20), 'trim', fx + 3, 96, 0, 0, PI / 2); }
-    else if (core === 'ring') { k.add(torus(30, 4, 8, 32), 'trim', fx + 1, 112, 0, 0, PI / 2); k.add(torus(23, 5, 10, 32), 'glow', fx + 3, 112, 0, 0, PI / 2); for (let i = 0; i < 4; i++) k.add(B(4, 42, 4, 1), 'frame', fx + 5, 112, 0, i * PI / 4, 0, 0); }
-    else if (core === 'twin') { for (const z of [-15, 15]) { k.add(cyl(13, 13, 10, 18), 'trim', fx, 112, z, 0, 0, PI / 2); k.add(cyl(9, 9, 6, 18), 'glow', fx + 3, 112, z, 0, 0, PI / 2); } k.add(B(8, 36, 8, 2), 'frame', fx + 2, 112, 0); }
-    else { k.add(torus(26, 7, 10, 28), 'trim', fx + 2, 114, 0, 0, PI / 2); k.add(cyl(21, 21, 8, 28), 'glow', fx + 2, 114, 0, 0, 0, PI / 2); }
-    // back: thruster pack (every robot) plus its signature piece
-    k.add(B(40, 80, 92, 5), 'frame', -52, 114, 0);
-    k.add(SP([-12, 40, 12, 44, 14, -30, -10, -40], cz * 0.62, 3), 'main', -70, 122, 0);
-    for (let i = 0; i < 3; i++) k.add(B(4, 5, 36, 1), 'glow', -83, 100 + i * 9, 0);
-    k.add(DP(42, 25, 0, 0), 'decal', -84.2, 146, 0, 0, -PI / 2, 0);
-    if (S.back === 'stacks') {
-      k.mirror(cyl(15, 15, 84, 16), 'frame', -66, 172, 40); k.mirror(cyl(17, 17, 10, 16), 'dark', -66, 216, 40); k.mirror(cyl(12, 12, 3, 16), 'glow', -66, 222, 40);
-      k.mirror(B(20, 6, 30, 2), 'trim', -66, 150, 40); k.mirror(cyl(17, 12, 30, 16), 'frame', -84, 80, 30, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -90, 68, 30, 0, 0, -0.45);
-    } else if (S.back === 'wings') {
-      k.mirror(SP([0, 0, 18, 10, 8, 120, -6, 128], 6, 2), 'main', -52, 120, 28, 0.45, 0, 0.6);
-      k.mirror(SP([0, 0, 10, 6, 6, 96, -2, 100], 7, 1), 'trim', -56, 124, 31, 0.45, 0, 0.6);
-      k.mirror(cyl(14, 11, 26, 14), 'frame', -66, 88, 20, 0, 0, -0.45); k.mirror(cyl(10, 10, 3, 14), 'glow', -71, 78, 20, 0, 0, -0.45);
+    if (core === 'hex') { k.add(drum(28, 10, 2.5, 6, 'x'), 'trim', fx, 112, 0, PI / 6); k.add(torus(19, 5, 8, 24), 'frame', fx + 4, 112, 0, 0, HP); k.add(cyl(16, 16, 6, 24), 'glow', fx + 2, 112, 0, 0, 0, HP); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; k.add(cyl(2, 2, 4, 6), 'chrome', fx + 5.5, 112 + Math.cos(a) * 23.5, Math.sin(a) * 23.5, 0, 0, HP); } }
+    else if (core === 'vent') { k.add(B(10, 64, cz * 0.46, 3), 'frame', fx - 3, 110, 0); for (let i = 0; i < 6; i++) { k.add(B(8, 5, cz * 0.4, 1.5), 'glow', fx - 1, 87 + i * 9, 0); k.add(B(10, 3.5, cz * 0.44, 1), 'frame', fx + 1, 91.5 + i * 9, 0); } both(() => ks(loft([[80, 14, 16, 0, 0, 4], [142, 16, 18, 0, 0, 5, 'c'], [147, 11, 13, 0, 0, 3, 'b']]), 'trim', fx + 2, 0, cz * 0.25)); }
+    else if (core === 'vee') { both(() => { ks(B(6, 8, 56, 3), 'glow', fx + 1, 112, 20, -0.6, 0, 0); ks(B(9, 13, 66, 3), 'trim', fx - 1, 114, 25, -0.6, 0, 0); }); k.add(cyl(11, 11, 8, 18), 'glow', fx + 1, 96, 0, 0, 0, HP); k.add(torus(13, 4, 8, 20), 'trim', fx + 3, 96, 0, 0, HP); }
+    else if (core === 'ring') { k.add(torus(30, 4, 8, 32), 'trim', fx + 1, 112, 0, 0, HP); k.add(torus(23, 5, 10, 32), 'glow', fx + 3, 112, 0, 0, HP); for (let i = 0; i < 4; i++) k.add(B(4, 42, 4, 1), 'frame', fx + 5, 112, 0, i * PI / 4, 0, 0); }
+    else if (core === 'twin') { for (const z of [-15, 15]) { k.add(drum(13, 10, 2, 16, 'x'), 'trim', fx, 112, z); k.add(cyl(9, 9, 6, 18), 'glow', fx + 3, 112, z, 0, 0, HP); } k.add(B(8, 36, 8, 2), 'frame', fx + 2, 112, 0); }
+    else { k.add(torus(26, 7, 10, 28), 'trim', fx + 2, 114, 0, 0, HP); k.add(cyl(21, 21, 8, 28), 'glow', fx + 2, 114, 0, 0, 0, HP); }
+    // ----- back: a reactor pack with thruster nozzles (every robot) plus its signature piece -----
+    k.add(loft([[74, 30, 66, -56, 0, 10], [94, 42, 86, -60, 0, 13], [140, 44, 90, -60, 0, 14], [162, 34, 76, -55, 0, 11, 'b']]), 'frame');
+    k.add(plate(76, 66, 10, 6, 0.82, { pow: 3, curl: 120 }), 'main', -82, 124, 0, 0, PI, 0.06);
+    k.add(plate(60, 10, 6, 5), 'trim', -86, 156, 0, 0, PI, 0.06);
+    for (let i = 0; i < 3; i++) k.add(B(4, 4, 34, 1), 'glow', -87, 98 + i * 8, 0);
+    k.add(DP(36, 22, 0, 0), 'decal', -86.9, 132, 0, 0, -HP, 0);
+    const jp = S.back === 'stacks' ? [[-92, 66, 30], [-92, 66, -30]] : S.back === 'wings' ? [[-72, 76, 20], [-72, 76, -20]] : [[-86, 70, 26], [-86, 70, -26]];
+    const nozzle = (x, y, z, s = 1) => { const dx = Math.sin(0.45), dy = Math.cos(0.45), at = t => [x + dx * t, y + dy * t, z]; // a bell nozzle over a jet, aimed down and back
+      k.add(loft([[-12 * s, 26 * s, 26 * s], [-8 * s, 30 * s, 30 * s, 0, 0, 0, 'b'], [6 * s, 23 * s, 23 * s], [18 * s, 17 * s, 17 * s]], { round: 14 }), 'frame', ...at(12 * s), 0, 0, -0.45);
+      k.add(drum(14 * s, 3, 1, 14, 'y'), 'chrome', ...at(7 * s), 0, 0, -0.45); k.add(cyl(10 * s, 10 * s, 2, 14), 'glow', ...at(1.5 * s), 0, 0, -0.45); };
+    for (const [x, y, z] of jp) nozzle(x, y, z, S.back === 'wings' ? 0.8 : 1);
+    if (S.back === 'stacks') { // twin octagonal exhaust stacks with heat shields
+      both(() => { ks(loft([[124, 30, 30, 0, 0], [204, 28, 28, 0, 0, 0, 'c'], [210, 36, 36], [222, 32, 32, 0, 0, 0, 'b']], { round: 8 }), 'frame', -66, 0, 40); ks(cyl(11, 11, 3, 16), 'glow', -66, 222.5, 40);
+        ks(B(24, 8, 36, 2), 'trim', -66, 150, 40); ks(B(24, 8, 36, 2), 'trim', -66, 186, 40); ks(plate(26, 50, 5, 4, 0.9), 'dark', -66, 168, 57, 0, -HP, 0); });
+    } else if (S.back === 'wings') { // swept wing blades, layered like feathers
+      both(() => { ks(SPs([0, 0, 18, 10, 8, 120, -6, 128], 6, 2), 'main', -52, 120, 28, 0.45, 0, 0.6); ks(SPs([0, 0, 10, 6, 6, 96, -2, 100], 7, 1), 'trim', -56, 124, 31, 0.45, 0, 0.6);
+        ks(SPs([0, 0, 14, 8, 4, 84, -6, 90], 5, 1.5), 'light', -58, 112, 22, 0.62, 0, 0.9); ks(B(3, 40, 4, 1), 'glow', -49, 150, 44, 0.45, 0, 0.6); });
     } else if (S.back === 'fins') { // three swept dorsal fins
-      for (let i = 0; i < 3; i++) k.add(SP([0, 0, 22, 8, -12, 92 - i * 18, -26, 82 - i * 18], 4, 1), i === 1 ? 'trim' : 'main', -62 - Math.abs(i - 1) * 8, 132, (i - 1) * 24, 0, 0, 0.42);
-      k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45);
+      for (let i = 0; i < 3; i++) k.add(SPs([0, 0, 22, 8, -12, 92 - i * 18, -26, 82 - i * 18], 4, 1.5), i === 1 ? 'trim' : 'main', -62 - Math.abs(i - 1) * 8, 132, (i - 1) * 24, 0, 0, 0.42);
     } else if (S.back === 'reactor') { // a big glowing power cell
-      k.add(cyl(26, 26, 92, 18), 'frame', -80, 132, 0); for (let i = 0; i < 3; i++) k.add(torus(27, 3, 6, 24), 'glow', -80, 102 + i * 28, 0, PI / 2); k.add(dome(26, 18, 8), 'trim', -80, 178, 0); k.add(cyl(28, 28, 8, 18), 'trim', -80, 88, 0);
-      k.mirror(cyl(17, 12, 30, 16), 'frame', -76, 84, 34, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -82, 72, 34, 0, 0, -0.45);
+      k.add(drum(26, 92, 3, 18, 'y'), 'frame', -80, 132, 0); for (let i = 0; i < 3; i++) k.add(torus(27, 3, 6, 24), 'glow', -80, 102 + i * 28, 0, HP);
+      k.add(loft([[176, 52, 52], [184, 40, 40], [192, 16, 16, 0, 0, 0, 'b']], { round: 18 }), 'trim', -80, 0, 0); k.add(drum(28, 8, 2, 18, 'y'), 'trim', -80, 88, 0);
     } else if (S.back === 'dorsal') { // one tall dorsal fin, like a killer whale's
-      k.add(SP([30, 0, -40, 0, -66, 150, -50, 160], 12, 3), 'main', -50, 150, 0); k.add(SP([22, 2, 6, 2, -46, 152, -50, 156], 13, 1), 'glow', -50, 150, 0);
-      k.add(SP([-6, 0, -56, 0, -52, 22, -14, 20], 60, 3), 'light', -46, 140, 0);
-      k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45);
+      k.add(SPs([30, 0, -40, 0, -66, 150, -50, 160], 12, 3), 'main', -50, 150, 0); k.add(SPs([22, 2, 6, 2, -46, 152, -50, 156], 13, 1), 'glow', -50, 150, 0);
+      k.add(loft([[-56, 22, 58, 12, 0, 8], [-50, 28, 64, 12, 0, 10, 'b'], [-14, 26, 60, 12, 0, 10], [-6, 20, 52, 10, 0, 7, 'b']], { axis: 'x' }), 'light', -46, 136, 0);
     } else if (S.back === 'glaive') { // the twin-bladed glaive, slung diagonally across the back
       const th = 0.85, gc = Math.cos(th), gs = Math.sin(th);
-      k.add(cyl(4.5, 4.5, 250, 10), 'frame', -78, 140, 0, th, 0, 0); k.add(cyl(7, 7, 24, 10), 'trim', -78, 140, 0, th, 0, 0);
+      k.add(cyl(4.5, 4.5, 250, 10), 'frame', -78, 140, 0, th, 0, 0); k.add(drum(7, 26, 1.5, 10, 'y'), 'trim', -78, 140, 0, th, 0, 0);
       for (const e of [1, -1]) { const ey = 140 + e * 125 * gc, ez = e * 125 * gs, a = e > 0 ? th : th + PI;
-        k.add(cone(11, 76, 4), 'trim', -78, ey + e * 36 * gc, ez + e * 36 * gs, a, 0, 0); k.add(B(4, 50, 3, 1), 'glow', -71, ey + e * 30 * gc, ez + e * 30 * gs, a, 0, 0);
+        k.add(SPs([-11, 0, 11, 0, 3, 60, 0, 76, -4, 56], 5, 1.5), 'trim', -78, ey + e * 6 * gc, ez + e * 6 * gs, a, HP, 0); k.add(B(4, 50, 3, 1), 'glow', -74, ey + e * 30 * gc, ez + e * 30 * gs, a, 0, 0);
         k.add(B(9, 10, 34, 2), 'dark', -78, ey, ez, th, 0, 0); }
-      k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45);
     } else if (S.back === 'railgun') { // a long rail cannon riding over the near shoulder
-      k.add(B(54, 36, 30, 4), 'frame', -48, 178, 40); k.add(B(92, 38, 42, 5), 'main', -30, 214, 44); k.add(B(72, 6, 44, 1), 'trim', -30, 234, 44);
+      k.add(B(54, 36, 30, 4), 'frame', -48, 178, 40); k.add(loft([[-76, 34, 40, 0, 0, 8], [-70, 40, 44, 0, 0, 10, 'b'], [6, 40, 44, 0, 0, 10], [16, 30, 34, 0, 0, 7, 'b']], { axis: 'x' }), 'main', 0, 214, 44); k.add(B(72, 6, 44, 1), 'trim', -30, 236, 44);
       for (const dz of [-11, 11]) k.add(B(236, 14, 9, 3), 'dark', 74, 214, 44 + dz);
       k.add(B(224, 5, 5, 1), 'glow', 78, 214, 44); for (let i = 0; i < 3; i++) k.add(B(9, 32, 34, 2), 'trim', 34 + i * 54, 214, 44);
-      k.add(cyl(14, 14, 18, 14), 'frame', 194, 214, 44, 0, 0, PI / 2); k.add(cyl(8, 8, 2, 14), 'glow', 204, 214, 44, 0, 0, PI / 2);
-      k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45);
-    } else { k.mirror(cyl(17, 12, 30, 16), 'frame', -78, 84, 26, 0, 0, -0.45); k.mirror(cyl(12, 12, 4, 16), 'glow', -84, 72, 26, 0, 0, -0.45); }
+      k.add(drum(14, 18, 2, 14, 'x'), 'frame', 194, 214, 44); k.add(cyl(8, 8, 2, 14), 'glow', 204, 214, 44, 0, 0, HP);
+    }
+    // cables from the pack to the shoulders and down to the hips
+    both(() => {
+      const cab = new THREE.CatmullRomCurve3([new THREE.Vector3(-58, 152, side * 30), new THREE.Vector3(-46, 170, side * (hz * 0.55)), new THREE.Vector3(-18, 158, side * (S.sh - 24))]); k.add(new THREE.TubeGeometry(cab, 10, 4, 6), 'black');
+      const cab2 = new THREE.CatmullRomCurve3([new THREE.Vector3(-54, 152, side * 38), new THREE.Vector3(-40, 166, side * (hz * 0.62)), new THREE.Vector3(-12, 152, side * (S.sh - 18))]); k.add(new THREE.TubeGeometry(cab2, 10, 2.6, 6), 'black');
+      const cab3 = new THREE.CatmullRomCurve3([new THREE.Vector3(-56, 90, side * 34), new THREE.Vector3(-40, 68, side * 30), new THREE.Vector3(-16, 44, side * 22)]); k.add(new THREE.TubeGeometry(cab3, 8, 3, 6), 'black');
+    });
     k.into(torso);
     // reactor heart: spins (hex/sun) or pulses
     const heart = grp(torso, 'heart', fx + 6, core === 'vee' ? 96 : core === 'sun' ? 114 : 112, 0);
@@ -160,118 +237,162 @@ var R3M = null;
     k.into(heart);
     if (core === 'sun' || S.back === 'halo') { // rotating sun rays (chest) and halo (back)
       const rays = grp(torso, 'rays', fx + 6, 114, 0); k = new Kit(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; k.add(cone(4, 18, 4), 'accent', 0, Math.cos(a) * 34, Math.sin(a) * 34, a, 0, 0); } k.into(rays);
-      const halo = grp(torso, 'halo', -88, 156, 0); k = new Kit(); k.add(torus(62, 5, 8, 48), 'trim', 0, 0, 0, 0, PI / 2); k.add(torus(54, 2, 6, 48), 'glow', 0, 0, 0, 0, PI / 2); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.add(cone(5, 26, 4), 'trim', 0, Math.cos(a) * 76, Math.sin(a) * 76, a, 0, 0); } k.into(halo);
+      const halo = grp(torso, 'halo', -88, 156, 0); k = new Kit(); k.add(torus(62, 5, 8, 48), 'trim', 0, 0, 0, 0, HP); k.add(torus(54, 2, 6, 48), 'glow', 0, 0, 0, 0, HP);
+      for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, L = i % 3 === 0 ? 34 : 22; k.add(SPs([-5, 0, 5, 0, 1, L, -1, L], 4, 1), i % 3 === 0 ? 'light' : 'trim', 0, Math.cos(a) * (64 + 0), Math.sin(a) * 64, a, HP, 0); }
+      k.add(drum(14, 10, 2, 16, 'x'), 'frame', 4, 0, 0); k.into(halo);
     }
-    const jp = S.back === 'stacks' ? [[-92, 66, 30], [-92, 66, -30]] : S.back === 'wings' ? [[-72, 76, 20], [-72, 76, -20]] : [[-86, 70, 26], [-86, 70, -26]];
     for (const [x, y, z] of jp) { const f = flame('jet'); f.position.set(x, y, z); f.rotation.z = -0.45; torso.add(f); }
-    // extra machinery: side cooling vents, back cables, chest bolts, waist gear
-    k = new Kit();
-    for (const sd of [1, -1]) { for (let i = 0; i < 5; i++) { k.add(B(26, 3, 6, 1), 'frame', 2, 96 + i * 8, sd * (hz * 0.97 + 5)); k.add(B(22, 2, 4, 0.5), 'glow', 2, 100 + i * 8, sd * (hz * 0.97 + 3.5)); }
-      const cab = new THREE.CatmullRomCurve3([new THREE.Vector3(-60, 150, sd * 30), new THREE.Vector3(-48, 168, sd * (hz * 0.55)), new THREE.Vector3(-20, 160, sd * (S.sh - 22))]); k.add(new THREE.TubeGeometry(cab, 10, 4, 6), 'black');
-      const cab2 = new THREE.CatmullRomCurve3([new THREE.Vector3(-56, 92, sd * 34), new THREE.Vector3(-40, 70, sd * 30), new THREE.Vector3(-14, 44, sd * 24)]); k.add(new THREE.TubeGeometry(cab2, 8, 3, 6), 'black');
-      for (const [bx, by] of [[4, 22], [4, -22]]) k.add(cyl(2.2, 2.2, 3, 8), 'chrome', fz + 16.5, 137 + by * 0.5, sd * (hz * 0.55 + bx), 0, 0, PI / 2); }
-    k.add(torus(28 * w, 2.5, 6, 32), 'chrome', 0, 46, 0, PI / 2); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; k.add(B(5, 6, 5, 1), 'frame', Math.cos(a) * 29 * w, 46, Math.sin(a) * 29 * w); }
-    k.into(torso);
-    // ----- head -----
+    // ----- head: a helmet with a readable face (visor or eyes, brow, jaw guards), sitting down in the collar -----
     const head = grp(torso, 'head', 8, S.headY, 0);
     k = new Kit();
-    if (S.head === 'crest') {
-      k.add(B(40, 30, 36, 6), 'main', 2, 18, 0); k.add(FP([-15, 10, 15, 10, 17, -6, 9, -15, -9, -15, -17, -6], 10, 2), 'light', 19, 14, 0);
-      k.mirror(B(5, 5, 14, 1.5), 'glow', 25, 21, 8, 0, 0.3, 0); k.add(TP([-4, -19, 22, -17, 28, 0, 22, 17, -4, 19], 6, 2), 'trim', 2, 33, 0);
-      k.add(SP([22, 30, 30, 40, -2, 64, -18, 58, -6, 36], 5, 1.5), 'trim'); k.mirror(SP([-10, 0, 20, 0, 24, 14, -6, 20], 8, 2), 'trim', 8, 6, 19); k.add(B(16, 10, 22, 2), 'frame', 18, 3, 0);
-      k.mirror(cyl(9, 9, 10, 14), 'frame', -2, 20, 21, PI / 2); k.mirror(torus(8, 2, 6, 14), 'glow', -2, 20, 26); k.add(cyl(1.5, 1, 40, 6), 'chrome', -12, 46, -14, 0, 0, -0.3);
-    } else if (S.head === 'bunker') {
-      k.add(B(50, 28, 56, 6), 'main', 6, 14, 0); k.add(B(5, 6, 42, 2), 'glow', 31, 17, 0); k.add(TP([0, -30, 26, -28, 30, 0, 26, 28, 0, 30], 9, 2), 'trim', 10, 26, 0);
-      k.add(FP([-20, 6, 20, 6, 16, -10, -16, -10], 12, 2), 'frame', 26, 5, 0); k.mirror(B(26, 22, 8, 2), 'dark', 4, 12, 28); k.mirror(cyl(6, 6, 30, 10), 'frame', -14, 36, 18); k.mirror(sph(4, 8, 6), 'glow', -14, 52, 18);
-    } else if (S.head === 'fins') {
-      k.add(B(46, 26, 30, 6), 'main', 4, 18, 0); k.mirror(B(6, 5, 16, 1.5), 'glow', 27, 21, 7, 0, -0.35, 0); k.add(FP([-10, 8, 10, 8, 8, -8, 0, -14, -8, -8], 10, 2), 'light', 22, 10, 0);
-      k.mirror(SP([10, 0, 40, 4, -40, 30, -20, 6], 5, 1.5), 'trim', -2, 16, 16, 0, 0.18, 0); k.add(SP([20, 28, 0, 48, -30, 40, -6, 28], 4, 1), 'light');
-    } else if (S.head === 'visor') { // a wide wraparound visor
-      k.add(B(44, 30, 42, 8), 'main', 2, 18, 0); k.add(B(6, 9, 40, 2), 'glow', 24, 20, 0); k.add(TP([-6, -21, 24, -19, 28, 0, 24, 19, -6, 21], 6, 2), 'trim', 2, 34, 0);
-      k.mirror(cyl(8, 8, 12, 12), 'frame', 0, 18, 23, PI / 2); k.mirror(cyl(1.5, 1, 34, 6), 'chrome', -4, 40, 23, 0, 0, -0.2); k.add(B(14, 10, 26, 2), 'dark', 16, 4, 0);
-    } else if (S.head === 'horned') { // swept-forward horns
-      k.add(B(42, 32, 38, 7), 'main', 2, 18, 0); k.mirror(B(5, 5, 12, 1.5), 'glow', 24, 22, 9, 0, 0.25, 0); k.add(FP([-12, 10, 12, 10, 12, -8, 0, -14, -12, -8], 10, 2), 'light', 20, 12, 0);
-      k.mirror(cone(7, 46, 8), 'trim', 4, 40, 20, 0.5, 0, -0.55); k.mirror(cone(4, 24, 6), 'light', 14, 60, 31, 0.9, 0, -1.0);
-    } else if (S.head === 'knight') { // a closed helm with eye slits and a plume
-      k.add(B(40, 38, 36, 8), 'main', 2, 20, 0); for (let i = 0; i < 4; i++) k.add(B(4, 3, 26, 1), 'glow', 22, 10 + i * 6, 0);
-      k.add(SP([-20, 38, 14, 40, 8, 80, -24, 72], 4, 1.5), 'accent'); k.add(B(12, 8, 40, 2), 'trim', 18, 34, 0); k.mirror(B(26, 22, 6, 2), 'dark', 2, 16, 20);
-    } else if (S.head === 'dome') { // a smooth rounded dome with a wide eye band
-      k.add(sph(25, 20, 12), 'main', 2, 20, 0, 0, 0, 0, 1.08, 0.86, 1); k.add(B(30, 14, 38, 5), 'frame', 6, 6, 0);
-      k.add(B(7, 6, 36, 2), 'glow', 26, 20, 0); k.mirror(sph(8, 12, 8), 'light', 19, 28, 12, 0, 0, 0, 1.1, 0.6, 1.2);
-      k.add(FP([-12, 6, 12, 6, 10, -8, -10, -8], 10, 2), 'light', 22, 4, 0); k.add(cyl(1.5, 1, 30, 6), 'chrome', -10, 44, -12, 0, 0, -0.3);
-    } else if (S.head === 'crescent') { // a slim duelist's helm crowned with a crescent
-      k.add(B(38, 30, 32, 7), 'main', 2, 18, 0); k.add(FP([-12, 10, 12, 10, 13, -8, 0, -18, -13, -8], 10, 2), 'light', 19, 12, 0);
-      k.mirror(B(6, 4, 12, 1.5), 'glow', 23, 21, 7, 0, 0.35, 0); k.add(B(12, 6, 30, 2), 'trim', 12, 34, 0);
-      k.add(torus(24, 3.4, 6, 28, PI), 'trim', 8, 60, 0, 0, PI / 2, PI); k.add(torus(24, 1.4, 4, 28, PI), 'glow', 11, 60, 0, 0, PI / 2, PI);
-    } else if (S.head === 'scope') { // a boxy sensor head with a long targeting scope
-      k.add(B(44, 28, 40, 6), 'main', 2, 16, 0); k.add(B(6, 7, 30, 2), 'glow', 25, 18, -2); k.add(TP([-6, -20, 24, -18, 26, 0, 24, 18, -6, 20], 6, 2), 'trim', 2, 30, 0);
-      k.add(cyl(7, 7, 56, 12), 'frame', 18, 26, 25, 0, 0, PI / 2); k.add(cyl(9, 9, 6, 12), 'trim', 46, 26, 25, 0, 0, PI / 2); k.add(cyl(5.5, 5.5, 2, 12), 'glow', 50, 26, 25, 0, 0, PI / 2);
-      k.add(B(16, 10, 26, 2), 'dark', 14, 2, 0); k.add(cyl(1.5, 1, 34, 6), 'chrome', -8, 44, -14, 0, 0, -0.25);
-    } else {
-      k.add(B(42, 32, 36, 7), 'main', 2, 20, 0); k.add(FP([-14, 12, 14, 12, 15, -8, 0, -16, -15, -8], 10, 2), 'light', 20, 14, 0); k.add(B(5, 5, 28, 1.5), 'glow', 25, 22, 0);
-      k.add(SP([24, 30, 26, 72, 8, 76, -10, 36], 5, 1.5), 'trim'); k.mirror(SP([18, 26, 10, 58, -2, 56, -6, 30], 4, 1), 'trim', 0, 0, 14, 0, 0.25, 0);
+    k.add(loft([[-16, 20, 22, -3, 0, 6], [6, 18, 20, -3, 0, 6]]), 'frame'); // neck
+    // every face: a dark mask set proud of the helm, glowing eyes standing out of it, a brow that overhangs above the eyes and a
+    // jaw guard below them, with clear space between (prism plates come out 2 x bevel thicker than their depth)
+    const eyes = (x, y, z, tilt = -0.22, w2 = 10) => both(() => ks(B(3, 4.5, w2, 1), 'glow', x, y, z, tilt, -0.28, 0)); // twin eyes, outer ends raised and swept back
+    if (S.head === 'crest') { // a knightly helm: twin eyes in a dark mask under a pointed brow, a chin guard, cheek guards, ear pods and a swept crest
+      k.add(loft([[2, 30, 28, -2, 0, 7], [12, 36, 34, -2, 0, 10], [26, 38, 34, -3, 0, 10], [34, 32, 28, -5, 0, 9], [39, 20, 16, -7, 0, 5, 'b']]), 'main');
+      k.add(B(8, 16, 24, 2), 'black', 16, 16, 0); eyes(20.5, 17, 6);
+      k.add(TPs([-6, -17, 12, -16, 24, -5, 26, 0, 24, 5, 12, 16, -6, 17], 4, 1.5), 'trim', 2, 26, 0);
+      k.add(FPs([-12, 11, 12, 11, 10, 2, 0, -4, -10, 2], 6, 2), 'light', 17, 0, 0);
+      both(() => { ks(SPs([-8, 0, 16, 0, 22, 10, 2, 22, -6, 20], 4, 1.5), 'light', 2, 2, 18); ks(drum(8, 9, 1.5, 14), 'frame', -6, 20, 19.5); ks(torus(6.5, 1.6, 6, 14), 'glow', -6, 20, 24); });
+      k.add(SPs([16, 30, 24, 33, 6, 62, -14, 58, -4, 35], 5, 1.5), 'trim'); k.add(B(3, 22, 6.4, 1), 'glow', 13, 45, 0, 0, 0, 0.62);
+      k.add(cyl(1.4, 0.8, 34, 6), 'frame', -12, 46, -12, 0, 0, -0.3);
+    } else if (S.head === 'bunker') { // wide and low: one long slit eye under a heavy hood, a grilled chin guard, cheek blocks, periscopes
+      k.add(loft([[0, 44, 50, 2, 0, 10], [12, 50, 56, 3, 0, 12], [22, 46, 52, 2, 0, 12], [28, 34, 40, 0, 0, 9, 'b']]), 'main');
+      k.add(TPs([-6, -30, 26, -28, 32, 0, 26, 28, -6, 30], 5, 2), 'trim', 10, 27, 0);
+      k.add(B(8, 12, 46, 2), 'black', 28, 15, 0); k.add(B(4, 5, 42, 1.5), 'glow', 32.5, 15.5, 0);
+      k.add(FPs([-20, 7, 20, 7, 16, -9, -16, -9], 8, 2), 'frame', 27, 1, 0); for (let i = -2; i <= 2; i++) k.add(B(3, 7, 3, 0.8), 'black', 33.5, 0, i * 6);
+      both(() => { ks(B(26, 22, 8, 2.5), 'dark', 8, 12, 28); ks(cyl(6, 6, 26, 10), 'frame', -14, 38, 18); ks(cyl(4.5, 4.5, 3, 10), 'glow', -14, 52, 18); });
+    } else if (S.head === 'fins') { // a raptor's head: a pointed beak plate, V eyes in a dark band above it, swept-back fins
+      k.add(loft([[0, 38, 26, 2, 0, 8], [12, 42, 28, 2, 0, 9], [24, 38, 24, -1, 0, 8], [30, 26, 16, -4, 0, 6, 'b']]), 'main');
+      k.add(B(8, 10, 22, 2), 'black', 21, 18, 0); both(() => ks(B(3, 3.5, 11, 1), 'glow', 25.5, 19, 6, -0.35, -0.25, 0));
+      k.add(loft([[14, 14, 22, 7, 0, 5], [26, 10, 14, 6, 0, 3.5], [34, 4, 5, 5, 0, 1.5, 'b']], { axis: 'x' }), 'light');
+      both(() => ks(SPs([10, 0, 40, 4, -40, 30, -20, 6], 4, 1.5), 'trim', -2, 16, 15, 0, 0.18, 0));
+      k.add(SPs([20, 28, 0, 46, -30, 40, -6, 28], 4, 1), 'light');
+    } else if (S.head === 'visor') { // a wide wraparound visor under a brow ridge
+      k.add(loft([[0, 32, 30, -2, 0, 8], [12, 40, 38, -2, 0, 11], [26, 38, 36, -3, 0, 11], [34, 28, 26, -5, 0, 8, 'b']]), 'main');
+      k.add(plate(42, 13, 6, 12), 'black', 20, 18, 0); k.add(plate(39, 6, 5, 12), 'glow', 22, 18, 0);
+      k.add(TPs([-6, -20, 22, -18, 26, 0, 22, 18, -6, 20], 4, 1.5), 'trim', 0, 28.5, 0); k.add(B(14, 10, 26, 2), 'dark', 18, 5, 0);
+      both(() => { ks(drum(8, 12, 1.5, 14), 'frame', -2, 17, 21); ks(cyl(1.5, 1, 34, 6), 'frame', -6, 40, 21, 0, 0, -0.2); });
+    } else if (S.head === 'horned') { // swept-forward horns over a slanted pair of eyes and a pointed jaw
+      k.add(loft([[0, 32, 28, -2, 0, 8], [12, 38, 34, -2, 0, 10], [26, 36, 32, -3, 0, 10], [34, 28, 24, -4, 0, 7, 'b']]), 'main');
+      k.add(B(8, 14, 22, 2), 'black', 17, 17, 0); eyes(21.5, 18, 5.5, -0.3, 9);
+      k.add(FPs([-12, 10, 12, 10, 12, -6, 0, -12, -12, -6], 6, 2), 'light', 17, 0, 0);
+      k.add(TPs([-4, -16, 12, -15, 22, 0, 12, 15, -4, 16], 4, 1.5), 'dark', 2, 27.5, 0);
+      both(() => ks(loft([[0, 12, 12, 0, 0, 3], [20, 9, 9, 3, 0, 2.5], [38, 5, 5, 9, 0, 1.5], [50, 1.5, 1.5, 16, 0, 0.5]], { round: 6 }), 'trim', 2, 28, 14, 0.5, 0, -0.4));
+    } else if (S.head === 'knight') { // a closed great helm: a curved face plate with a glowing eye slit, a centre ridge, breathing holes and a plume
+      k.add(loft([[0, 32, 30, -2, 0, 8], [14, 40, 36, -2, 0, 10], [30, 38, 34, -3, 0, 10], [38, 26, 24, -5, 0, 8, 'b']]), 'main');
+      k.add(plate(30, 30, 6, 8, 0.85, { curl: 30 }), 'light', 21, 16, 0); k.add(B(3, 3.5, 24, 1), 'glow', 24.6, 21, 0); k.add(B(5, 24, 4, 1.5), 'trim', 24.5, 12, 0);
+      for (let i = 0; i < 3; i++) both(() => ks(B(2, 2, 2, 0.5), 'black', 24.2, 6 + i * 4, 6));
+      k.add(SPs([-20, 38, 14, 40, 8, 80, -24, 72], 4, 1.5), 'accent'); k.add(B(12, 8, 40, 2), 'trim', 16, 33, 0); both(() => ks(B(26, 22, 6, 2), 'dark', 4, 14, 19));
+    } else if (S.head === 'dome') { // a diver's dome: a wide glowing eye band, portholes, a breathing grille
+      k.add(loft([[0, 40, 40, 2, 0, 14], [8, 48, 48, 2, 0, 18], [20, 50, 50, 2, 0, 19], [32, 44, 44, 1, 0, 17], [40, 32, 32, 0, 0, 12], [45, 16, 16, -1, 0, 6]], { cs: 3 }), 'main');
+      k.add(plate(40, 12, 6, 8), 'black', 27, 22, 0); k.add(plate(37, 5, 5, 8), 'glow', 29, 22, 0);
+      both(() => { ks(drum(7, 4, 1, 14), 'frame', 6, 22, 25); ks(torus(6, 1.5, 6, 14), 'glow', 6, 22, 27); });
+      k.add(B(30, 14, 38, 5), 'frame', 10, 4, 0); for (let i = -2; i <= 2; i++) k.add(B(3, 8, 4, 1), 'black', 25.5, 5, i * 6);
+      k.add(cyl(1.5, 1, 30, 6), 'frame', -10, 50, -12, 0, 0, -0.3);
+    } else if (S.head === 'crescent') { // a slim duelist's helm: narrow eyes, a pointed face plate, crowned with a crescent
+      k.add(loft([[0, 30, 24, -1, 0, 7], [12, 36, 30, -1, 0, 9], [24, 34, 28, -2, 0, 9], [32, 26, 20, -4, 0, 7, 'b']]), 'main');
+      k.add(B(8, 12, 20, 2), 'black', 17, 18, 0); eyes(21.5, 19, 5, -0.25, 9);
+      k.add(FPs([-12, 10, 12, 10, 13, -6, 0, -16, -13, -6], 6, 2), 'light', 17, 2, 0); k.add(B(16, 5, 30, 2), 'trim', 14, 27, 0);
+      k.add(torus(24, 3.4, 6, 28, PI), 'trim', 8, 58, 0, 0, HP, PI); k.add(torus(24, 1.4, 4, 28, PI), 'glow', 11, 58, 0, 0, HP, PI);
+    } else if (S.head === 'scope') { // a boxy sensor head: a deep visor slot under a brow, and a long targeting scope
+      k.add(loft([[0, 40, 38, 0, 0, 7], [14, 44, 40, 0, 0, 8, 'c'], [26, 42, 38, -1, 0, 8], [31, 34, 30, -3, 0, 6, 'b']]), 'main');
+      k.add(B(9, 12, 34, 2), 'black', 23, 17, -2); k.add(B(4, 6, 30, 1.5), 'glow', 27.5, 17, -2);
+      k.add(TPs([-6, -20, 26, -18, 28, 0, 26, 18, -6, 20], 4, 1.5), 'trim', 2, 27.5, 0);
+      k.add(loft([[-14, 14, 14], [-10, 16, 16, 0, 0, 0, 'b'], [30, 14, 14], [34, 18, 18], [40, 18, 18], [42, 14, 14, 0, 0, 0, 'b']], { axis: 'x', round: 12 }), 'frame', 8, 26, 25);
+      k.add(cyl(6, 6, 2, 12), 'glow', 50.5, 26, 25, 0, 0, HP);
+      k.add(B(16, 10, 26, 2), 'dark', 16, 4, 0); k.add(cyl(1.5, 1, 34, 6), 'frame', -8, 44, -14, 0, 0, -0.25);
+    } else { // halo crown: a fan of rays behind a calm face
+      k.add(loft([[0, 30, 26, -1, 0, 7], [12, 38, 34, -1, 0, 10], [26, 36, 32, -2, 0, 10], [34, 28, 24, -4, 0, 8, 'b']]), 'main');
+      k.add(B(8, 13, 22, 2), 'black', 18, 18, 0); eyes(22.5, 19, 5.5, -0.12, 9);
+      k.add(FPs([-14, 11, 14, 11, 15, -6, 0, -14, -15, -6], 6, 2), 'light', 18, 1, 0);
+      k.add(TPs([-4, -15, 12, -14, 22, 0, 12, 14, -4, 15], 4, 1.5), 'trim', 4, 27.5, 0);
+      for (let i = -3; i <= 3; i++) { const L = 36 - Math.abs(i) * 5; k.add(SPs([-3.5, 0, 3.5, 0, 1, L, -1, L], 3.5, 1), i === 0 ? 'trim' : 'light', -6, 28, 0, i * 0.36, 0, 0.3); }
     }
-    k.into(head); head.scale.setScalar(1.18);
+    k.into(head); for (const m of head.children) m.position.y = 3; head.scale.setScalar(1.24); // sits up out of the collar, face clear of the chest
     // ----- arms -----
-    for (const side of [1, -1]) {
+    for (side of [1, -1]) {
       const nm = side > 0 ? 'N' : 'F', sh = grp(torso, 'sh' + nm, 0, 134, side * S.sh);
       const paul = grp(sh, 'paul' + nm); k = new Kit();
-      const dface = (x, y, z, w2, h2, col, row) => k.add(DP(w2, h2, col, row), 'decal', x, y, z, 0, side > 0 ? 0 : PI, 0);
-      if (S.paul === 'round') {
-        k.add(dome(44, 28, 10), 'main', 0, 10, side * 14, 0, 0, 0, 1.2, 0.9, 1); k.add(cyl(48, 48, 14, 28), 'trim', 0, 4, side * 14, 0, 0, 0, 1.2, 1, 1);
-        k.add(SP([-44, 0, 40, 0, 28, 12, -34, 14], 8, 2), 'trim', 0, 44, side * 14); k.add(B(62, 30, 8, 3), 'light', 2, -8, side * 56); k.add(B(14, 5, 4, 1), 'glow', 30, 12, side * 58);
-        dface(-2, -8, side * 60.6, 30, 18, 0, 0);
-      } else if (S.paul === 'pods') {
-        k.add(B(92, 46, 74, 8), 'main', 0, 14, side * 14); k.add(B(70, 46, 60, 6), 'dark', -4, 54, side * 12);
-        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { k.add(cyl(7, 7, 8, 12), 'frame', 33, 42 + i * 13, side * 12 + (j - 1) * 17, 0, 0, PI / 2); k.add(cone(5, 10, 10), 'accent', 39, 42 + i * 13, side * 12 + (j - 1) * 17, 0, 0, -PI / 2); }
-        k.add(B(94, 8, 76, 2), 'trim', 0, 32, side * 14); dface(-4, 12, side * 51.6, 46, 16, 1, 0); dface(-2, 56, side * 42.6, 30, 18, 0, 0);
-      } else if (S.paul === 'blade') {
-        k.add(B(66, 36, 56, 6), 'main', 0, 12, side * 10); k.add(SP([-30, 0, 34, 6, 10, 60, -40, 30], 8, 2), 'trim', 0, 18, side * 30, side * 0.3, 0, 0); k.add(B(10, 5, 4, 1), 'glow', 24, 14, side * 38);
-        dface(-6, 8, side * 38.6, 26, 15, 0, 0);
-      } else if (S.paul === 'spikes') { // dome guards lined with spikes
-        k.add(dome(42, 28, 10), 'main', 0, 8, side * 12, 0, 0, 0, 1.15, 0.9, 1); k.add(cyl(44, 44, 12, 28), 'trim', 0, 3, side * 12, 0, 0, 0, 1.15, 1, 1);
-        for (let i = 0; i < 4; i++) k.add(cone(7, 32, 6), 'light', -24 + i * 16, 42, side * (16 + (i % 2) * 8), side * 0.25, 0, 0);
-        dface(-4, -2, side * 54.6, 28, 16, 0, 0);
-      } else if (S.paul === 'shield') { // big flat slab shields
-        k.add(B(70, 40, 50, 6), 'main', 0, 10, side * 10); k.add(B(84, 92, 10, 3), 'trim', 4, 2, side * 40); k.add(B(70, 6, 12, 1), 'glow', 4, 34, side * 45);
-        dface(4, -4, side * 45.6, 40, 22, 0, 0);
-      } else {
-        k.add(dome(42, 28, 10), 'main', 0, 8, side * 12, 0, 0, 0, 1.15, 0.9, 1); k.add(cyl(44, 44, 12, 28), 'trim', 0, 3, side * 12, 0, 0, 0, 1.15, 1, 1);
-        for (let i = 0; i < 3; i++) k.add(B(64 - i * 12, 7, 60 - i * 6, 2), i % 2 ? 'light' : 'trim', -12 - i * 8, 40 + i * 7, side * 12, 0, 0, -0.25 - i * 0.12);
-        dface(-4, -2, side * 54.6, 28, 16, 0, 0);
+      const dface = (x, y, z, w2, h2, col, row, t = 0) => k.add(DP(w2, h2, col, row), 'decal', x, y, side * z, -side * t, side > 0 ? 0 : PI, 0); // t tilts it to face upward
+      const onArc = (R, phi) => surf(R, phi, -4, 8); // pauldron shells arc round a centre just outside the shoulder joint
+      const lame = (phi, R, wd, ht, th, bend, tip, slot, o = {}) => { const [y, z] = onArc(R, phi); ks(plate(wd, ht, th, bend, tip, Object.assign({ curl: R, lift: ht * (1 - tip) / 2 }, o)), slot, o.x || 0, y, z, -phi, -HP, 0); }; // a plate curved round that arc (phi 0 = out, PI/2 = up); by default its top edge runs straight and its lower corners curve up
+      if (S.paul === 'round') { // three shingled lames arcing over the shoulder: the cap with a rolled lip and a running light, two lames tucked under it
+        lame(1.16, 46, 90, 52, 10, 14, 0.78, 'main'); lame(0.6, 51, 88, 7, 5, 14, 1, 'trim', { sub: 0, lift: 12.7 }); lame(1.45, 52, 84, 6, 5, 14, 1, 'trim', { sub: 0 });
+        lame(0.285, 41, 84, 34, 9, 11, 0.74, 'main', { lift: 14.6 }); lame(-0.24, 37, 74, 28, 8, 8, 0.78, 'dark', { lift: 20.2 });
+        ks(drum(30, 28, 2.5, 16), 'dark', 0, 4, 22); const [gy, gz] = onArc(51.4, 0.72); ks(B(18, 2.6, 2, 0.8), 'glow', 0, gy, gz, -0.72, 0, 0);
+        const [dy, dz] = onArc(45.6, 0.22); dface(0, dy, dz, 24, 11, 0, 0, 0.22);
+      } else if (S.paul === 'pods') { // missile racks: a shingled shoulder shell carrying an armoured launcher on a frame mount
+        lame(1.0, 42, 92, 50, 10, 13, 0.8, 'main'); lame(0.42, 47, 90, 7, 5, 13, 1, 'trim', { sub: 0, lift: 11.2 });
+        lame(0.095, 38, 84, 30, 9, 10, 0.78, 'dark', { lift: 12.3 }); ks(drum(28, 28, 2.5, 16), 'frame', 0, 4, 20);
+        ks(B(70, 22, 50, 3), 'frame', -2, 34, 18);
+        ks(loft([[-36, 42, 58, 62, 14, 6], [-31, 48, 64, 62, 14, 8, 'b'], [30, 48, 64, 62, 14, 8], [36, 42, 58, 62, 14, 6, 'b']], { axis: 'x' }), 'dark');
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { ks(drum(6.5, 6, 1, 10, 'x'), 'frame', 36, 49 + i * 13, 14 + (j - 1) * 18); ks(cone(4.5, 9, 10), 'accent', 41, 49 + i * 13, 14 + (j - 1) * 18, 0, 0, -HP); }
+        ks(plate(64, 52, 6, 3, 0.92, { pow: 4 }), 'main', -3, 60, 48, 0, -HP, 0); ks(B(84, 6, 68, 2), 'trim', -2, 87, 14); ks(B(2, 3, 50, 1), 'glow', 37, 41, 14);
+        dface(-3, 60, 51.1, 40, 18, 0, 0); const [dy, dz] = onArc(42.6, 0.15); dface(0, dy, dz, 30, 12, 1, 0, 0.15);
+      } else if (S.paul === 'blade') { // a compact curved pad with a lip, a lame under it, and a swept blade fin
+        lame(1.1, 38, 74, 46, 9, 11, 0.78, 'main'); lame(0.5, 42.5, 72, 6, 4.5, 11, 1, 'trim', { sub: 0, lift: 11.3 });
+        lame(0.212, 34, 66, 24, 8, 8, 0.78, 'dark', { lift: 11.7 }); ks(drum(24, 24, 2, 16), 'dark', 0, 4, 19);
+        ks(SPs([-30, 0, 34, 6, 10, 62, -42, 30], 7, 2), 'trim', 0, 24, 33, 0.32, 0, 0); ks(SPs([-16, 4, 18, 8, 6, 42, -26, 22], 8, 1), 'main', 0, 24, 33.5, 0.32, 0, 0);
+        const [gy, gz] = onArc(42.8, 0.62); ks(B(14, 2.4, 2, 0.8), 'glow', 14, gy, gz, -0.62, 0, 0);
+        const [dy, dz] = onArc(38.1, 0.15); dface(0, dy, dz, 22, 10, 0, 0, 0.15);
+      } else if (S.paul === 'spikes') { // a heavy shingled guard with a row of spikes along its crown
+        lame(1.16, 44, 88, 52, 10, 13, 0.78, 'main'); lame(0.57, 49, 86, 7, 5, 13, 1, 'trim', { sub: 0, lift: 12.7 });
+        lame(0.24, 40, 80, 32, 9, 10, 0.76, 'dark', { lift: 14.2 }); ks(drum(29, 28, 2.5, 16), 'dark', 0, 4, 21);
+        for (let i = 0; i < 4; i++) { const x = -27 + i * 18, [y, z] = onArc(48 - 13 * (x / 44) ** 2, 1.24); ks(loft([[0, 13, 13, 0, 0], [30 - Math.abs(i - 1.5) * 6, 1.5, 1.5, 0, 0]], { round: 6 }), 'light', x, y, z, HP - 1.24, 0, 0); }
+        const [dy, dz] = onArc(44.6, 0.2); dface(0, dy, dz, 26, 11, 0, 0, 0.2);
+      } else if (S.paul === 'shield') { // a curved shoulder cap over a tall slab shield hung on the outside
+        lame(1.2, 40, 80, 46, 10, 11, 0.78, 'main'); lame(0.625, 45, 80, 6, 4.5, 11, 1, 'trim', { sub: 0, lift: 11.4 });
+        ks(drum(26, 30, 2.5, 16), 'frame', 0, 4, 22); ks(plate(84, 90, 10, 8, 0.9, { pow: 4, curl: 220 }), 'trim', 4, -10, 47, 0, -HP, 0);
+        ks(plate(62, 56, 4, 5, 0.94, { pow: 4, curl: 222 }), 'main', 4, -16, 53.5, 0, -HP, 0); ks(B(64, 3, 2.4, 0.8), 'glow', 4, 22.6, 49.8, -0.1455, 0, 0); // a raised face panel and a light strip
+        dface(4, -16, 55.55, 40, 22, 0, 0);
+      } else { // swept plates layered back like feathers over a curved cap
+        lame(1.14, 44, 86, 50, 10, 13, 0.78, 'main'); lame(0.57, 49, 84, 7, 5, 13, 1, 'trim', { sub: 0, lift: 12.25 });
+        lame(0.24, 40, 78, 32, 9, 10, 0.76, 'dark', { lift: 13.84 }); ks(drum(29, 28, 2.5, 16), 'dark', 0, 4, 21);
+        for (let i = 0; i < 3; i++) ks(TPs([-30 + i * 4, -26 + i * 2, 24 - i * 4, -22 + i * 2, 34 - i * 6, 0, 24 - i * 4, 22 - i * 2, -30 + i * 4, 26 - i * 2], 6, 2), i % 2 ? 'light' : 'trim', -12 - i * 8, 46 + i * 7, 12, 0, 0, -0.25 - i * 0.12);
+        const [dy, dz] = onArc(44.6, 0.2); dface(0, dy, dz, 26, 11, 0, 0, 0.2);
       }
       k.into(paul);
-      k = new Kit(); k.add(torus(26 * Lm, 4, 8, 28), 'frame', 0, 0, side * 6, 0, 0, 0); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.add(B(6, 6, 7, 1), 'chrome', Math.cos(a) * 29 * Lm, Math.sin(a) * 29 * Lm, side * 6); } k.into(grp(sh, 'gear' + nm));
+      // shoulder joint: a heavy rotary drum and toothed bearing ring, fixed to the chest
+      k = new Kit(); ks(drum(23 * Lm, 22, 2.5, 18), 'frame', 0, 0, -8); ks(torus(24 * Lm, 3.5, 6, 28), 'chrome', 0, 0, 2); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; ks(B(6, 6, 6, 1), 'frame', Math.cos(a) * 27 * Lm, Math.sin(a) * 27 * Lm, 2); } k.into(grp(sh, 'gear' + nm));
+      // upper arm: inner frame, a biceps shell in front, an outer plate, the triceps housing and the elbow axle
       const up = grp(sh, 'up' + nm); up.rotation.order = 'YXZ'; k = new Kit(); grp(up, 'pa' + nm + '0', -20 * Lm, -10, side * 10);
-      k.add(sph(21 * Lm, 16, 10), 'frame'); k.add(cyl(16 * Lm, 14 * Lm, 50, 10), 'frame', 0, -32, 0);
-      k.add(L8([[23, -8], [26, -18], [25, -38], [21, -52]], Lm), 'main', 0, 0, 0, 0, PI / 8, 0);
-      k.add(FP([-12, 18, 12, 18, 14, -14, 0, -22, -14, -14], 10, 2), 'light', 23 * Lm, -28, 0); k.add(B(30, 34, 8, 3), 'trim', 0, -28, side * 25 * Lm);
-      k.add(cyl(3.5, 3.5, 40, 8), 'chrome', -20 * Lm, -34, 0); k.add(cyl(17 * Lm, 17 * Lm, 46 * Lm, 16), 'frame', 0, -64, 0, PI / 2);
-      k.add(SP([-6, 14, 10, 12, 14, -4, 0, -20, -14, -2], 28 * Lm, 2), 'dark', -16 * Lm, -62, 0);
+      k.add(loft([[14, 32 * Lm, 30 * Lm, 0, 0, 9], [-14, 34 * Lm, 32 * Lm, 0, 0, 10]]), 'frame');
+      k.add(loft([[-10, 24 * Lm, 26 * Lm, -3, 0, 7], [-34, 21 * Lm, 23 * Lm, -3, 0, 6], [-58, 25 * Lm, 27 * Lm, -3, 0, 7]]), 'frame');
+      k.add(loft([[-10, 20 * Lm, 28 * Lm, 7 * Lm, 0, 7], [-20, 29 * Lm, 34 * Lm, 9 * Lm, 0, [12, 8, 8, 12]], [-38, 28 * Lm, 33 * Lm, 9 * Lm, 0, [12, 8, 8, 12]], [-50, 18 * Lm, 26 * Lm, 7 * Lm, 0, 6], [-54, 12 * Lm, 20 * Lm, 6 * Lm, 0, 4, 'b']], { cs: 2 }), 'main');
+      ks(shield(30 * Lm, 40, 7, 5, 0.76, { curl: 50 }), 'light', 0, -30, 16 * Lm, 0, -HP, 0); ks(B(14, 3, 3, 1), 'glow', 4, -15, 16 * Lm + 3.6);
+      k.add(loft([[-16, 12 * Lm, 20 * Lm, -14 * Lm, 0, 4], [-24, 17 * Lm, 24 * Lm, -15 * Lm, 0, 7], [-42, 16 * Lm, 23 * Lm, -15 * Lm, 0, 7], [-50, 11 * Lm, 19 * Lm, -14 * Lm, 0, 4, 'b']], { cs: 2 }), 'dark');
+      k.add(drum(15 * Lm, 40 * Lm, 2.5, 16), 'frame', 0, -64, 0); for (const z of [-1, 1]) k.add(drum(8 * Lm, 4, 1, 12), 'frame', 0, -64, z * 21 * Lm);
       k.into(up);
+      // forearm: an armoured gauntlet (dark under-shell, top plate, outer bracer) behind a pointed elbow guard
       const el = grp(up, 'el' + nm, 0, -64, 0); k = new Kit(); grp(el, 'pb' + nm + '0', -24 * Lm, -34, side * 10);
-      k.add(L8([[22, -2], [29, -14], [32, -34], [30, -50], [25, -60]], Lm), 'main', 0, 0, 0, 0, PI / 8, 0);
-      k.add(FP([-16, 24, 16, 24, 18, -22, 0, -30, -18, -22], 12, 2.5), 'light', 30 * Lm, -30, 0); k.add(B(40, 42, 9, 3), 'trim', 0, -32, side * 32 * Lm);
-      k.add(DP(30, 10, 1, 0), 'decal', 0, -46, side * (32 * Lm + 5.2), 0, side > 0 ? 0 : PI, 0);
-      k.add(torus(23 * Lm, 4, 8, 16), 'frame', 0, -58, 0, PI / 2); k.add(B(12, 4, 4, 1), 'glow', 22 * Lm, -12, side * 22 * Lm);
-      if (id === 'aegis' && side > 0) { k.add(cyl(11, 13, 54, 16), 'frame', -14, -30, 30 * Lm); k.add(torus(12, 2.5, 6, 16), 'glow', -14, -44, 30 * Lm, PI / 2); }
-      if (id === 'kestrel') { k.add(B(10, 54, 10, 2), 'frame', 26, -30, side * 12); k.add(B(4, 40, 4, 1), 'glow', 32, -30, side * 12); }
-      if (id === 'solaris' && side > 0) { k.add(B(14, 50, 14, 3), 'trim', 22, -30, 0); k.add(B(4, 44, 4, 1), 'glow', 30, -30, 0); }
-      if (id === 'anvil') k.add(B(20, 40, 30, 3), 'dark', -26, -30, 0);
+      k.add(SPs([-2, 16, -16, 12, -27, -2, -24, -20, -8, -24, 4, -10], 30 * Lm, 2.5), 'trim');
+      k.add(loft([[-4, 24 * Lm, 26 * Lm, 0, 0, 7], [-56, 22 * Lm, 24 * Lm, 0, 0, 6]]), 'frame');
+      k.add(loft([[-6, 28 * Lm, 32 * Lm, 2, 0, 8], [-18, 40 * Lm, 40 * Lm, 3, 0, 11], [-38, 42 * Lm, 42 * Lm, 3, 0, 12], [-50, 34 * Lm, 36 * Lm, 2, 0, 10], [-55, 28 * Lm, 30 * Lm, 1, 0, 8, 'b']]), 'dark');
+      k.add(shield(36 * Lm, 48, 8, 7, 0.7, { curl: 70 }), 'main', 20 * Lm, -30, 0, 0, 0, 0.06);
+      ks(plate(38 * Lm, 44, 8, 3, 0.8, { pow: 4, curl: 90 }), 'light', 0, -30, 21 * Lm, 0, -HP, 0);
+      k.add(DP(26, 9, 1, 0), 'decal', 0, -42, side * (21 * Lm + 4.1), 0, side > 0 ? 0 : PI, 0);
+      k.add(drum(12 * Lm, 8, 1.5, 14, 'y'), 'frame', 0, -60, 0); ks(B(3, 12, 4, 1), 'glow', 20 * Lm + 4.6, -16, 12);
+      if (id === 'aegis' && side > 0) { k.add(loft([[-4, 22, 22], [-10, 26, 26, 0, 0, 0, 'b'], [-48, 26, 26], [-54, 22, 22, 0, 0, 0, 'b']], { round: 14 }), 'frame', -14, 0, 31 * Lm); k.add(torus(13, 2.5, 6, 16), 'glow', -14, -44, 31 * Lm, HP); k.add(torus(13, 2.5, 6, 16), 'trim', -14, -16, 31 * Lm, HP); }
+      if (id === 'kestrel') { ks(B(10, 54, 10, 2), 'frame', 28 * Lm, -30, 12); ks(B(4, 40, 4, 1), 'glow', 33 * Lm + 1, -30, 12); }
+      if (id === 'solaris' && side > 0) { k.add(B(14, 50, 14, 3), 'trim', 25 * Lm, -30, 0); k.add(B(4, 44, 4, 1), 'glow', 25 * Lm + 7.5, -30, 0); }
+      if (id === 'anvil') k.add(loft([[-8, 22, 30, -26, 0, 6], [-14, 26, 34, -28, 0, 8, 'b'], [-46, 26, 34, -28, 0, 8], [-52, 20, 28, -26, 0, 6, 'b']]), 'dark');
       if (id === 'orca' && side > 0) { k.add(cyl(9, 10, 64, 12), 'frame', 2, -34, 31 * Lm); k.add(cone(8, 26, 4), 'light', 2, -79, 31 * Lm, PI, 0, 0); k.add(B(3, 44, 3, 1), 'glow', 11, -34, 31 * Lm); } // harpoon launcher
-      if (id === 'halberd') { k.add(SP([0, 4, 14, -6, 10, -66, -2, -74], 4, 1), 'trim', 24, 0, side * 10); k.add(B(3, 46, 3, 1), 'glow', 33, -34, side * 10); } // forearm blades
-      if (id === 'tempest' && side > 0) { for (const dz of [-9, 9]) k.add(B(8, 70, 7, 2), 'dark', 24, -36, dz); k.add(B(4, 66, 4, 1), 'glow', 27, -36, 0); } // rail barrel
+      if (id === 'halberd') { ks(SPs([0, 4, 14, -6, 10, -66, -2, -74], 4, 1), 'trim', 25 * Lm, 0, 10); ks(B(3, 46, 3, 1), 'glow', 25 * Lm + 9, -34, 10); } // forearm blades
+      if (id === 'tempest' && side > 0) { for (const dz of [-9, 9]) k.add(B(8, 70, 7, 2), 'dark', 27 * Lm, -36, dz); k.add(B(4, 66, 4, 1), 'glow', 27 * Lm + 3, -36, 0); } // rail barrel
       k.into(el);
       const hand = grp(el, 'hand' + nm, 0, -62, 0), fist = grp(hand, 'fist' + nm), open = grp(hand, 'open' + nm); open.visible = false; hand.scale.setScalar(S.hand);
-      k = new Kit(); // clenched fist: palm, knuckle guard, curled fingers, thumb across
-      k.add(B(28, 28, 34, 4), 'frame', 2, -14, 0); k.add(B(14, 12, 38, 3), 'main', 16, -6, 0);
-      for (let i = 0; i < 4; i++) { const z = -13.5 + i * 9; k.add(B(11, 12, 8, 2), 'frame', 16, -29, z, 0, 0, 0.2); k.add(B(10, 10, 7.5, 2), 'frame', 20, -20, z, 0, 0, 1.1); k.add(B(5, 7, 7, 1.5), 'black', 22, -33, z); }
-      k.add(B(10, 8, 22, 2), 'frame', 21, -14, -side * 8, 0, 0, 0.3); k.add(B(9, 18, 10, 2), 'frame', 10, -16, -side * 19, side * 0.25, 0, 0);
+      k = new Kit(); // clenched fist: armoured back plate, a heavy knuckle bar, curled finger segments, thumb across
+      k.add(B(24, 26, 30, 4), 'frame', 2, -14, 0); k.add(loft([[0, 10, 28, -10, 0, 3], [-24, 12, 34, -11, 0, 4]]), 'main');
+      k.add(B(16, 11, 36, 3.5), 'light', -3, -31, 0);
+      for (let i = 0; i < 4; i++) { const z = -13.5 + i * 9; k.add(B(10, 9, 7.6, 2), 'frame', 7, -34, z, 0, 0, 0.5); k.add(B(9, 10, 7.2, 2), 'frame', 15, -26, z, 0, 0, 1.25); k.add(B(7, 7, 6.8, 2), 'black', 16, -17, z, 0, 0, 1.6); k.add(B(5, 4, 6, 1), 'light', -11.5, -34, z); }
+      ks(B(10, 8, 22, 2), 'frame', 20, -12, -8, 0, 0, 0.3); ks(B(9, 18, 10, 2), 'main', 10, -14, -19, 0.25, 0, 0);
       k.into(fist);
       k = new Kit(); // open hand: fingers spread to grab
-      k.add(B(18, 32, 36, 4), 'frame', 0, -16, 0); k.add(B(8, 26, 38, 2), 'main', 10, -14, 0);
-      for (let i = 0; i < 4; i++) { const z = -13.5 + i * 9; k.add(B(8, 18, 7, 2), 'frame', 6, -38, z, 0, 0, 0.25); k.add(B(7, 16, 6.5, 2), 'black', 12, -54, z, 0, 0, 0.5); }
-      k.add(B(9, 22, 9, 2), 'frame', 12, -14, -side * 22, side * 0.5, 0, 0.4);
+      k.add(B(18, 32, 34, 4), 'frame', 0, -16, 0); k.add(loft([[-2, 8, 30, -9, 0, 3], [-28, 9, 34, -10, 0, 3]]), 'main');
+      for (let i = 0; i < 4; i++) { const z = -13.5 + i * 9; k.add(B(8, 17, 7, 2), 'frame', 4, -38, z, 0, 0, 0.2); k.add(B(7, 14, 6.6, 2), 'frame', 8, -53, z, 0, 0, 0.45); k.add(B(6, 9, 6.2, 1.5), 'black', 13, -63, z, 0, 0, 0.7); }
+      ks(B(9, 22, 9, 2), 'frame', 12, -14, -22, 0.5, 0, 0.4); ks(B(8, 12, 8, 2), 'black', 18, -27, -28, 0.5, 0, 0.6);
       k.into(open);
       if (side > 0) { // weapon + held-item mounts on the near (right) arm
         const thrust = flame('thrust'); thrust.position.y = 6; thrust.rotation.z = PI; el.add(thrust);
@@ -285,30 +406,36 @@ var R3M = null;
       }
     }
     // ----- legs -----
-    for (const side of [1, -1]) {
+    for (side of [1, -1]) {
+      // thigh: hip axle drum, inner frame, a muscular shell set forward (the hamstring piston shows behind), quad plate, outer plate
       const nm = side > 0 ? 'N' : 'F', th = grp(hips, 'th' + nm, 0, -4, side * 36 * w); k = new Kit();
-      k.add(sph(24 * Lm, 16, 10), 'frame'); k.add(cyl(18 * Lm, 15 * Lm, 70, 10), 'frame', 0, -38, 0);
-      k.add(L8([[25, -4], [29, -18], [30, -40], [26, -60], [22, -72]], Lm), 'main', 0, 0, 0, 0, PI / 8, 0);
-      k.add(SP([0, 0, 16, -6, 12, -56, 0, -64], 42 * Lm, 2.5), 'light', 21 * Lm, -6, 0);
-      k.add(FP([-22, 10, 22, 10, 18, -30, -18, -34], 8, 2), 'main', 30 * Lm, 8, 0, 0, 0, -0.12);
-      k.add(SP([-26, 10, 26, 10, 22, -38, -20, -42], 8, 2), 'trim', 2, -12, side * 31 * Lm, side * 0.1, 0, 0);
-      k.add(DP(24, 14, 1, 1), 'decal', 4, -22, side * (31 * Lm + 5.6), side * 0.1, side > 0 ? 0 : PI, 0);
-      k.add(cyl(4, 4, 52, 8), 'chrome', -21 * Lm, -40, 0); k.add(cyl(7, 7, 12, 10), 'frame', -21 * Lm, -12, 0);
+      k.add(drum(20 * Lm, 30 * Lm, 2.5, 18), 'frame');
+      k.add(loft([[-8, 30 * Lm, 32 * Lm, -2, 0, 8], [-74, 26 * Lm, 28 * Lm, -2, 0, 7]]), 'frame');
+      k.add(loft([[-2, 34 * Lm, 34 * Lm, 4, 0, 10], [-14, 46 * Lm, 42 * Lm, 6, 0, [16, 11, 11, 16]], [-36, 49 * Lm, 44 * Lm, 7, 0, [17, 12, 12, 17]], [-58, 40 * Lm, 38 * Lm, 6, 0, [13, 10, 10, 13]], [-68, 29 * Lm, 31 * Lm, 4, 0, 8, 'b']], { cs: 2 }), 'main');
+      k.add(shield(30 * Lm, 52, 8, 7, 0.7, { curl: 60 }), 'light', 7 + 24 * Lm + 2, -34, 0, 0, 0, -0.06); // quad plate
+      ks(plate(40 * Lm, 46, 7, 5, 0.8, { pow: 3, curl: 70 }), 'trim', 3, -30, 22 * Lm + 1, 0, -HP, 0);
+      k.add(DP(22, 13, 1, 1), 'decal', 4, -32, side * (22 * Lm + 4.6), 0, side > 0 ? 0 : PI, 0);
       k.into(th); grp(th, 'pa' + nm + '1', -24 * Lm, -24, 0); grp(th, 'pa' + nm + '3', 22 * Lm, -30, side * 16 * Lm);
+      // knee and shin: axle drum, a pointed knee guard, a shin that flares into the boot, greave, calf thruster
       const kn = grp(th, 'kn' + nm, 0, -78, 0); k = new Kit(); grp(kn, 'pb' + nm + '1', -28 * Lm, -34, 0); grp(kn, 'pa' + nm + '2', -26 * Lm, -50, side * 12 * Lm); grp(kn, 'pb' + nm + '3', 28 * Lm, -20, side * 16 * Lm);
-      k.add(cyl(18 * Lm, 18 * Lm, 50 * Lm, 16), 'frame', 0, 0, 0, PI / 2);
-      k.add(SP([-6, 24, 14, 20, 28, 0, 14, -24, -6, -20], 40 * Lm, 2.5), 'light', 14 * Lm, 0, 0); k.add(B(6, 8, 10, 2), 'glow', 42 * Lm, 0, 0);
-      k.add(L8([[22, -4], [25, -22], [29, -44], [32, -64], [33, -76]], Lm), 'main', 0, 0, 0, 0, PI / 8, 0);
-      k.add(SP([0, 0, 12, -4, 14, -58, 0, -66], 40 * Lm, 2.5), 'light', 27 * Lm, -8, 0); k.add(B(28, 42, 42 * Lm, 4), 'dark', -22 * Lm, -30, 0);
-      k.add(cyl(13, 10, 22, 14), 'frame', -32 * Lm, -58, 0, 0, 0, 0.5); k.add(cyl(9, 9, 3, 14), 'glow', -38 * Lm, -67, 0, 0, 0, 0.5);
-      k.mirror(cyl(3, 3, 60, 8), 'chrome', -14 * Lm, -44, 18 * Lm);
+      k.add(drum(17 * Lm, 46 * Lm, 2.5, 18), 'frame'); k.add(drum(9 * Lm, 50 * Lm, 1.5, 12), 'chrome');
+      k.add(plate(30 * Lm, 48, 9, 9, 0.62, { curl: 24 * Lm }), 'light', 24 * Lm, 2, 0); k.add(plate(7 * Lm, 44, 7, 0, 1, { curl: 30 * Lm }), 'main', 30 * Lm, 2, 0); // knee cap wrapped round the joint, a ridge down its middle
+      ks(B(3, 6, 5, 1), 'glow', 26.5 * Lm, 2 - 11 * Lm, 9 * Lm, 0, 0, -0.45);
+      k.add(loft([[-4, 26 * Lm, 28 * Lm, -2, 0, 7], [-80, 30 * Lm, 32 * Lm, -2, 0, 8]]), 'frame');
+      k.add(loft([[-12, 32 * Lm, 34 * Lm, 3, 0, 10], [-30, 38 * Lm, 38 * Lm, 4, 0, [13, 10, 10, 13]], [-52, 44 * Lm, 42 * Lm, 5, 0, [15, 11, 11, 15]], [-70, 52 * Lm, 48 * Lm, 6, 0, [16, 12, 12, 16]], [-79, 48 * Lm, 46 * Lm, 6, 0, 12, 'b']], { cs: 2 }), 'main');
+      k.add(shield(28 * Lm, 60, 7, 6, 0.62, { curl: 120, lift: -11.4 }), 'light', 5 + 21 * Lm + 2, -46, 0, 0, 0, 0.18); // greave, pointed at the top
+      k.add(loft([[-18, 22 * Lm, 18 * Lm, -20 * Lm, 0, 6], [-28, 30 * Lm, 22 * Lm, -23 * Lm, 0, 9], [-44, 32 * Lm, 22 * Lm, -24 * Lm, 0, 10], [-62, 24 * Lm, 18 * Lm, -21 * Lm, 0, 7, 'b']], { cs: 2 }), 'dark'); // calf
+      k.add(loft([[-12, 20, 20], [-8, 24, 24, 0, 0, 0, 'b'], [4, 20, 20], [10, 14, 14]], { round: 14 }), 'frame', -32 * Lm, -58, 0, 0, 0, -0.5); k.add(cyl(8.5, 8.5, 2, 14), 'glow', -32 * Lm - 5, -67.2, 0, 0, 0, -0.5); // calf thruster
       k.into(kn);
+      // ankle and foot: an axle drum, the instep, a separate toe cap, a heel, ankle guards; the sole stays where it was
       const an = grp(kn, 'an' + nm, 0, -82, 0); k = new Kit(); grp(an, 'pb' + nm + '2', -30 * Lm, -6, side * 12 * Lm);
-      k.add(sph(17 * Lm, 14, 10), 'frame');
-      k.add(SP([-38, 0, 36, 0, 58, -8, 64, -24, -38, -24, -44, -12], 54 * Lm, 2.5), 'frame', 6, -2, 0);
-      k.add(SP([22, 4, 46, -1, 62, -10, 62, -18, 22, -18], 56 * Lm, 2.5), 'main', 6 * Lm, -2, 0);
-      k.add(B(24, 22, 44 * Lm, 3), 'dark', -30 * Lm, -12, 0); k.mirror(SP([-16, 10, 18, 10, 20, -14, -18, -16], 10, 2), 'main', 2, -4, 28 * Lm);
-      k.add(B(104 * Lm, 5, 56 * Lm, 1.5), 'black', 10, -27, 0);
+      k.add(drum(13 * Lm, 38 * Lm, 2, 16), 'frame');
+      k.add(loft([[-30 * Lm, 18, 44 * Lm, -12, 0, 5], [-18 * Lm, 26, 50 * Lm, -11, 0, 7], [20 * Lm, 24, 52 * Lm, -13, 0, 7], [36 * Lm, 18, 50 * Lm, -16, 0, 6, 'b']], { axis: 'x' }), 'main');
+      k.add(loft([[36 * Lm, 15, 50 * Lm, -20.5, 0, 5], [40 * Lm, 18, 52 * Lm, -20, 0, 6, 'b'], [50 * Lm, 17, 52 * Lm, -20.5, 0, 6], [54 * Lm, 13, 48 * Lm, -21.5, 0, 4, 'b']], { axis: 'x' }), 'light'); // two toe segments
+      k.add(loft([[52 * Lm, 11, 46 * Lm, -23, 0, 4], [55 * Lm, 14, 48 * Lm, -22.5, 0, 5, 'b'], [63 * Lm, 11, 46 * Lm, -24, 0, 4], [68 * Lm, 6, 40 * Lm, -25.5, 0, 2.5, 'b']], { axis: 'x' }), 'main');
+      k.add(loft([[-48 * Lm, 12, 38 * Lm, -21, 0, 4], [-44 * Lm, 16, 44 * Lm, -19, 0, 5, 'b'], [-28 * Lm, 20, 46 * Lm, -17, 0, 6]], { axis: 'x' }), 'dark');
+      k.add(B(116 * Lm, 5, 56 * Lm, 1.5), 'black', 9 * Lm, -27, 0);
+      for (const z of [-1, 1]) k.add(plate(30, 22, 6, 3, 0.8, { curl: 26 }), 'trim', -2, -8, z * (19 * Lm + 3), 0, -z * HP, 0);
       k.into(an);
     }
     shade(root);
@@ -371,6 +498,7 @@ var R3M = null;
     const fl = m.flashT > 0 ? 1 : 0; if (fl !== R.fl) { R.fl = fl; for (const mt of R.mats.all) { mt.emissive.setRGB(fl, fl * 0.85, fl * 0.7); mt.emissiveIntensity = fl ? 0.38 : 1; } if (!fl) { R.mats.accent.emissive.set(R.cols.accent); R.mats.accent.emissiveIntensity = 0.18; } }
     const dmg = m.maxHp ? clamp(1 - m.hp / m.maxHp, 0, 1) : 0; if (Math.abs(dmg - (R.dmg || 0)) > 0.01) { R.dmg = dmg; for (const mt of R.mats.armors) mt.userData.u.uDmg.value = dmg * 0.95; }
     if (m.hp < m.maxHp * 0.25) R.mats.glow.color.set(Math.random() < 0.15 ? '#111111' : R.cols.glow);
+    const wy = R.root.position.y - 50 * s; if (R.wetY !== wy) { R.wetY = wy; for (const mt of R.mats.armors) { mt.userData.u.uWetY.value = wy; mt.userData.u.uWetH.value = 160 * s; } } // wet, darker armour from the soles up to the knees
     // pistons follow the joints
     if (R.pistons.length) { R.root.updateMatrixWorld(true); const [A, Bv, D, UP] = R.pv; for (const P of R.pistons) { P.a.getWorldPosition(A); P.b.getWorldPosition(Bv); R.root.worldToLocal(A); R.root.worldToLocal(Bv); D.subVectors(Bv, A); const len = D.length() || 1; D.divideScalar(len);
       P.h.position.copy(A); P.h.quaternion.setFromUnitVectors(UP, D); P.h.scale.set(1, Math.min(P.L, len * 0.62), 1); P.r.position.copy(Bv); P.r.quaternion.setFromUnitVectors(UP, D.negate()); P.r.scale.set(1, len * 0.7, 1); } }

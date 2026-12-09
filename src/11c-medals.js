@@ -80,15 +80,15 @@ class MedalsScene {
     drawHangar(this.t); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H);
     txtGlow('MEDALS', W / 2, 62, 48, '#fff', '#ffd23a', 'center', FONT_D, 1, 8);
     txt(Medals.count() + ' / ' + MEDALS.length + ' EARNED', W / 2, 102, 14, '#ffd23a', 'center', FONT_M, 1, 4);
-    const cols = 3, cw = 400, ch = Math.min(86, Math.floor((H - 150) / Math.ceil(MEDALS.length / cols))), x0 = W / 2 - cols * cw / 2, y0 = 126;
+    const cols = 3, cw = 400, ch = Math.min(86, Math.floor((H - 168) / Math.ceil(MEDALS.length / cols))), tight = ch < 80, x0 = W / 2 - cols * cw / 2, y0 = 126;
     MEDALS.forEach((m, i) => {
       const cx = x0 + (i % cols) * cw, cy = y0 + Math.floor(i / cols) * (ch + 2), got = Medals.has(m.id);
       ctx.fillStyle = got ? 'rgba(40,34,10,0.75)' : 'rgba(10,14,20,0.7)'; ctx.fillRect(cx + 6, cy, cw - 12, ch - 6); ctx.strokeStyle = got ? 'rgba(255,210,58,0.7)' : 'rgba(120,140,160,0.25)'; ctx.lineWidth = 1.5; ctx.strokeRect(cx + 6.5, cy + 0.5, cw - 13, ch - 7);
-      drawMedal(cx + 42, cy + 48, 16, got);
-      txt(m.name, cx + 72, cy + 20, 17, got ? '#fff' : '#8d9aa8', 'left', FONT_D, 1, 1);
-      txt(m.desc, cx + 72, cy + 42, 11.5, got ? '#d8e2ec' : '#7d8a98', 'left', FONT_M);
-      if (m.stat && !got) { const v = Math.min(Medals.stat(m.stat), Math.min(m.need, m.stat === 'pk' ? BOSSES.length : m.need)), n = m.stat === 'pk' ? Math.min(m.need, BOSSES.length) : m.need; bar(cx + 72, cy + 58, 200, 6, v / n, null, '#ffd23a'); txt(v + ' / ' + n, cx + 282, cy + 61, 10, '#9ab', 'left', FONT_M); }
-      else if (m.rname) txt((got ? 'UNLOCKED: ' : 'REWARD: ') + m.rname, cx + 72, cy + 62, 10.5, got ? '#7ff' : '#6a7d90', 'left', FONT_M, 1, 1);
+      drawMedal(cx + 42, cy + (tight ? 40 : 48), tight ? 14 : 16, got); // tight: short rows once there are many medals
+      txt(m.name, cx + 72, cy + (tight ? 17 : 20), 17, got ? '#fff' : '#8d9aa8', 'left', FONT_D, 1, 1);
+      txt(m.desc, cx + 72, cy + (tight ? 36 : 42), 11.5, got ? '#d8e2ec' : '#7d8a98', 'left', FONT_M);
+      if (m.stat && !got) { const v = Math.min(Medals.stat(m.stat), Math.min(m.need, m.stat === 'pk' ? BOSSES.length : m.need)), n = m.stat === 'pk' ? Math.min(m.need, BOSSES.length) : m.need; bar(cx + 72, cy + (tight ? 49 : 58), 200, 6, v / n, null, '#ffd23a'); txt(v + ' / ' + n, cx + 282, cy + (tight ? 52 : 61), 10, '#9ab', 'left', FONT_M); }
+      else if (m.rname) txt((got ? 'UNLOCKED: ' : 'REWARD: ') + m.rname, cx + 72, cy + (tight ? 53 : 62), 10.5, got ? '#7ff' : '#6a7d90', 'left', FONT_M, 1, 1);
     });
     txt('PAINT REWARDS SHOW UP WHEN YOU PICK A ROBOT  ·  ENTER / ESC / CLICK TO GO BACK', W / 2, H - 22, 12, '#8ab', 'center', FONT_M, 1, 2);
   }

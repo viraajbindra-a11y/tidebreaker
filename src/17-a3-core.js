@@ -82,6 +82,17 @@ const FX3 = {
   embers(x, y, z, n, col = '#ff9a3a') { for (let i = 0; i < n; i++) sp3({ type: 'ember', x: x + rand(-20, 20), y: y + rand(-20, 20), z: z + rand(-20, 20), vx: rand(-80, 80), vy: rand(40, 200), vz: rand(-80, 80), g: 40, drag: 0.5, life: rand(0.6, 1.6), size: rand(1.5, 3.5), col }); },
   debris(x, y, z, n, col = '#3a3f48') { for (let i = 0; i < n; i++) sp3({ type: 'debris', x, y, z, vx: rand(-420, 420), vy: rand(200, 700), vz: rand(-420, 420), g: -1400, life: rand(0.7, 1.4), size: rand(4, 12), col, rot: rand(TAU), vr: rand(-12, 12) }); },
   puff(x, y, z, col, size = 10, life = 0.35) { sp3({ type: 'glow', x, y, z, life, size, col }); },
+  stomp(x, z, k = 1) { // a giant foot lands in the sea: a ring rolling out, a crown of spray, a low drift of mist (potato mode: the ring and a few drops)
+    const y = seaY3(x, z, World.t), pot = !!(R3 && R3.potato), n = Math.round((pot ? 4 : 11) * k);
+    FX3.ring(x, z, 100 * k, 'rgba(220,240,255,0.5)');
+    for (let i = 0; i < n; i++) { const a = rand(TAU), sp = rand(110, 300) * k; sp3({ type: 'drop', x: x + Math.cos(a) * 34 * k, y: y + 2, z: z + Math.sin(a) * 34 * k, vx: Math.cos(a) * sp, vy: rand(240, 520) * Math.sqrt(k), vz: Math.sin(a) * sp, g: -1500, life: rand(0.45, 0.85), size: rand(2, 4.8) }); }
+    if (!pot) for (let i = 0; i < 3; i++) { const a = rand(TAU); sp3({ type: 'smoke', x: x + Math.cos(a) * 44 * k, y: y + 8, z: z + Math.sin(a) * 44 * k, vx: Math.cos(a) * 55, vy: rand(16, 46), vz: Math.sin(a) * 55, life: rand(0.6, 1.05), size: rand(15, 26) * k, grow: 38 * k, col: 'rgba(214,230,244,0.4)' }); }
+  },
+  spray(x, z, dx, dz, k = 1) { // a fist or a foot tearing out of the surface: a fan of sea thrown up and forward
+    const y = seaY3(x, z, World.t), n = Math.round((R3 && R3.potato ? 5 : 14) * k);
+    for (let i = 0; i < n; i++) { const sp = rand(140, 420) * k; sp3({ type: 'drop', x: x + rand(-25, 25), y: y + rand(0, 8), z: z + rand(-25, 25), vx: dx * sp + rand(-90, 90), vy: rand(380, 820) * Math.sqrt(k), vz: dz * sp + rand(-90, 90), g: -1500, life: rand(0.5, 0.95), size: rand(2.5, 6) }); }
+    FX3.ring(x, z, 70 * k, 'rgba(220,240,255,0.45)');
+  },
   breath(x, y, z, dx, dz, n = 3) { for (let i = 0; i < n; i++) sp3({ type: 'smoke', x: x + rand(-10, 10), y: y + rand(-10, 10), z: z + rand(-10, 10), vx: dx * rand(90, 170) + rand(-20, 20), vy: rand(10, 50), vz: dz * rand(90, 170) + rand(-20, 20), life: rand(1.2, 2), size: rand(14, 24), grow: 46, col: 'rgba(205,215,228,0.32)' }); }, // steaming monster breath
 };
 function updateP3(dt) {

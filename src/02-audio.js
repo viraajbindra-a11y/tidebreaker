@@ -37,6 +37,11 @@ const Sound = {
     this.env(g, t, a, vol, dur); s.connect(f); f.connect(g); g.connect(dest || this.sfx);
     s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05); return s;
   },
+  fosc(type, f0, f1, t, dur, vol, ftype, ff, q = 1, a = 0.01) { // one oscillator through one filter (motors, servos, creaks)
+    const ac = this.ac, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+    f.type = ftype; f.frequency.value = ff; f.Q.value = q; this.env(g, t, a, vol, dur); o.connect(f); f.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + dur + 0.05); return o;
+  },
   startAmbience() {
     const ac = this.ac;
     const rain = ac.createBufferSource(); rain.buffer = this.noiseBuf; rain.loop = true;
@@ -113,6 +118,37 @@ const SFX = {
   grab(t) { Sound.noise(t, 0.4, 0.3, 'lowpass', 900, 200, 1); SFX.clang(t, 0.6); },
   hiss(t) { Sound.noise(t, 0.45, 0.05, 'highpass', 3500, 5200, 0.7, null, 0.02); },                       // hydraulics venting
   thud(t, k = 1) { Sound.osc('sine', 46, 22, t, 0.7, 0.75 * k); Sound.noise(t, 0.5, 0.22 * k, 'lowpass', 420, 70, 0.8); }, // a monster's footfall
+  growl(t, p = 1) { // a short throaty snarl as a monster winds up: detuned saws rattled by a fast wobble, through the roar's distortion
+    const ac = Sound.ac, dur = 0.6, base = 70 * p, sh = ac.createWaveShaper(), bp = ac.createBiquadFilter(), g = ac.createGain();
+    sh.curve = Sound.distCurve; bp.type = 'bandpass'; bp.Q.value = 1.3; bp.frequency.setValueAtTime(300 * p, t); bp.frequency.linearRampToValueAtTime(700 * p, t + dur * 0.35); bp.frequency.linearRampToValueAtTime(260, t + dur);
+    Sound.env(g, t, 0.07, 0.42, dur); sh.connect(bp); bp.connect(g); g.connect(Sound.sfx);
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.type = 'square'; lfo.frequency.value = rand(18, 26); lg.gain.value = base * 0.16; lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.05);
+    for (const det of [1, 1.018, 0.5]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(base * det * 0.9, t); o.frequency.linearRampToValueAtTime(base * det * 1.2, t + dur * 0.3); o.frequency.linearRampToValueAtTime(base * det * 0.8, t + dur); lg.connect(o.frequency); o.connect(sh); o.start(t); o.stop(t + dur + 0.05); }
+    Sound.noise(t, dur, 0.12, 'bandpass', 520 * p, 300, 1.4, null, 0.05);
+  },
   glass(t) { for (let i = 0; i < 8; i++) Sound.osc('triangle', rand(2400, 5200), rand(1800, 3000), t + i * 0.015, 0.25, 0.05); Sound.noise(t, 0.4, 0.32, 'highpass', 2500, 1200, 0.8); },
   heartbeat(t) { Sound.osc('sine', 62, 40, t, 0.14, 0.42); Sound.osc('sine', 56, 38, t + 0.21, 0.17, 0.34); },
+  // ---- a giant robot's weight (3D fights) ----
+  stomp(t, k = 1, side = 1) { // a footfall: a sub-bass thud through the hull, the ankle clunking as it takes the load, a slap of sea, sometimes the frame creaking
+    const kk = Math.min(1.5, k), r = (side > 0 ? 1 : 0.93) * rand(0.96, 1.04);
+    Sound.osc('sine', 64 * r, 26, t, 0.5 + 0.15 * kk, 0.45 * kk);                                          // the thud you feel
+    Sound.osc('triangle', 128 * r, 52, t, 0.17, 0.15 * kk);                                                 // the part small speakers can play
+    Sound.noise(t, 0.38, 0.15 * kk, 'lowpass', 560, 70, 0.9);                                               // rumble
+    Sound.noise(t + 0.012, 0.22, 0.05 * kk, 'bandpass', 1300, 520, 1.1);                                  // sea slapping round the shin
+    for (const f of [176, 268, 403]) Sound.osc('triangle', f * r, f * 0.92, t + 0.035, 0.16, 0.02 * kk); // the ankle joint clunking home
+    if (chance(0.12 + 0.18 * kk)) SFX.creak(t + rand(0.06, 0.14), 0.7 * kk);
+  },
+  creak(t, k = 1) { // metal groaning under load: a sawtooth rasped by a fast square wobble (stick-slip), through a narrow band
+    const ac = Sound.ac, dur = rand(0.24, 0.4), f0 = rand(140, 220), o = Sound.fosc('sawtooth', f0, f0 * rand(0.7, 0.86), t, dur, 0.28 * k, 'bandpass', rand(1200, 1900), 6, 0.05);
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.type = 'square'; lfo.frequency.value = rand(22, 36); lg.gain.value = f0 * 0.14; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.05);
+  },
+  turn(t, k = 1, amt = 1) { // big servos slewing the frame round: a motor whine winding up, gear chatter under it (heavier frames growl lower)
+    const f = (95 + 45 * amt) / Math.sqrt(k); Sound.fosc('sawtooth', f, f * 1.45, t, 0.42, 0.075 * Math.min(1.3, k), 'lowpass', 900, 2, 0.08);
+    Sound.noise(t, 0.38, 0.03 * k, 'bandpass', 2400, 3200, 3, null, 0.06);
+  },
+  windup(t, k = 1) { // hydraulics loading a punch: a hiss of pressure, a servo spinning up, then a clunk as the arm locks back
+    Sound.noise(t, 0.17, 0.09 * k, 'bandpass', 650, 1900, 1.3, null, 0.02);
+    Sound.fosc('sawtooth', 105, 200, t, 0.15, 0.05 * k, 'lowpass', 1300, 1.5, 0.02);
+    Sound.osc('sine', 170, 78, t + 0.09, 0.08, 0.16 * k); Sound.noise(t + 0.09, 0.05, 0.08 * k, 'lowpass', 1400, 400, 0.8);
+  },
 };

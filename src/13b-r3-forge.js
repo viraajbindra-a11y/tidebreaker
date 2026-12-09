@@ -18,36 +18,41 @@ var FORGE = null;
   function fbm(L, u, v) { let s = 0, a = 0.5, n = 0; for (const o of L) { s += vnoise(o.t, o.P, u * o.P, v * o.P) * a; n += a; a *= 0.5; } return s / n; }
   function toTex(c) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = R3 && R3.r ? Math.min(8, R3.r.capabilities.getMaxAnisotropy()) : 1; return t; }
   // ---------- armour panels: R = height (seams are grooves), G = grime (1 clean), B = scratches ----------
+  // Many small, uneven plates with thin shallow seams (fine surface detail, never big squares). Plates sit at slightly
+  // different heights; some carry rivet rows, vent slots or a little bolted hatch.
   let PANEL = null;
   function panelTex() {
     if (PANEL) return PANEL;
     const S = 512, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
-    const ch = mk(), cw = mk(), hg = ch.getContext('2d'), wg = cw.getContext('2d'), r = mulberry32(4242);
-    hg.fillStyle = 'rgb(205,205,205)'; hg.fillRect(0, 0, S, S); wg.fillStyle = '#000'; wg.fillRect(0, 0, S, S);
+    const ch = mk(), cw = mk(), hg = ch.getContext('2d'), wg = cw.getContext('2d'), r = mulberry32(4242), grey = v => { v = Math.round(clamp(v, 0, 255)); return 'rgb(' + v + ',' + v + ',' + v + ')'; };
+    hg.fillStyle = grey(200); hg.fillRect(0, 0, S, S); wg.fillStyle = '#000'; wg.fillRect(0, 0, S, S);
     const wrap9 = fn => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) fn(ox, oy); };
     const rects = [];
     (function split(x, y, w, h, depth) {
-      if (depth > 3 || (w < 130 && h < 130) || (depth > 1 && r() < 0.25)) { rects.push([x, y, w, h]); return; }
-      if (w > h ? r() < 0.8 : r() < 0.2) { const k = Math.round(w * (0.3 + r() * 0.4)); split(x, y, k, h, depth + 1); split(x + k, y, w - k, h, depth + 1); }
-      else { const k = Math.round(h * (0.3 + r() * 0.4)); split(x, y, w, k, depth + 1); split(x, y + k, w, h - k, depth + 1); }
+      if (depth > 5 || (w < 76 && h < 76) || w < 30 || h < 30 || (depth > 2 && r() < 0.16)) { rects.push([x, y, w, h]); return; }
+      const v = w > h * 1.25 ? r() < 0.85 : h > w * 1.25 ? r() < 0.15 : r() < 0.5;
+      if (v) { const k = Math.round(w * (0.28 + r() * 0.44)); split(x, y, k, h, depth + 1); split(x + k, y, w - k, h, depth + 1); }
+      else { const k = Math.round(h * (0.28 + r() * 0.44)); split(x, y, w, k, depth + 1); split(x, y + k, w, h - k, depth + 1); }
     })(0, 0, S, S, 0);
     for (const [x, y, w, h] of rects) {
-      const kind = r(), sc = []; for (let k = 0; k < 3; k++) sc.push([r(), r() < 0.5, rand(-26, 26), rand(-5, 5), r() < 0.5]);
+      const lift = 200 + (r() - 0.5) * 18, kind = r(), hx = r(), hy = r(), sc = []; for (let k = 0; k < 2; k++) sc.push([r(), r() < 0.5, rand(-16, 16), rand(-4, 4), r() < 0.45]);
       wrap9((ox, oy) => {
         const X = x + ox, Y = y + oy;
-        if (kind < 0.16 && w > 90 && h > 90) { hg.fillStyle = 'rgb(182,182,182)'; hg.fillRect(X + 16, Y + 16, w - 32, h - 32); hg.strokeStyle = 'rgb(110,110,110)'; hg.lineWidth = 1.6; hg.strokeRect(X + 16, Y + 16, w - 32, h - 32); }
-        if (kind > 0.16 && kind < 0.24 && w > 70) { hg.fillStyle = 'rgb(90,90,90)'; for (let k = 0; k < 4; k++) hg.fillRect(X + w * 0.3, Y + h * 0.3 + k * Math.min(9, h * 0.08), w * 0.4, 2.5); }
-        if (kind > 0.24 && kind < 0.4) { hg.fillStyle = 'rgb(240,240,240)'; const n = Math.max(2, Math.floor(w / 40)); for (let k = 0; k < n; k++) { const cx = X + 10 + k * (w - 20) / (n - 1); hg.beginPath(); hg.arc(cx, Y + 8, 2.2, 0, TAU); hg.fill(); } }
-        hg.strokeStyle = 'rgb(70,70,70)'; hg.lineWidth = 2.2; hg.strokeRect(X + 0.5, Y + 0.5, w, h);
-        wg.strokeStyle = 'rgba(255,255,255,0.55)'; wg.lineWidth = 1;
-        for (const [u, top, dx, dy, on] of sc) { if (!on) continue; const ex = X + u * w, ey = top ? Y + 3 : Y + h - 3; wg.beginPath(); wg.moveTo(ex, ey); wg.lineTo(ex + dx, ey + dy); wg.stroke(); }
+        hg.fillStyle = grey(lift); hg.fillRect(X, Y, w, h);
+        if (kind < 0.12 && w > 44 && h > 30) { hg.fillStyle = grey(lift - 70); const n = Math.min(6, Math.floor(h / 10)); for (let k = 0; k < n; k++) hg.fillRect(X + w * 0.24, Y + h * 0.24 + k * 5, w * 0.52, 1.6); }
+        else if (kind < 0.34) { hg.fillStyle = grey(lift + 36); const n = Math.max(2, Math.floor(w / 16)); for (let k = 0; k < n; k++) { const cx = X + 6 + k * (w - 12) / (n - 1); hg.beginPath(); hg.arc(cx, Y + 5, 1.3, 0, TAU); hg.fill(); if (kind < 0.2) { hg.beginPath(); hg.arc(cx, Y + h - 5, 1.3, 0, TAU); hg.fill(); } } }
+        else if (kind < 0.44 && w > 40 && h > 40) { const qw = Math.min(28, w * 0.4), qh = Math.min(22, h * 0.4), px = X + 6 + hx * (w - qw - 12), py = Y + 6 + hy * (h - qh - 12); hg.strokeStyle = grey(lift - 50); hg.lineWidth = 0.9; hg.strokeRect(px + 0.5, py + 0.5, qw, qh); hg.fillStyle = grey(lift + 30); for (const [qx, qy] of [[px + 3, py + 3], [px + qw - 2, py + 3], [px + 3, py + qh - 2], [px + qw - 2, py + qh - 2]]) { hg.beginPath(); hg.arc(qx, qy, 1, 0, TAU); hg.fill(); } }
+        hg.strokeStyle = grey(lift - 72); hg.lineWidth = 1.1; hg.strokeRect(X + 0.5, Y + 0.5, w - 1, h - 1);
+        hg.strokeStyle = grey(lift + 16); hg.lineWidth = 0.8; hg.beginPath(); hg.moveTo(X + 2, Y + h - 2); hg.lineTo(X + 2, Y + 2); hg.lineTo(X + w - 2, Y + 2); hg.stroke(); // a faint raised lip
+        wg.strokeStyle = 'rgba(255,255,255,0.5)'; wg.lineWidth = 0.8;
+        for (const [u, top, dx, dy, on] of sc) { if (!on) continue; const ex = X + u * w, ey = top ? Y + 2 : Y + h - 2; wg.beginPath(); wg.moveTo(ex, ey); wg.lineTo(ex + dx, ey + dy); wg.stroke(); }
       });
     }
-    for (let i = 0; i < 160; i++) { const x = r() * S, y = r() * S, a = r() * TAU, L = 6 + r() * 34, al = 0.25 + r() * 0.45, lw = r() < 0.8 ? 1 : 1.8; wrap9((ox, oy) => { wg.strokeStyle = 'rgba(255,255,255,' + al + ')'; wg.lineWidth = lw; wg.beginPath(); wg.moveTo(x + ox, y + oy); wg.lineTo(x + ox + Math.cos(a) * L, y + oy + Math.sin(a) * L); wg.stroke(); }); }
+    for (let i = 0; i < 240; i++) { const x = r() * S, y = r() * S, a = r() * TAU, L = 4 + r() * 22, al = 0.2 + r() * 0.4, lw = r() < 0.85 ? 0.8 : 1.4; wrap9((ox, oy) => { wg.strokeStyle = 'rgba(255,255,255,' + al + ')'; wg.lineWidth = lw; wg.beginPath(); wg.moveTo(x + ox, y + oy); wg.lineTo(x + ox + Math.cos(a) * L, y + oy + Math.sin(a) * L); wg.stroke(); }); }
     const H = hg.getImageData(0, 0, S, S).data, Wd = wg.getImageData(0, 0, S, S).data, out = mk(), og = out.getContext('2d'), img = og.createImageData(S, S), o = img.data;
     const G = fbmTab(4, 5, 77);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const i = (y * S + x) * 4, h = H[i] / 255, gr = fbm(G, x / S, y / S), dirt = clamp(1 - Math.pow(clamp((gr - 0.38) * 1.9, 0, 1), 1.6) * 0.55 - (h < 0.4 ? 0.18 : 0), 0, 1);
+      const i = (y * S + x) * 4, h = H[i] / 255, gr = fbm(G, x / S, y / S), dirt = clamp(1 - Math.pow(clamp((gr - 0.38) * 1.9, 0, 1), 1.6) * 0.5 - (h < 0.62 ? 0.16 : 0), 0, 1);
       o[i] = H[i]; o[i + 1] = Math.round(dirt * 255); o[i + 2] = Wd[i]; o[i + 3] = 255;
     }
     og.putImageData(img, 0, 0); PANEL = toTex(out); return PANEL;
@@ -80,18 +85,24 @@ var FORGE = null;
   `;
   const VERT = s => s.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;\n#ifdef USE_REST\nattribute vec3 aRest;\n#endif')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_REST\nvOP = aRest; vON = normalize(vec3(0.0, aRest.y, aRest.z) + vec3(0.0001));\n#else\nvOP = position; vON = normal;\n#endif');
-  function ARMOR_HOOK(sh) { // painted armour: seams, rivets, grime, scratched edges, battle damage
-    Object.assign(sh.uniforms, this.userData.u); sh.vertexShader = VERT(sh.vertexShader);
+  const AVERT = s => VERT(s).replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <project_vertex>', '#include <project_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;'); // + world height (armour only)
+  function ARMOR_HOOK(sh) { // painted armour: fine seams, rivets, grime, scratches, bright worn metal on sharp edges, a wet sheen low down, battle damage
+    Object.assign(sh.uniforms, this.userData.u); sh.vertexShader = AVERT(sh.vertexShader);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + TRI + 'uniform float uBump, uWear, uGrime, uDmg;')
+      .replace('#include <common>', '#include <common>\n' + TRI + 'uniform float uBump, uWear, uGrime, uDmg, uEdge, uWetY, uWetH, uWet; varying float vWY;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec4 tpx = triTex(vOP, vON); float tph = tpx.r;
         float burn = smoothstep(0.95 - uDmg * 0.75, 1.05 - uDmg * 0.6, (1.0 - tpx.g) * 0.6 + hash13(floor(vOP * 0.05)) * 0.55);
-        diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.2, 0.7, tph)) * mix(1.0, 0.5 + 0.5 * tpx.g, uGrime);
+        float curv = length(fwidth(vNormal)) / max(length(fwidth(vViewPosition)), 1e-3);
+        float edge = clamp(smoothstep(0.05, 0.22, curv) * uEdge * (0.4 + 0.6 * smoothstep(0.35, 0.8, tpx.g * 0.75 + tpx.b * 0.6)), 0.0, 1.0) * 0.8 * (1.0 - burn);
+        float wet = (1.0 - smoothstep(uWetY, uWetY + uWetH, vWY)) * uWet;
+        diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.32, 0.74, tph)) * mix(1.0, 0.55 + 0.45 * tpx.g, uGrime) * (1.0 - 0.28 * wet);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.62, 0.64), tpx.b * uWear);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.87, 0.88), edge);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.045, 0.04), burn * 0.85);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + (1.0 - tpx.g) * 0.3 * uGrime - tpx.b * uWear * 0.25 + burn * 0.4, 0.04, 1.0); metalnessFactor = mix(metalnessFactor, 0.95, tpx.b * uWear * 0.8);`)
+        roughnessFactor = clamp(roughnessFactor + (1.0 - tpx.g) * 0.3 * uGrime - tpx.b * uWear * 0.25 + burn * 0.4, 0.04, 1.0); metalnessFactor = mix(metalnessFactor, 0.95, tpx.b * uWear * 0.8);
+        metalnessFactor = mix(metalnessFactor, 0.4, edge); roughnessFactor = mix(roughnessFactor, 0.32, edge); roughnessFactor = mix(roughnessFactor, 0.15, wet * 0.7);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpN(-vViewPosition, normal, tph, uBump);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.36, 0.08) * burn * smoothstep(0.35, 0.05, tph) * uDmg * 1.6;');
   }
@@ -114,8 +125,9 @@ var FORGE = null;
   function hooked(m, hook, key, u, rest) { m.userData.u = u; m.onBeforeCompile = hook; m.customProgramCacheKey = () => key + (rest ? '-rest' : ''); if (rest) m.defines = { USE_REST: '' }; m.extensions = { derivatives: true }; if (R3 && R3.parkHooks) R3.parkHooks(m); return m; }
   function armor(col, o = {}) {
     const c = new THREE.Color(col), lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; if (lum > 0.62) c.multiplyScalar(0.62 / lum * 0.35 + 0.65); // whites stay white without blowing out
-    const m = new THREE.MeshStandardMaterial({ color: c, metalness: o.metal ?? 0.32, roughness: o.rough ?? 0.5, envMapIntensity: o.env ?? 1.1 });
-    return hooked(m, ARMOR_HOOK, 'tb-armor', { uTex: { value: panelTex() }, uTS: { value: 1 / (o.ts || 260) }, uBump: { value: o.bump ?? 0.8 }, uWear: { value: o.wear ?? 0.5 }, uGrime: { value: o.grime ?? 1 }, uDmg: { value: 0 } });
+    const m = new THREE.MeshStandardMaterial({ color: c, metalness: o.metal ?? (lum > 0.55 ? 0.2 : 0.32), roughness: o.rough ?? 0.5, envMapIntensity: o.env ?? 1.1 }); // pale paints less metallic so white armour reads white, not grey
+    return hooked(m, ARMOR_HOOK, 'tb-armor', { uTex: { value: panelTex() }, uTS: { value: 1 / (o.ts || 230) }, uBump: { value: o.bump ?? 0.7 }, uWear: { value: o.wear ?? 0.5 }, uGrime: { value: o.grime ?? 1 }, uDmg: { value: 0 },
+      uEdge: { value: o.edge ?? 1 }, uWet: { value: o.wet ?? 1 }, uWetY: { value: -1e5 }, uWetH: { value: 150 } }); // uWetY/uWetH: world height where the wet sheen starts fading out (set per frame by the owner)
   }
   function skin(col, o = {}) {
     const m = new THREE.MeshStandardMaterial({ color: col, metalness: 0.04, roughness: o.rough ?? 0.6, envMapIntensity: o.env ?? 0.8 });

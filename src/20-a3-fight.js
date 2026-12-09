@@ -28,7 +28,7 @@ function makeProp3(kind, angDeg, dist, rot) { const a = angDeg * Math.PI / 180; 
 function makeItem3(kind, x, z, yaw) { return Object.assign(makeItem(kind, x), { z, yaw: yaw === undefined ? rand(TAU) : yaw, y: 0 }); }
 function newFight(stage, retry) { return (R3 && R3.on && typeof Fight3 !== 'undefined') ? new Fight3(stage, retry) : new Fight(stage, retry); }
 // the finale's second monster (hard mode or co-op): the same partner on every retry of this run
-function finalePartner() { const n = BOSSES.length - 1; if (!(Run.partner >= 0 && Run.partner < n)) { Run.partner = Math.floor(rand(n)); if (Run.persist) Run.persist(); } return Run.partner; }
+function finalePartner() { const n = ACT2_START - 1; if (!(Run.partner >= 0 && Run.partner < n)) { Run.partner = Math.floor(rand(n)); if (Run.persist) Run.persist(); } return Run.partner; }
 
 // ---------- a robot brain: steps out of red zones, blocks yellow ones, dashes through shockwaves, circles and punches ----------
 // returns { w: Set of actions, mv: wanted world direction or null, cy: the camera yaw the move is relative to }
@@ -127,7 +127,7 @@ class Fight3 extends Fight {
     if (n > 1) for (const Q of this.kaijus) Q.maxHp = Q.hp = Math.round(Q.maxHp * (1 + 0.55 * (n - 1))); // more robots, tougher monsters
     this.kaiju = K;
   }
-  wantsDouble() { if (Run.mode === 'net') return !!Run.netDouble; return Run.mode === 'story' && this.stage === BOSSES.length - 1 && (Run.diff === 'legend' || !!Run.coop); }
+  wantsDouble() { if (Run.mode === 'net') return !!Run.netDouble; return Run.mode === 'story' && this.stage === ACT2_START - 1 && (Run.diff === 'legend' || !!Run.coop); }
   partnerIdx() { if (Run.mode === 'net') return Run.netPartner >= 0 ? Run.netPartner : (this.stage + 2) % BOSSES.length; return finalePartner(); }
   foesOf(e) { return e.team === 'mech' ? this.kaijus.filter(kaijuLive) : this.mechs.filter(mechLive); }
   focusK() { const M = this.mech, T = M && M.tgt(); if (T) return T; return this.kaijus.find(kaijuLive) || this.kaijus.find(k => k.state !== 'dead') || this.kaijus[0]; }

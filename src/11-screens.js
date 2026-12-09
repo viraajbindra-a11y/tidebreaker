@@ -29,7 +29,7 @@ const Run = {
     if (!Save.data.seenIntro) { Save.data.seenIntro = true; Save.save(); setScene(new StoryScene(() => setScene(new BriefingScene()))); } else setScene(new BriefingScene());
   },
   beginTraining(mech) { Object.assign(this, { mode: 'training', coop: false, mech, diff: 'rookie', pilot: Save.data.name || 'ROOKIE', stage: 0, ups: [], time: 0, score: 0, grades: [], roster: null }); this.rebuild(); setScene(newFight(0)); },
-  isDoubleFinale() { return this.mode === 'story' && this.stage === BOSSES.length - 1 && (this.diff === 'legend' || !!this.coop); },
+  isDoubleFinale() { return this.mode === 'story' && this.stage === ACT2_START - 1 && (this.diff === 'legend' || !!this.coop); },
   beginRush(mech, diff, pilot) { Object.assign(this, { mode: 'rush', coop: false, roster: null, mech, diff, pilot, stage: 0, wave: 1, ups: [], time: 0, score: 0, grades: [], hullFrac: 1, lastBoss: -1 }); this.rebuild(); this.stage = this.pickBoss(); setScene(newFight(this.stage)); },
   pickBoss() { const w = this.wave, pool = w <= 2 ? [0, 1] : w <= 4 ? [0, 1, 2, 3] : w <= 6 ? [0, 1, 2, 3, 4] : BOSSES.map((b, i) => i); let k = pick(pool); if (k === this.lastBoss) k = pool[(pool.indexOf(k) + 1) % pool.length]; this.lastBoss = k; return k; },
   rebuild() { const m = { dmg: 1, hull: 1, regen: 1, sync: 1, dashCd: 1, cost: 1, heal: 0, shock: 0, armor: 1, rocket: 1 }; for (const id of this.ups) { const u = UPGRADES.find(u => u.id === id); if (u) u.apply(m); } this.mods = m; },
@@ -44,9 +44,13 @@ const Run = {
       Save.save(); this.stage = this.pickBoss();
       setScene((this.wave - 1) % 2 === 0 ? new HangarScene() : newFight(this.stage)); return;
     }
-    if (this.stage >= BOSSES.length - 1) {
+    if (this.stage >= BOSSES.length - 1) { // the end of Act II (AFTERSHOCK): the deep is quiet
+      Save.data.run = null; Save.data.clears2 = (Save.data.clears2 || 0) + 1; Medals.give('aftershock'); this.newUnlocks = []; Save.save(); setScene(new AftershockCredits());
+    } else if (this.stage === ACT2_START - 1) { // the end of Act I: the Rift is sealed (and Act II opens, ready to CONTINUE from the title screen)
       Save.data.run = null; Save.data.clears = (Save.data.clears || 0) + 1; Medals.give('story'); if (this.diff === 'legend') Medals.give('legend'); const key = this.diff; const best = Save.data.best[key]; if (!best || this.score > best.score) Save.data.best[key] = { score: this.score, time: this.time, mech: this.mech };
       this.newUnlocks = []; if (!isUnlocked('solaris')) { unlockItem('solaris'); this.newUnlocks.push('SECRET MECH: SOLARIS'); } if (!isUnlocked('gold')) { unlockItem('gold'); this.newUnlocks.push('GOLD LEAF PAINT'); }
+      if (!Save.data.act2) { Save.data.act2 = 1; this.newUnlocks.push('ACT II: AFTERSHOCK'); }
+      Save.data.run = { coop: !!this.coop, mech: this.mech, diff: this.diff, pilot: this.pilot, stage: ACT2_START, ups: this.ups, time: 0, score: 0, grades: [], partner: -1 };
       Save.save(); setScene(STORY3.cinematic() ? new CreditsScene() : new EndingScene());
     } else { this.stage++; this.persist(); setScene(STORY3.cinematic() ? new InterludeScene(STORY3.interlude(this.stage - 1)) : new HangarScene()); }
   },
@@ -74,13 +78,18 @@ function drawHangar(t) {
   ctx.restore();
   for (const x of [120, W - 120]) { ctx.fillStyle = '#0e141c'; ctx.fillRect(x - 24, 60, 48, GROUND - 60); ctx.fillStyle = '#1a2430'; for (let y = 80; y < GROUND; y += 40) ctx.fillRect(x - 24, y, 48, 6); if (Math.sin(t * 3 + x) > 0) { ctx.fillStyle = '#ff3b3b'; ctx.fillRect(x - 4, 70, 8, 8); } }
 }
+// camera shake (MORE OPTIONS): FULL / REDUCED / OFF. The 3D camera and the cockpit scale every shake, footfall bob and sway by it;
+// Save.data.shake (read by Cam.shake) stays on unless it is OFF. Older saves that had shake switched off start at OFF.
+const SHAKE_NAMES = ['OFF', 'REDUCED', 'FULL'];
+function shakeLv() { const d = Save.data; return d.shakeLv === undefined ? (d.shake === false ? 0 : 2) : d.shakeLv; }
+function cycleShake() { const l = (shakeLv() + 2) % 3; Save.data.shakeLv = l; Save.data.shake = l > 0; Save.save(); }
 // ---------------- TITLE ----------------
 class TitleScene {
   enter() { World.init('harbor'); Cam.x = 1100; Cam.z = 1; Cam.trauma = 0; Music.play('title'); this.sel = 0; this.t = 0; this.m = dummyMech('aegis', 760); this.help = false; this.more = false; this.items(); }
   items() {
     this.opts = [];
-    if (this.more) { this.opts.push([() => 'GAME STYLE: ' + (R3 && R3.on ? 'FULL 3D' : 'CLASSIC 2D') + (R3 ? '' : '  (3D NEEDS INTERNET)'), () => { if (!R3) return; if (R3.on) { R3.on = false; document.body.classList.remove('r3'); Save.data.gfx = '2d'; } else { Save.data.gfx = '3d'; if (!R3.r) R3.init(); else { R3.on = true; document.body.classList.add('r3'); resize(); R3.setEnv(World.envName); } } Save.save(); }], [() => 'MUSIC: ' + (Save.data.music ? 'ON' : 'OFF'), () => { Save.data.music = !Save.data.music; Save.save(); Sound.applyVolume(); }], [() => 'SCREEN SHAKE: ' + (Save.data.shake ? 'ON' : 'OFF'), () => { Save.data.shake = !Save.data.shake; Save.save(); }], [() => 'GRAPHICS: ' + gfxName(), () => cycleGfx()], [() => 'CAMERA: ' + (Save.data.cockpit ? 'COCKPIT VIEW' : 'CHASE VIEW') + '  (V)', () => { Save.data.cockpit = !Save.data.cockpit; Save.save(); }], ['HOW TO PLAY', () => { this.more = false; this.help = true; this.items(); }], [() => 'SOUND: ' + (Save.data.mute ? 'OFF' : 'ON') + '   (M)', () => { Save.data.mute = !Save.data.mute; Save.save(); Sound.applyVolume(); }], ['WATCH THE INTRO', () => setScene(new StoryScene(() => setScene(new TitleScene())))], ['BACK', () => { this.more = false; this.sel = 0; this.items(); }]); return; }
-    if (Save.data.run) this.opts.push(['CONTINUE STORY — CHAPTER ' + (Save.data.run.stage + 1) + '/' + BOSSES.length, () => Run.resume()]);
+    if (this.more) { this.opts.push([() => 'GAME STYLE: ' + (R3 && R3.on ? 'FULL 3D' : 'CLASSIC 2D') + (R3 ? '' : '  (3D NEEDS INTERNET)'), () => { if (!R3) return; if (R3.on) { R3.on = false; document.body.classList.remove('r3'); Save.data.gfx = '2d'; } else { Save.data.gfx = '3d'; if (!R3.r) R3.init(); else { R3.on = true; document.body.classList.add('r3'); resize(); R3.setEnv(World.envName); } } Save.save(); }], [() => 'MUSIC: ' + (Save.data.music ? 'ON' : 'OFF'), () => { Save.data.music = !Save.data.music; Save.save(); Sound.applyVolume(); }], [() => 'SCREEN SHAKE: ' + SHAKE_NAMES[shakeLv()], () => cycleShake()], [() => 'GRAPHICS: ' + gfxName(), () => cycleGfx()], [() => 'CAMERA: ' + (Save.data.cockpit ? 'COCKPIT VIEW' : 'CHASE VIEW') + '  (V)', () => { Save.data.cockpit = !Save.data.cockpit; Save.save(); }], ['HOW TO PLAY', () => { this.more = false; this.help = true; this.items(); }], [() => 'SOUND: ' + (Save.data.mute ? 'OFF' : 'ON') + '   (M)', () => { Save.data.mute = !Save.data.mute; Save.save(); Sound.applyVolume(); }], ['WATCH THE INTRO', () => setScene(new StoryScene(() => setScene(new TitleScene())))], ['BACK', () => { this.more = false; this.sel = 0; this.items(); }]); return; }
+    if (Save.data.run) { const a2 = Save.data.run.stage >= ACT2_START; this.opts.push([(a2 ? 'CONTINUE ACT II' : 'CONTINUE STORY') + ' — CHAPTER ' + (Save.data.run.stage + 1) + '/' + (a2 ? BOSSES.length : ACT2_START), () => Run.resume()]); }
     this.opts.push(['STORY MODE', () => { Run.startStage = 0; setScene(new SelectScene('story')); }]);
     if (Save.data.clears || (Save.data.storyMax || 0) > 0) this.opts.push(['CHAPTER SELECT', () => setScene(new ChapterSelectScene())]);
     this.opts.push( ['CO-OP DRIFT  (2 PILOTS)', () => { Run.startStage = 0; setScene(new SelectScene('coop')); }], ['CITY SANDBOX  (ROBOT OR MONSTER)', () => setScene(new RoamPickScene())], ['ONLINE  (PLAY WITH FRIENDS)', () => setScene(new OnlineScene())], ['RIFT RUSH  (ENDLESS)', () => setScene(new SelectScene('rush'))], ['MECH FORGE  (BUILD YOUR OWN)', () => setScene(new ForgeScene())], ['TRAINING  (PRACTICE MOVES)', () => setScene(new SelectScene('training'))], [() => 'MEDALS  (' + Medals.count() + ' / ' + MEDALS.length + ')', () => setScene(new MedalsScene())], ['MORE OPTIONS', () => { this.more = true; this.sel = 0; this.items(); }]);
@@ -207,7 +216,7 @@ class BriefingScene {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const sy = 160 + ((this.t * 160) % 470); ctx.fillStyle = 'rgba(90,220,255,0.12)'; ctx.fillRect(W * 0.45, sy, W * 0.52, 6); ctx.restore();
     ctx.strokeStyle = 'rgba(90,220,255,0.5)'; ctx.beginPath(); ctx.ellipse(W * 0.7, 612, 260, 30, 0, 0, TAU); ctx.stroke();
     }
-    txt('MISSION ' + (Run.stage + 1) + ' / ' + BOSSES.length, 80, 90, 18, '#7ff', 'left', FONT_M, 1, 6);
+    txt('MISSION ' + (Run.stage + 1) + ' / ' + (Run.stage < ACT2_START ? ACT2_START : BOSSES.length), 80, 90, 18, '#7ff', 'left', FONT_M, 1, 6);
     txt('CODENAME', 80, 150, 14, '#ff9a9a', 'left', FONT_M, 1, 6);
     txtGlow(def.name, 80, 200, 70, '#fff', def.blood, 'left', FONT_D, 1, 6);
     txt('THREAT CLASS ' + def.cls + '   ·   ' + ENVS[def.env].label, 80, 252, 16, '#ffd0a0', 'left', FONT_M, 1, 3);

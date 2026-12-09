@@ -1,5 +1,58 @@
 // ===================== 21 A3 RENDER: the 3D arena — city ring, docks, buoys, warnings, chase camera, radar =====================
 var R3A = null;
+// ---------- the weight of a giant robot, felt through the camera ----------
+// Footfalls, landings and big hits push the camera on damped springs (a quick dip and a little roll that settle with a small
+// overshoot) and the gait sways it slowly. In the cockpit the pilot's seat bobs and jolts, the dashboard rattles and the gauntlets
+// swing a beat behind. SCREEN SHAKE (More Options) scales all of it: FULL / REDUCED / OFF. Everything here is local to this
+// screen: the sim calls footfall()/slam() for its own robot, the rest is noticed by watching the robot you pilot (hull, combo,
+// height, pose), so an online friend's screen gets the same feel. Cutscenes, photo mode and a monster's grip switch it off.
+const CAMRIG = {
+  S: { y: [0, 0, 16, 0.38], roll: [0, 0, 12, 0.35], push: [0, 0, 9, 0.55], pitch: [0, 0, 14, 0.45], fy: [0, 0, 27, 0.3], hy: [0, 0, 13, 0.27] }, // [value, velocity, omega, zeta]
+  walkK: 0, swayV: 0, o: null, off: { y: 0, ly: 0, side: 0, lside: 0, push: 0, roll: 0, fy: 0, hy: 0, live: false },
+  mul() { const l = typeof shakeLv === 'function' ? shakeLv() : 2; return l >= 2 ? 1 : l === 1 ? 0.5 : 0; },
+  kick(key, v) { this.S[key][1] += v; },
+  footfall(side, k) { this.kick('y', -185 * k); this.kick('roll', -0.12 * side * k); this.kick('pitch', 0.05 * k); this.kick('fy', 200 * k); this.kick('hy', 170 * k); }, // a foot lands (k ~0.4-1.5: weight x speed)
+  slam(k) { this.kick('y', -260 * k); this.kick('pitch', 0.1 * k); this.kick('fy', 300 * k); this.kick('hy', 260 * k); },                              // its own fists or blade slamming the sea
+  land(k) { this.kick('y', -420 * k); this.kick('pitch', 0.14 * k); this.kick('roll', rand(-0.1, 0.1) * k); this.kick('fy', 420 * k); this.kick('hy', 420 * k); }, // touching down after a drop or a jump
+  hit(k) { this.kick('push', -260 * k); this.kick('y', -140 * k); this.kick('roll', (chance(0.5) ? 1 : -1) * 0.16 * k); this.kick('pitch', -0.1 * k); this.kick('fy', -220 * k); this.kick('hy', 300 * k); }, // a blow knocks the robot back
+  dealt(k) { this.kick('push', 110 * k); this.kick('y', -60 * k); this.kick('pitch', 0.05 * k); this.kick('fy', 120 * k); this.kick('hy', -160 * k); },   // the weight of your own blow landing
+  HEAVY: { rocket: 1.5, hammer: 1.4, kick: 1.2, counter: 1.4, dashstrike: 1.3, upper: 1.1, swing3: 1.3 },
+  step(rdt) { const n = Math.max(1, Math.ceil(rdt / 0.012)), h = rdt / n; for (const key in this.S) { const s = this.S[key], w = s[2], z = s[3]; for (let i = 0; i < n; i++) { s[1] += (-w * w * s[0] - 2 * z * w * s[1]) * h; s[0] += s[1] * h; } } },
+  reset() { for (const key in this.S) { this.S[key][0] = 0; this.S[key][1] = 0; } this.walkK = 0; this.swayV = 0; this.o = null; },
+  observe(M, live, rdt) { // notice what happened to the robot you pilot since the last frame
+    const o = this.o && this.o.M === M ? this.o : (this.o = { M, hp: M.hp, chain: M.chain || 0, y: M.y, st: M.state, stT: M.st, air: 0, s: 0, ds: 0, arm: true });
+    if (live) {
+      const dh = o.hp - M.hp; if (dh > 0.4 && M.hp > 0) this.hit(clamp(dh / 12, 0.35, 1.5) * (M.state === 'down' ? 1.35 : M.state === 'block' ? 0.45 : 1));
+      if ((M.chain || 0) > o.chain) this.dealt(this.HEAVY[M.state] || 0.6);
+      if (M.y > 50) o.air = Math.max(o.air, M.y); else if (o.air > 50 && M.y <= 12) { this.land(Math.min(1.6, clamp(Math.sqrt(o.air / 400), 0.6, 1.5) * (M.wt || 1))); o.air = 0; }
+      if (o.st === M.state && ((M.state === 'down' && o.stT < 0.32 && M.st >= 0.32) || (M.state === 'ko' && o.stT < 0.75 && M.st >= 0.75))) this.land((M.state === 'ko' ? 0.8 : 0.55) * (M.wt || 1)); // the body hits the water
+    }
+    // an online friend's own robot has no walk cycle on this screen: its phase is read back out of the mirrored pose
+    // (thighs swing with sin, the lifted knee shows the cos), and a footfall is a peak of the thigh swing
+    const p = M.pose, s = M.mirror ? (p.hN - p.hF - 0.36) / 0.84 : 0, ph = M.mirror ? Math.atan2(s, ((p.kN - 0.3) - (p.kF - 0.24)) / 0.5) : M.walkPh || 0;
+    if (live && M.mirror && M.state === 'walk') {
+      const ds = s - o.s; o.dir = damp(o.dir || 1, wrapA(ph - (o.ph === undefined ? ph : o.ph)) < 0 ? -1 : 1, 6, rdt); // walking backwards the far foot lands on the near thigh's peak
+      if (o.arm && Math.abs(s) > 0.38 && ds * s < 0 && o.ds * s > 0) { this.footfall((s > 0 ? 1 : -1) * (o.dir < 0 ? -1 : 1), (M.wt || 1) * 0.9); o.arm = false; }
+      if (Math.abs(s) < 0.15) o.arm = true; o.s = s; o.ds = ds;
+    }
+    if (!live) o.air = 0;
+    o.hp = M.hp; o.chain = M.chain || 0; o.y = M.y; o.st = M.state; o.stT = M.st; o.ph = ph;
+    // the slow side-to-side sway of the gait: +1 = the body over its right foot (mid-stance of the near foot is at phase pi either way round)
+    this.walkK = damp(this.walkK, live && M.state === 'walk' ? 1 : 0, 3, rdt);
+    this.swayV = -Math.cos(ph) * this.walkK || 0;
+  },
+  apply(f, w, rdt) { // -> this frame's camera offsets (all zero while a cutscene, photo mode or a monster's grip has the camera)
+    const M = f.me || f.mech, mech = !!(M && M.team === 'mech' && M.is3);
+    const live = mech && !f.photo && !f.cine && !(window.TB && TB.cam) && (!w.snap || w.cockpit) && M.state !== 'grabbed';
+    if (mech) this.observe(M, live, rdt);
+    this.step(typeof CFX !== 'undefined' && CFX.freezeT > 0 ? rdt * 0.15 : rdt); // a freeze frame holds the camera still too
+    const o = this.off, m = live ? this.mul() : 0, S = this.S, wt = (M && M.wt) || 1, sw = this.swayV * m, Y = S.y[0] * m, Pt = S.pitch[0] * m, Pu = S.push[0] * m, R = S.roll[0] * m;
+    if (w.cockpit) { o.y = Y * 0.45; o.ly = Y * 0.45 - Pt * 3150 - Pu * 0.6; o.side = o.lside = 1.2 * wt * sw; o.push = 0; o.roll = R * 1.3 - 0.003 * wt * sw; }
+    else { o.y = Y; o.ly = Y * 0.55 - Pt * 900; o.side = 5 * wt * sw; o.lside = 2 * wt * sw; o.push = Pu; o.roll = R - 0.0035 * wt * sw; }
+    o.fy = S.fy[0] * m; o.hy = S.hy[0] * m; o.live = live;
+    return o;
+  },
+};
 (function () {
   if (typeof THREE === 'undefined') return;
   const C = h => new THREE.Color(h);
@@ -201,7 +254,7 @@ var R3A = null;
     const behind0 = (yaw, dist, h, side, lookF, lookH) => { const fw = a3f(yaw), r = [Math.sin(yaw), Math.cos(yaw)]; return { px: M.x - fw[0] * dist + r[0] * side, py: Math.max(M.y, 0) + h, pz: M.z - fw[1] * dist + r[1] * side, lx: M.x + fw[0] * lookF + r[0] * side * 0.2, ly: lookH, lz: M.z + fw[1] * lookF + r[1] * side * 0.2 }; };
     if (f.roam && M.state === 'drop') { const w = behind0(f.camYaw, 900, 420, 180, 0, Math.max(M.y, 0) + 200); w.k = 4; return w; }
     if (!K || (f.roam && !M.tgt())) { // nothing locked on: a free chase camera that follows where you walk
-      const w = M.state === 'ko' ? behind0(f.camYaw + 0.8, 1150, 620, 0, 0, 160) : behind0(f.camYaw, 780, 300, 210, 420, 230); w.k = M.state === 'ko' ? 1.4 : 6; return w;
+      const w = M.state === 'ko' ? behind0(f.camYaw + 0.8, 1150, 620, 0, 0, 160) : behind0(f.camYaw, 780, 268, 210, 420, 250); w.k = M.state === 'ko' ? 1.4 : 6; return w;
     }
     const big = K.def.height * K.scale;
     const behind = (yaw, dist, h, side, lookF, lookH) => { const fw = a3f(yaw), r = [Math.sin(yaw), Math.cos(yaw)]; return { px: M.x - fw[0] * dist + r[0] * side, py: Math.max(M.y, 0) + h, pz: M.z - fw[1] * dist + r[1] * side, lx: M.x + fw[0] * lookF + r[0] * side * 0.2, ly: lookH, lz: M.z + fw[1] * lookF + r[1] * side * 0.2 }; };
@@ -214,18 +267,37 @@ var R3A = null;
     if (f.phase === 'won' || f.koT > 0) { const LK = f.lastK || K; return orbit(LK.x, 200 + LK.def.height * LK.scale * 0.25, LK.z, f.camYaw + Math.PI * 0.75 - f.outT * 0.12, 1150 + LK.def.height * LK.scale * 0.7, 360, 2); }
     if (f.phase === 'lost') { const w = behind(f.camYaw + 0.8, 1150, 620, 0, 0, 160); w.k = 1.4; return w; }
     const d = Math.hypot(K.x - M.x, K.z - M.z), fly = Math.max(0, K.y), cl = 1 - clamp((d - K.rad - M.rad - 80) / 900, 0, 1); // close = the camera drops low and looks UP at it
-    const w = behind(f.camYaw, clamp(690 + d * 0.22 + big * 0.35, 750, 1170), lerp(258 + big * 0.38, 168 + big * 0.2, cl * 0.85) + fly * 0.4, 255 + cl * 55, Math.min(d * 0.45, 700), lerp(205 + big * 0.28, 235 + big * 0.62, cl) + fly * 0.55); w.k = 7; return w;
+    // hero framing: the camera rides a little below the robot's shoulders and looks up past it, so both giants tower over the lens
+    const w = behind(f.camYaw, clamp(690 + d * 0.22 + big * 0.35, 750, 1170), lerp(232 + big * 0.33, 150 + big * 0.18, cl * 0.85) + fly * 0.4, 255 + cl * 55, Math.min(d * 0.45, 700), lerp(222 + big * 0.28, 250 + big * 0.62, cl) + fly * 0.55); w.k = 7; return w;
   }
+  const VKEYS = ['px', 'py', 'pz', 'lx', 'ly', 'lz'];
   function updateCamera(f, rdt) {
     const w = (window.TB && TB.cam) || cameraWant(f), v = f.view || (f.view = Object.assign({}, w)), k = w.k || 5; // TB.cam = test camera override
-    if (w.snap || v.wasCockpit !== !!w.cockpit) { for (const key of ['px', 'py', 'pz', 'lx', 'ly', 'lz']) v[key] = w[key]; v.wasCockpit = !!w.cockpit; } // the cockpit camera is bolted to the head
-    else for (const key of ['px', 'py', 'pz', 'lx', 'ly', 'lz']) v[key] = damp(v[key], w[key], k, rdt);
-    const cam = R3.cam, dx = v.lx - v.px, dz = v.lz - v.pz, L = Math.hypot(dx, dz) || 1, rx = -dz / L, rz = dx / L, sk = w.cockpit ? 0.45 : 1.4;
-    cam.position.set(v.px + rx * Cam.sx * sk, Math.max(w.cockpit ? 20 : 95, v.py - Cam.sy * sk - (w.cockpit ? 0 : R3.bump)), v.pz + rz * Cam.sx * sk);
-    cam.lookAt(v.lx + rx * Cam.sx * 0.5, v.ly - Cam.sy * 0.5, v.lz + rz * Cam.sx * 0.5);
-    if (w.roll) cam.rotateZ(w.roll);
+    if (w.snap || v.wasCockpit !== !!w.cockpit) { for (const key of VKEYS) { v[key] = w[key]; v['_' + key] = 0; } v.wasCockpit = !!w.cockpit; } // the cockpit camera is bolted to the head
+    else { // a heavy camera: a critically damped spring per axis, so it eases into and out of every move instead of snapping after the robot
+      const om = k * 1.6, n = Math.min(12, Math.max(1, Math.ceil(rdt * om / 0.4))), h = rdt / n; // small enough steps to stay stable for any stiffness
+      for (let i = 0; i < n; i++) for (const key of VKEYS) { const vk = '_' + key, vel = (v[vk] || 0) + (om * om * (w[key] - v[key]) - 2 * om * (v[vk] || 0)) * h; v[vk] = vel; v[key] += vel * h; }
+    }
+    const G = CAMRIG.apply(f, w, rdt), sm = CAMRIG.mul(), sx = Cam.sx * sm, sy = Cam.sy * sm; // footfall / landing / hit springs + gait sway; SCREEN SHAKE scales the shake too
+    const cam = R3.cam, dx = v.lx - v.px, dz = v.lz - v.pz, L = Math.hypot(dx, dz) || 1, rx = -dz / L, rz = dx / L, fx = dx / L, fz = dz / L, sk = w.cockpit ? 0.45 : 1.4;
+    cam.position.set(v.px + rx * (sx * sk + G.side) + fx * G.push, Math.max(w.cockpit ? 20 : 95, v.py - sy * sk - (w.cockpit ? 0 : R3.bump) + G.y), v.pz + rz * (sx * sk + G.side) + fz * G.push);
+    cam.lookAt(v.lx + rx * (sx * 0.5 + G.lside), v.ly - sy * 0.5 + G.ly, v.lz + rz * (sx * 0.5 + G.lside));
+    const roll = (w.roll || 0) + G.roll; if (roll) cam.rotateZ(roll);
     R3.setFov((w.fov || 52) + R3.fovKick);
     R3.view.x = v.lx; R3.view.y = v.ly;
+  }
+  function wakeFx(f, rdt) { // the sea churning round wading legs: foam shoved ahead and trailing behind (skipped in potato mode)
+    for (const m of f.mechs) {
+      if (m.gone || !m.local || m.y > 40 || m.state === 'drop' || m.state === 'ko') { m._wk = null; continue; }
+      const w = m._wk || (m._wk = { x: m.x, z: m.z, d: 0, v: 0, ux: 0, uz: 0 }), dx = m.x - w.x, dz = m.z - w.z, st = Math.hypot(dx, dz); w.x = m.x; w.z = m.z;
+      if (st > 160 || rdt <= 0) continue; // a jump cut (respawn, story teleport)
+      w.v = damp(w.v, st / rdt, 6, rdt); if (st > 0.5) { w.ux = damp(w.ux, dx / st, 8, rdt); w.uz = damp(w.uz, dz / st, 8, rdt); }
+      if (R3.potato || w.v < 70) continue;
+      w.d += st; if (w.d < 46) continue; w.d = 0;
+      const s = MECHS[m.id].scale, side = chance(0.5) ? 1 : -1, [lx, lz] = m.local(rand(-20, 30) * s, side * 38 * s), y = seaY3(lx, lz, World.t), b = Math.min(1.4, w.v / 260);
+      sp3({ type: 'smoke', x: lx + w.ux * 30 * s, y: y + 4, z: lz + w.uz * 30 * s, vx: w.ux * 60 + side * w.uz * 40, vy: rand(10, 30), vz: w.uz * 60 - side * w.ux * 40, life: rand(0.8, 1.3), size: rand(14, 22) * s, grow: 34, col: 'rgba(222,236,248,0.42)' }); // foam piling up on the shin
+      if (chance(0.6)) sp3({ type: 'drop', x: lx + w.ux * 40 * s, y: y + 4, z: lz + w.uz * 40 * s, vx: w.ux * rand(140, 260) * b + side * w.uz * rand(40, 120), vy: rand(200, 380) * b, vz: w.uz * rand(140, 260) * b - side * w.ux * rand(40, 120), g: -1500, life: rand(0.4, 0.7), size: rand(2, 4) }); // bow spray
+    }
   }
   // ---------- per-frame drawing of fight objects ----------
   function propObj(pr) {
@@ -343,8 +415,8 @@ var R3A = null;
       if (f.supply && f.supply.heli) drawHeli(f.supply.heli);
       if (f.pods) for (const p of f.pods) { const g = W3.obj(p, () => { const o = new THREE.Group(); const a = R3M.mesh(R3W.SPH, R3M.STD(0xdde3ea, 0.4, 0.3)); a.scale.setScalar(13); o.add(a); const b = R3M.mesh(R3W.SPH, R3W.ADD(0xffb347, 0.7)); b.scale.setScalar(28); o.add(b); return o; }); g.position.set(p.x, p.y, p.z); }
       const t = World.t, foam = (i, x, z, w, on) => { const fm = R3.foam[i]; fm.visible = on; if (!on) return; const s = w * (1 + Math.sin(t * 3 + i) * 0.06); fm.position.set(x, seaY3(x, z, t) + 2, z); fm.scale.set(s, s, 1); fm.material.opacity = 0.35 + 0.1 * Math.sin(t * 4 + i); };
-      let fi = 0; // foam rings around every leg in the water
-      for (const m of f.mechs) if (fi < R3.foam.length) foam(fi++, m.x, m.z, 75 * MECHS[m.id].scale, !m.gone && m.y < 40 && m.state !== 'ko' && m.state !== 'drop');
+      let fi = 0; wakeFx(f, rdt); // foam rings around every leg in the water (pushed ahead into a bow wave while the robot wades)
+      for (const m of f.mechs) if (fi < R3.foam.length) { const wk = m._wk, b = wk ? Math.min(1, wk.v / 300) : 0, sc = MECHS[m.id].scale; foam(fi++, m.x + (wk ? wk.ux * 26 * b * sc : 0), m.z + (wk ? wk.uz * 26 * b * sc : 0), 75 * sc * (1 + 0.22 * b), !m.gone && m.y < 40 && m.state !== 'ko' && m.state !== 'drop'); }
       for (const k of f.kaijus) if (fi < R3.foam.length) foam(fi++, k.x, k.z, k.rad * 1.05, !k.gone && k.state !== 'hidden' && Math.abs(k.y) < 140);
       for (; fi < R3.foam.length; fi++) R3.foam[fi].visible = false;
       let kc; // the helicopter spotlights find the monster you are fighting (or, when you ARE the monster, the robot you are fighting)
