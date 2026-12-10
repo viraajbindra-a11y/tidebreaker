@@ -35,8 +35,9 @@ Object.assign(CINE_PROPS, {
       const base = m(R3W.SPH, R3W.ADD(0xff8a2a, 0.4)); base.scale.set(560, 90, 560); o.add(base); o.userData = { col, base }; return o; });
     const k = p.glow === undefined ? 1 : p.glow; g.position.set(p.x, 0, p.z); g.visible = k > 0.02;
     g.userData.col.material.uniforms.uA.value = 0.6 * k * (0.8 + 0.2 * Math.sin(Game.t * 2.3)); g.userData.base.material.opacity = 0.4 * k;
-    if (chance(0.5 * k)) FX3.smoke(p.x + rand(-300, 300), rand(300, 1600), p.z + rand(-300, 300), 1, 'rgba(60,40,36,0.5)', 7);
-    if (chance(0.5 * k)) FX3.embers(p.x + rand(-200, 200), rand(80, 900), p.z + rand(-200, 200), 3, '#ffb04a');
+    const e = 0.5 * k * (typeof F !== 'undefined' && F && F.phase === 'fight' ? 0.25 : 1); // only a backdrop once the fight is on: a thin trickle of smoke and embers
+    if (chance(e)) FX3.smoke(p.x + rand(-300, 300), rand(300, 1600), p.z + rand(-300, 300), 1, 'rgba(60,40,36,0.5)', 7);
+    if (chance(e)) FX3.embers(p.x + rand(-200, 200), rand(80, 900), p.z + rand(-200, 200), 3, '#ffb04a');
   },
   dome(p) { // the reef station: a half-bubble of pale glass on a white ring, lit from inside
     const g = R3W.obj(p, () => { const o = new THREE.Group(), m = R3M.mesh;
@@ -52,6 +53,13 @@ Object.assign(CINE_PROPS, {
 });
 const ACT2 = { // little helpers the three chapters share
   steam(x, y, z, n = 1, big = 2.6, a = 0.5) { for (let i = 0; i < n; i++) FX3.smoke(x + rand(-160, 160), y + rand(-40, 140), z + rand(-160, 160), 2, 'rgba(228,230,238,' + a + ')', big); },
+  domes(f, E) { // robots and monsters walk round the reef station's glass domes instead of through them (jumping over the top is fine)
+    for (const p of f.cineProps.values()) { if (p.kind !== 'dome') continue;
+      const s = p.s || 1, r = 290 * s + (E.rad || 80) * 0.7; if (E.y > 240 * s) continue;
+      const dx = E.x - p.x, dz = E.z - p.z, d = Math.hypot(dx, dz); if (d >= r || d < 1) continue;
+      const nx = dx / d, nz = dz / d, vn = (E.vx || 0) * nx + (E.vz || 0) * nz; E.x = p.x + nx * r; E.z = p.z + nz * r;
+      if (vn < 0) { E.vx -= vn * nx; E.vz -= vn * nz; } }
+  },
 };
 // ---------- the three chapters ----------
 CHAPTERS.push(
@@ -135,6 +143,7 @@ CHAPTERS.push(
       const f = S.f, M = f.mech, K = f.kaijus[0], cx = A3.cx, cz = A3.cz;
       const dome = S.prop('dome', { kind: 'dome', x: cx + 1250, z: cz - 1500, s: 1.9 }); // the reef station: one big dome and two small ones
       S.prop('dome2', { kind: 'dome', x: cx + 1900, z: cz - 1150, s: 1.1 }); S.prop('dome3', { kind: 'dome', x: cx + 650, z: cz - 1900, s: 0.9 });
+      f.solid = E => ACT2.domes(f, E); f.solidK = E => ACT2.domes(f, E); // the domes are solid for the whole chapter, fight included
       M.x = cx; M.z = cz + 900; M.yaw = Math.PI / 2; S.grip(M);
       S.gripK(K); K.set('cine'); K.x = cx + 520; K.z = cz - 300; K.y = -650; K.yaw = yawTo(M.x - K.x, M.z - K.z);
       Music.play('tension');

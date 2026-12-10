@@ -132,5 +132,13 @@ function eyeFlare(E, col, life = 1.6, size = 0.8) { CFX.flare({ p: () => cineHea
 CFX.mine = function (fn) { const N = typeof NET !== 'undefined' ? NET : null, m = N && N.mute; if (N) N.mute = true; try { fn(); } finally { if (N) N.mute = m; } };
 if (typeof NET !== 'undefined') for (const k of ['impact', 'freeze', 'zoom', 'speed', 'whip', 'flash', 'slam']) {
   const fn = CFX[k];
-  CFX[k] = function (...a) { const rec = NET.rec && !NET.mute, m = NET.mute; if (rec) { NET.ev.push(['x', k, JSON.stringify(a)]); NET.mute = true; } try { return fn.apply(CFX, a); } finally { NET.mute = m; } }; // (its own sounds ride along inside it)
+  CFX[k] = function (...a) { if (NET.seatOnly !== undefined) { NET.ev.push(['x', k, JSON.stringify(a), NET.seatOnly]); return; } // meant for one friend's screen only: send it, don't show it here
+    const rec = NET.rec && !NET.mute, m = NET.mute; if (rec) { NET.ev.push(['x', k, JSON.stringify(a)]); NET.mute = true; } try { return fn.apply(CFX, a); } finally { NET.mute = m; } }; // (its own sounds ride along inside it)
 }
+// screen effects that belong to one fighter's pilot (blinded, a hard landing, a harpoon hit): on this screen if that fighter
+// is mine; when I host, sent to that friend's screen alone; otherwise nobody's
+CFX.forSeat = function (E, fn) {
+  if (typeof F !== 'undefined' && F && E === F.me) { CFX.mine(fn); return; }
+  const N = typeof NET !== 'undefined' ? NET : null; if (!N || !N.rec || N.mute || !E || typeof E.seat !== 'number') return;
+  N.seatOnly = E.seat; try { fn(); } finally { N.seatOnly = undefined; }
+};

@@ -87,7 +87,8 @@ Object.assign(Kaiju3.prototype, {
     if (T) this.yaw = turnTo(this.yaw, yawTo(T.x - this.x, T.z - this.z), this.d3.turn * 2 * dt);
     D(this, 'lean', this.guard ? -0.3 : 0.05 * mag, 6, dt); if (this.guard) D(this, 'jaw', 0.15, 6, dt);
     const sp = Math.hypot(this.vx, this.vz); this.walkD += sp * dt; this.a.walk += sp * dt * 0.03;
-    if (this.walkD - (this.lastStepD || 0) > 230) { this.lastStepD = this.walkD; const [fx, fz] = this.local(rand(-30, 60), rand(-1, 1) * this.rad * 0.5); FX3.splash(fx, fz, 10, 0.8); FX3.ring(fx, fz, this.rad * 1.2, 'rgba(220,240,255,0.45)'); Sound.play('step', 1.5); if (this === F.me) Cam.shake(0.06); }
+    if (this.d3.swims) this.stepFx(); // a swimmer leaves a wake (19d), not footsteps
+    else if (this.walkD - (this.lastStepD || 0) > 230) { this.lastStepD = this.walkD; const [fx, fz] = this.local(rand(-30, 60), rand(-1, 1) * this.rad * 0.5); FX3.splash(fx, fz, 10, 0.8); FX3.ring(fx, fz, this.rad * 1.2, 'rgba(220,240,255,0.45)'); Sound.play('step', 1.5); if (this === F.me) Cam.shake(0.06); }
     if (C.hit('target')) this.pkCycle();
     for (const b of ['punch', 'rocket', 'kick', 'weapon', 'grab']) if (C.hit(b) && this.pkStart(b)) return;
     if (C.hit('ult')) { if (this.rage >= 100) { if (this.pkStart('ult')) { this.rage = 0; F.banner(PK_NAMES[this.pkMove('ult').id] + '!', this.def.blood, 1.6, this.seat); Sound.play('ultStart'); World.flash = Math.max(World.flash, 0.3); return; } } else F.banner('RAGE ' + Math.floor(this.rage) + '% — FIGHT TO FILL IT', '#ff9a9a', 0.9, this.seat); }

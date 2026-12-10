@@ -4,7 +4,7 @@ const FORGE_PARTS = {
   frame: [['light', 'LIGHT FRAME'], ['medium', 'MEDIUM FRAME'], ['heavy', 'HEAVY FRAME']],
   head: [['crest', 'CREST HELM'], ['bunker', 'BUNKER HELM'], ['fins', 'FIN BLADE'], ['halo', 'HALO CROWN'], ['visor', 'WRAP VISOR'], ['horned', 'HORNED HELM'], ['knight', 'KNIGHT HELM'], ['dome', 'DIVER DOME'], ['crescent', 'CRESCENT HELM'], ['scope', 'SCOPE HEAD']],
   core: [['hex', 'HEX REACTOR'], ['vent', 'FURNACE GRILLE'], ['vee', 'VEE CORE'], ['sun', 'SUN CORE'], ['ring', 'RING CORE'], ['twin', 'TWIN CELLS']],
-  paul: [['round', 'DOME GUARDS'], ['pods', 'MISSILE RACKS'], ['blade', 'BLADE PADS'], ['sweep', 'SWEPT PLATES'], ['spikes', 'SPIKED GUARDS'], ['shield', 'SLAB SHIELDS']],
+  paul: [['round', 'LAYERED GUARDS'], ['pods', 'MISSILE RACKS'], ['blade', 'BLADE PADS'], ['sweep', 'SWEPT PLATES'], ['spikes', 'SPIKED GUARDS'], ['shield', 'HEATER SHIELDS']],
   back: [['thrusters', 'TWIN THRUSTERS'], ['stacks', 'EXHAUST STACKS'], ['wings', 'WING BLADES'], ['halo', 'HALO RING'], ['fins', 'DORSAL FINS'], ['reactor', 'POWER CELL'], ['dorsal', 'DORSAL FIN'], ['glaive', 'SLUNG GLAIVE'], ['railgun', 'SHOULDER RAIL']],
   weapon: [['aegis', 'PLASMA CANNON'], ['anvil', 'MISSILE PODS'], ['kestrel', 'RAIL DARTS'], ['solaris', 'SUN LANCE'], ['orca', 'HARPOON'], ['halberd', 'GLAIVE THROW'], ['tempest', 'RAIL CANNON']],
   ult: [['aegis', 'ARC BLADE'], ['anvil', 'SEISMIC SLAM'], ['kestrel', 'STORM FLURRY'], ['solaris', 'SUPERNOVA'], ['orca', 'BREACHING SLAM'], ['halberd', 'CRESCENT STORM'], ['tempest', 'ORBITAL LANCE']],

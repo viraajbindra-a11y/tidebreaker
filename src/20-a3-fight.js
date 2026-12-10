@@ -306,7 +306,7 @@ class Fight3 extends Fight {
   updateDrop(M, dt) { // a robot falling out of the sky on its jets, then splashing down
     M.dropT = (M.dropT || 0) + dt; M.st += dt;
     if (M.dropT < 1.6) { const u = clamp((M.dropT - 0.2) / 1.4, 0, 1); M.y = 950 * (1 - easeIn(u)); M.tpose = P({ jets: 1, aN: 0.8, eN: 1.3, aF: 0.9, eF: 1.3, crouch: -10, lean: 0 }); for (const k in POSE0) M.pose[k] = damp(M.pose[k], M.tpose[k], 10, dt); if (chance(0.6)) FX3.embers(M.x, M.y + 40, M.z, 1, M.cols.glow); return; }
-    M.y = 0; M.set('idle'); M.inv = 1; M.pose = P({ crouch: 80, lean: 0.35, aN: 1.2, eN: 0.6, aF: 1.4, eF: 0.4 }); if (M === this.me) CFX.mine(() => { CFX.impact(1); CFX.zoom(0.6, 0.3); });
+    M.y = 0; M.set('idle'); M.inv = 1; M.pose = P({ crouch: 80, lean: 0.35, aN: 1.2, eN: 0.6, aF: 1.4, eF: 0.4 }); CFX.forSeat(M, () => { CFX.impact(1); CFX.zoom(0.6, 0.3); });
     if (this.phase === 'intro' && !this.chapter && M === this.mech && !this.slamM) { this.slamM = true; slamMech(M, { freeze: 0.6, dur: 1.5 }); } FX3.splash(M.x, M.z, 110, 2.6); FX3.shock(M.x, 64, M.z, 320, '#cfe8ff'); Sound.play('boom', 1.4); Sound.play('splash', 2.6); Cam.shake(M === this.me ? 0.9 : 0.25);
   }
   updateRespawns(dt) { // online co-op: a knocked-out robot drops back in while a teammate is still standing
@@ -374,7 +374,7 @@ class Fight3 extends Fight {
     const dx = M.x - K.x, dz = M.z - K.z, d = Math.hypot(dx, dz) || 1, gap = d - K.rad - M.rad;
     if (K.state !== 'stagger') K.stagger(0.55);
     if (gap > 60) { const sp = Math.min(1100, gap * 1.9); K.vx = dx / d * sp; K.vz = dz / d * sp; }
-    if (M === this.me) { this.banner('HOOKED!', p.col, 0.9, M.seat); CFX.mine(() => CFX.zoom(0.5, 0.25)); }
+    this.banner('HOOKED!', p.col, 0.9, M.seat); CFX.forSeat(M, () => CFX.zoom(0.5, 0.25)); // (the banner only shows on that pilot's screen)
   }
   glaiveStep(p, dt) { // a thrown glaive flies out to its range, then homes back to the thrower; it cuts each monster once per leg
     const M = p.by;

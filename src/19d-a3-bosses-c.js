@@ -229,7 +229,7 @@ Object.assign(BOSS3, {
           if (!m.f) { m.f = 1; const e = head(); World.flash = 1; FX3.flash(e.x, e.y, e.z, 900, '#ffffff', 0.4); FX3.shock(e.x, e.y, e.z, 600, '#dffff8'); FX3.shock(e.x, e.y, e.z, 900, '#ff9af0'); Sound.play('zap', 1.2); Sound.play('glass', 1); Cam.shake(0.3);
             for (const M of F.foesOf(K)) { if (M.state === 'grabbed' || Math.hypot(M.x - K.x, M.z - K.z) > 2200) continue;
               const look = Math.abs(wrapA(yawTo(K.x - M.x, K.z - M.z) - M.yaw)) < 1.25; // eyes on it (and no guard up) = blinded
-              if (look && M.state !== 'block') { const r = M.receive({ dmg: 4 * K.diff.dmg, kb: 60, sx: K.x, sz: K.z, blockable: false, stun: 1.2 }); F.onMechHit(r, { sx: K.x, sz: K.z }, M); if (r !== 'miss') { F.banner('BLINDED!', '#ffffff', 1.4, M.seat); if (M === F.me) CFX.mine(() => CFX.flash('#ffffff', 1.4)); } }
+              if (look && M.state !== 'block') { const r = M.receive({ dmg: 4 * K.diff.dmg, kb: 60, sx: K.x, sz: K.z, blockable: false, stun: 1.2 }); F.onMechHit(r, { sx: K.x, sz: K.z }, M); if (r !== 'miss') { F.banner('BLINDED!', '#ffffff', 1.4, M.seat); CFX.forSeat(M, () => CFX.flash('#ffffff', 1.4)); } }
               else F.banner(look ? 'FLASH BLOCKED!' : 'LOOKED AWAY!', '#7ff', 1, M.seat); } }
           D(K, 'eyes', 0.3, 4, dt); D(K, 'rear', 0, 4, dt); D(K, 'clubN', 0, 4, dt); D(K, 'clubF', 0, 4, dt);
           K.mem.exposed = t < tl + 0.75; if (t > tl + 0.8) { K.mem.exposed = false; return true; } } },

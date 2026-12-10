@@ -124,13 +124,24 @@ var R3M = null;
   // a curved armour plate facing +x: wd wide (along z), ht tall, th thick. Its ends sweep back by `bend` (o.pow: how late the
   // curve starts) and narrow to `tip` x the height (o.lift raises the ends: lift = ht * (1 - tip) / 2 keeps the top edge
   // straight and curves the bottom up, a shield shape); o.curl = r also bends its height round a circle r behind it; bevelled.
+  // o.facet = f: machined instead of rounded: flat across the middle f of each half, then straight chamfers out to the ends, with crisp folds
   function plate(wd, ht, th, bend = 0, tip = 1, o = {}) {
-    const n = bend || tip !== 1 || o.lift ? o.n || 7 : 2, b = Math.min(o.bev ?? 2, th * 0.35, wd * 0.1), ch = o.ch ?? Math.min(th * 0.45, ht * 0.2), pw = o.pow || 2, secs = [];
-    for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, a = Math.pow(Math.abs(u), pw); secs.push([u * wd / 2, th, ht * (tip + (1 - tip) * (1 - u * u)), -bend * a, (o.lift || 0) * a, ch]); }
+    const fc = o.facet, n = fc ? 4 : bend || tip !== 1 || o.lift ? o.n || 7 : 2, b = Math.min(o.bev ?? 2, th * 0.35, wd * 0.1), ch = o.ch ?? Math.min(th * 0.45, ht * 0.2), pw = o.pow || 2, secs = [];
+    for (let i = 0; i < n; i++) { const u = fc ? [-1, -fc, fc, 1][i] : i / (n - 1) * 2 - 1, a = fc ? Math.max(0, (Math.abs(u) - fc) / (1 - fc)) : Math.pow(Math.abs(u), pw);
+      secs.push([u * wd / 2, th, ht * (fc ? 1 - (1 - tip) * a : tip + (1 - tip) * (1 - u * u)), -bend * a, (o.lift || 0) * a, ch, fc && i % 3 ? 'c' : undefined]); }
     const e0 = secs[0], e1 = secs[n - 1], cap = (e, t, f) => [t, th - 2 * b, Math.max(1, e[2] - 2 * b), e[3], e[4], Math.max(0.1, ch - b), f];
     e0[6] = 'b'; return loft([cap(e0, e0[0] - b), ...secs, cap(e1, e1[0] + b, 'b')], { axis: 'z', curl: o.curl, sub: o.sub ?? (o.curl ? Math.max(2, Math.round(ht / 9)) : 0) });
   }
   const shield = (wd, ht, th, bend, tip, o = {}) => plate(wd, ht, th, bend, tip, Object.assign({ lift: ht * (1 - tip) / 2 }, o)); // straight top edge, bottom curving up at the ends
+  // a heater shield facing +x: wd wide (along z), ht tall, th thick. A straight top with clipped corners, sides that run a third of
+  // the way down and then close to a point; the face folds back from a sharp centre keel by o.keel and curls round o.curl
+  function heater(wd, ht, th, o = {}) {
+    const m = 6, kl = o.keel || 0, b = Math.min(2, th * 0.35), ch = o.ch ?? th * 0.4, secs = [];
+    for (let i = -m; i <= m; i++) { const u = i / m, au = Math.abs(u), top = ht / 2 - ht * 0.07 * Math.max(0, au - 0.7) / 0.3, bot = -ht / 2 + ht * (0.24 * au + 0.4 * au * au);
+      secs.push([u * wd / 2, th, top - bot, -kl * au, (top + bot) / 2, ch, i === 0 ? 'c' : undefined]); }
+    const e0 = secs[0], e1 = secs[2 * m], cap = (e, t, f) => [t, th - 2 * b, Math.max(1, e[2] - 2 * b), e[3], e[4], Math.max(0.1, ch - b), f];
+    e0[6] = 'b'; return loft([cap(e0, e0[0] - b), ...secs, cap(e1, e1[0] + b, 'b')], { axis: 'z', curl: o.curl, sub: o.curl ? Math.max(2, Math.round(ht / 9)) : 0 });
+  }
   const surf = (R, phi, cy = 0, cz = 0) => [cy + R * Math.sin(phi), cz + R * Math.cos(phi)]; // a point on an arc in the y-z plane (phi: 0 = out along z, PI/2 = up)
   const TEMPLATES = {};
   function template(spec) {
@@ -317,7 +328,7 @@ var R3M = null;
       const paul = grp(sh, 'paul' + nm); k = new Kit();
       const dface = (x, y, z, w2, h2, col, row, t = 0) => k.add(DP(w2, h2, col, row), 'decal', x, y, side * z, -side * t, side > 0 ? 0 : PI, 0); // t tilts it to face upward
       const onArc = (R, phi) => surf(R, phi, -4, 8); // pauldron shells arc round a centre just outside the shoulder joint
-      const lame = (phi, R, wd, ht, th, bend, tip, slot, o = {}) => { const [y, z] = onArc(R, phi); ks(plate(wd, ht, th, bend, tip, Object.assign({ curl: R, lift: ht * (1 - tip) / 2 }, o)), slot, o.x || 0, y, z, -phi, -HP, 0); }; // a plate curved round that arc (phi 0 = out, PI/2 = up); by default its top edge runs straight and its lower corners curve up
+      const lame = (phi, R, wd, ht, th, bend, tip, slot, o = {}) => { const [y, z] = onArc(R, phi); ks(plate(wd, ht, th, bend, tip, Object.assign({ curl: R, lift: ht * (1 - tip) / 2, facet: 0.42 }, o)), slot, o.x || 0, y, z, -phi, -HP, 0); }; // a plate curved round that arc (phi 0 = out, PI/2 = up); by default its top edge runs straight and its lower corners curve up
       if (S.paul === 'round') { // three shingled lames arcing over the shoulder: the cap with a rolled lip and a running light, two lames tucked under it
         lame(1.16, 46, 90, 52, 10, 14, 0.78, 'main'); lame(0.6, 51, 88, 7, 5, 14, 1, 'trim', { sub: 0, lift: 12.7 }); lame(1.45, 52, 84, 6, 5, 14, 1, 'trim', { sub: 0 });
         lame(0.285, 41, 84, 34, 9, 11, 0.74, 'main', { lift: 14.6 }); lame(-0.24, 37, 74, 28, 8, 8, 0.78, 'dark', { lift: 20.2 });
@@ -340,13 +351,15 @@ var R3M = null;
       } else if (S.paul === 'spikes') { // a heavy shingled guard with a row of spikes along its crown
         lame(1.16, 44, 88, 52, 10, 13, 0.78, 'main'); lame(0.57, 49, 86, 7, 5, 13, 1, 'trim', { sub: 0, lift: 12.7 });
         lame(0.24, 40, 80, 32, 9, 10, 0.76, 'dark', { lift: 14.2 }); ks(drum(29, 28, 2.5, 16), 'dark', 0, 4, 21);
-        for (let i = 0; i < 4; i++) { const x = -27 + i * 18, [y, z] = onArc(48 - 13 * (x / 44) ** 2, 1.24); ks(loft([[0, 13, 13, 0, 0], [30 - Math.abs(i - 1.5) * 6, 1.5, 1.5, 0, 0]], { round: 6 }), 'light', x, y, z, HP - 1.24, 0, 0); }
+        for (let i = 0; i < 4; i++) { const x = -27 + i * 18, [y, z] = onArc(48 - 13 * Math.max(0, (Math.abs(x) / 44 - 0.42) / 0.58), 1.24); ks(loft([[0, 13, 13, 0, 0], [30 - Math.abs(i - 1.5) * 6, 1.5, 1.5, 0, 0]], { round: 6 }), 'light', x, y, z, HP - 1.24, 0, 0); }
         const [dy, dz] = onArc(44.6, 0.2); dface(0, dy, dz, 26, 11, 0, 0, 0.2);
-      } else if (S.paul === 'shield') { // a curved shoulder cap over a tall slab shield hung on the outside
+      } else if (S.paul === 'shield') { // a curved shoulder cap over a pointed heater shield hung on the outside
         lame(1.2, 40, 80, 46, 10, 11, 0.78, 'main'); lame(0.625, 45, 80, 6, 4.5, 11, 1, 'trim', { sub: 0, lift: 11.4 });
-        ks(drum(26, 30, 2.5, 16), 'frame', 0, 4, 22); ks(plate(84, 90, 10, 8, 0.9, { pow: 4, curl: 220 }), 'trim', 4, -10, 47, 0, -HP, 0);
-        ks(plate(62, 56, 4, 5, 0.94, { pow: 4, curl: 222 }), 'main', 4, -16, 53.5, 0, -HP, 0); ks(B(64, 3, 2.4, 0.8), 'glow', 4, 22.6, 49.8, -0.1455, 0, 0); // a raised face panel and a light strip
-        dface(4, -16, 55.55, 40, 22, 0, 0);
+        ks(drum(26, 30, 2.5, 16), 'frame', 0, 4, 22); ks(B(30, 18, 12, 2), 'frame', 4, 16, 38); // the hinge block the shield hangs from
+        ks(heater(86, 100, 10, { keel: 9, curl: 230 }), 'trim', 4, -12, 47, 0, -HP, 0); // a pointed heater shield, its face folded back from a centre keel
+        ks(heater(66, 76, 4, { keel: 6.9, curl: 236.5 }), 'main', 4, -10, 53.5, 0, -HP, 0); // the raised face panel, leaving a rim all round
+        for (const v of [-24, -4, 16]) ks(B(2.6, 20, 2.4, 0.8), 'glow', 4, -10 + v, 55.6 - v * v / 473, -v / 236.5, 0, 0); // a lit seam down the keel
+        k.add(DP(24, 14, 0, 0), 'decal', 19, -4, side * 52.5, 0, side > 0 ? 0.206 : PI - 0.206, 0); // the number, on the front fold
       } else { // swept plates layered back like feathers over a curved cap
         lame(1.14, 44, 86, 50, 10, 13, 0.78, 'main'); lame(0.57, 49, 84, 7, 5, 13, 1, 'trim', { sub: 0, lift: 12.25 });
         lame(0.24, 40, 78, 32, 9, 10, 0.76, 'dark', { lift: 13.84 }); ks(drum(29, 28, 2.5, 16), 'dark', 0, 4, 21);
